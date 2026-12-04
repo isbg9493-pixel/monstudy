@@ -37,9 +37,9 @@
   <button data-go="study"><i>📚</i>공부</button>
   <button data-go="games"><i>🎮</i>놀이</button>
   <button data-go="gacha" class="hot"><i>🎰</i>뽑기</button>
+  <button data-go="village"><i>🏡</i>마을</button>
   <button data-go="dex"><i>📒</i>도감</button>
   <button data-go="battle"><i>⚔️</i>대결</button>
-  <button data-go="settings"><i>⚙️</i>설정</button>
 </nav>
 <p id="homeHint" class="home-hint" hidden>뽑기 기계나 몽몽이를 눌러 봐요!</p>
 
@@ -83,6 +83,7 @@
   <div class="panel">
     <button class="x" data-close>✕</button>
     <h2>무엇을 공부할까?</h2>
+    <button class="forest-btn" id="openLearn"><i>🌳</i><span>배움 숲<small>한글 깨치기 · 읽기·쓰기 · 수 놀이 · 연산 훈련 · 시계·달력·돈 — 진단하고 틀린 까닭까지 찾아 줘요</small></span></button>
     <div id="subjList" class="subj-list"></div>
     <p class="small">한 과목에서 하루에 별사탕 <b id="capN">30</b>개까지 모을 수 있어요.</p>
   </div>
@@ -167,6 +168,27 @@
       <button class="btn evo" id="cdEvo">🌟 진화</button>
       <button class="btn primary" id="cdDeck">덱에 넣기</button>
     </div>
+  </div>
+</section>
+
+<!-- 배움 숲 -->
+<section id="learn" class="sheet learn-sheet"><iframe id="learnFrame" title="배움 숲" allow="autoplay"></iframe></section>
+
+<!-- 몽몽 마을 -->
+<section id="village" class="sheet village">
+  <div class="vg-top">
+    <b id="vgTitle">🏡 몽몽 마을</b>
+    <button class="btn mini" id="vgFriends">👀 친구 마을</button>
+    <button class="btn mini" id="vgMine" hidden>🏡 내 마을로</button>
+    <button class="btn mini primary" id="vgExit">🏝️ 섬으로</button>
+  </div>
+  <div class="vg-panel" id="vgPanel"></div>
+</section>
+<section id="friends" class="sheet">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>친구 마을 놀러 가기</h2>
+    <div id="frList" class="fr-list"></div>
   </div>
 </section>
 

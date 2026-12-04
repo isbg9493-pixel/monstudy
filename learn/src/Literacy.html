@@ -1,0 +1,541 @@
+<script>
+/* =========================================================
+   읽기·쓰기 숲 — 쓰기(따라 쓰기·받아쓰기) · 읽기(문장) · 문해력(이야기 숲)
+   ========================================================= */
+
+Object.assign(SKILLS, {
+  L1: { dom: 'L', name: '따라 쓰기', icon: '✏️', desc: '자모와 글자를 바르게 따라 쓰기' },
+  L2: { dom: 'L', name: '받아쓰기', icon: '🎧', desc: '듣고 낱말을 글자로 만들기' },
+  L3: { dom: 'L', name: '문장 읽기', icon: '📝', desc: '문장을 읽고 맞는 그림 고르기' },
+  L4: { dom: 'L', name: '이야기 숲', icon: '🌳', desc: '이야기 이해 · 낱말 뜻 · 배경지식', start: () => renderStories() }
+});
+ORDER.L = ['L1', 'L2', 'L3', 'L4'];
+DOM_NAME.L = '읽기·쓰기';
+
+Object.assign(ERR, {
+  W_INCOMPLETE: { name: '따라 쓰기 — 빠뜨린 획', lack: '글자의 모든 획을 끝까지 쓰는 힘', parent: '손가락으로 글자 모양 따라 그리기, 모래·밀가루 위에 글자 쓰기', kid: '빠진 곳이 있어요. 회색 글자를 끝까지 꼭꼭 덮어요.', kidSay: '빠진 곳이 있어요. 회색 글자를 끝까지 꼭꼭 덮어 봐요.' },
+  W_OUTSIDE: { name: '따라 쓰기 — 선 밖으로 나감', lack: '손 힘 조절과 눈-손 협응', parent: '굵은 크레파스로 선 따라 그리기, 미로 그리기 놀이', kid: '선 밖으로 나갔어요. 천천히 회색 길만 따라가요.', kidSay: '선 밖으로 나갔어요. 천천히 회색 길만 따라가요.' },
+  B_EXTRA: { name: '없는 받침 붙이기', lack: '받침 없는 글자와 받침 있는 글자의 소리 구별', parent: '"고/곰", "바/밤" 짝 낱말 듣고 받침 있는지 맞히기', kid: '이 글자는 받침이 없어요. 소리가 열린 채로 끝나요.', kidSay: '이 글자는 받침이 없어요. 소리가 열린 채로 끝나요.' },
+  S_COLOR: { name: '문장 읽기 — 꾸미는 말(색깔) 놓침', lack: '문장의 모든 낱말을 끝까지 읽는 습관', parent: '"빨간 사과 줘" 같은 꾸미는 말이 들어간 심부름 놀이', kid: '색깔을 나타내는 말까지 꼼꼼히 읽어요.', kidSay: '색깔을 나타내는 말까지 꼼꼼히 읽어요.' },
+  S_NOUN: { name: '문장 읽기 — 이름 낱말 잘못 읽음', lack: '낱말을 짐작하지 않고 정확히 읽는 힘', parent: '그림 카드와 낱말 카드 짝 맞추기', kid: '무엇에 대한 문장인지, 이름 낱말을 정확히 읽어요.', kidSay: '무엇에 대한 문장인지, 이름 낱말을 정확히 읽어요.' },
+  S_NUM: { name: '문장 읽기 — 수량(몇 개) 놓침', lack: '한 개, 두 개처럼 수를 나타내는 말 읽기', parent: '"사탕 세 개 가져와" 수량 심부름 놀이', kid: '한 개, 두 개, 세 개… 몇 개인지 나타내는 말을 찾아요.', kidSay: '한 개, 두 개, 세 개. 몇 개인지 나타내는 말을 찾아요.' },
+  C_FACT: { name: '이야기 — 내용 확인', lack: '이야기에 나온 내용을 기억하고 찾는 힘', parent: '그림책 읽고 "누가? 어디서? 무엇을?" 물어보기', kid: '이야기에 답이 그대로 나와 있어요. 다시 찾아봐요.', kidSay: '이야기에 답이 그대로 나와 있어요. 다시 찾아봐요.' },
+  C_SEQ: { name: '이야기 — 일어난 차례', lack: '사건의 순서를 기억하는 힘', parent: '하루 일과를 "먼저, 그다음, 마지막에"로 말하기', kid: '먼저 무슨 일이, 그다음에 무슨 일이 있었는지 차례로 떠올려요.', kidSay: '먼저 무슨 일이, 그다음에 무슨 일이 있었는지 차례로 떠올려요.' },
+  C_INFER: { name: '이야기 — 까닭·마음 짐작하기', lack: '글에 쓰여 있지 않은 것을 단서로 짐작하는 힘(추론)', parent: '그림책 읽다가 "왜 그랬을까?", "기분이 어땠을까?" 묻기', kid: '글에 단서가 숨어 있어요. 무슨 일이 있었는지 생각하면 마음과 까닭을 알 수 있어요.', kidSay: '글에 단서가 숨어 있어요. 무슨 일이 있었는지 생각하면 마음과 까닭을 알 수 있어요.' },
+  C_VOCAB: { name: '이야기 — 낱말 뜻', lack: '처음 보는 낱말의 뜻을 앞뒤 문장으로 알아내는 힘(어휘)', parent: '책 속 새 낱말을 일상에서 일부러 써 보기', kid: '낱말 앞뒤 문장을 보면 뜻을 알 수 있어요.', kidSay: '낱말 앞뒤 문장을 보면 뜻을 알 수 있어요.' },
+  C_KNOW: { name: '이야기 — 배경지식', lack: '이야기와 이어진 세상 지식', parent: '이야기 속 동물·자연을 도감이나 영상으로 더 찾아보기', kid: '궁금 백과 카드에서 배운 내용을 떠올려요.', kidSay: '궁금 백과 카드에서 배운 내용을 떠올려요.' }
+});
+
+/* ---------- 공통 ---------- */
+const nameJo = (w, a, b) => hasBatchim(w) ? a : b;
+const isBasicWord = w => w.split('').every(ch => { const s = H.split(ch); return s && BASIC_C.indexOf(s.c) >= 0 && BASIC_V.indexOf(s.v) >= 0 && (s.j === '' || ['ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ'].indexOf(s.j) >= 0); });
+
+/* =========================================================
+   L1 따라 쓰기 — 캔버스에 손가락·펜슬로 따라 쓰면
+   (1) 회색 글자를 얼마나 덮었는지 (2) 선 밖으로 얼마나 나갔는지로 채점
+   ※ 획순은 판별하지 않음
+   ========================================================= */
+const TRACE_SYL2 = Array.from(new Set(WORDS.map(x => x.w).join('').split(''))).filter(ch => isBasicWord(ch) && !H.split(ch).j);
+const TRACE_SYL3 = Array.from(new Set(BATCHIM.map(x => x.w))).filter(isBasicWord);
+const Trace = {
+  size: 340, drawing: false, last: null, glyph: '', inkLen: 0,
+  font(px, w) { return (w || 500) + ' ' + px + 'px "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif'; },
+  /** 글자의 실제 잉크 범위를 재서 칸의 72%를 채우도록 확대·가운데 정렬 (자모 하나도 크게) */
+  drawGlyph(ctx, size, mode) {
+    const base = 100;
+    ctx.save();
+    ctx.font = this.font(base);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const m = ctx.measureText(this.glyph);
+    const L = m.actualBoundingBoxLeft || 0, R = m.actualBoundingBoxRight || base * 0.8;
+    const A = m.actualBoundingBoxAscent || base * 0.8, D = m.actualBoundingBoxDescent || 0;
+    const w = Math.max(L + R, 1), h = Math.max(A + D, 1);
+    const k = Math.min(size * 0.72 / w, size * 0.72 / h, size * 0.0085);
+    ctx.translate(size / 2, size / 2);
+    ctx.scale(k, k);
+    ctx.translate(-(R - L) / 2, (A - D) / 2);
+    if (mode === 'zone') { ctx.lineJoin = 'round'; ctx.lineWidth = 0.11 * size / k; ctx.strokeStyle = '#000'; ctx.strokeText(this.glyph, 0, 0); }
+    ctx.fillStyle = mode === 'guide' ? '#D9E3EE' : '#000';
+    ctx.fillText(this.glyph, 0, 0);
+    ctx.restore();
+  },
+  mount(glyph) {
+    this.glyph = glyph;
+    const g = $('#traceGuide'), c = $('#traceInk');
+    if (!g || !c) return;
+    const dpr = window.devicePixelRatio || 1, s = this.size;
+    [g, c].forEach(cv => { cv.width = s * dpr; cv.height = s * dpr; cv.style.width = s + 'px'; cv.style.height = s + 'px'; cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); });
+    const gx = g.getContext('2d');
+    gx.clearRect(0, 0, s, s);
+    gx.strokeStyle = '#EEF2F7'; gx.lineWidth = 2;
+    gx.beginPath(); gx.moveTo(s / 2, 0); gx.lineTo(s / 2, s); gx.moveTo(0, s / 2); gx.lineTo(s, s / 2); gx.stroke();
+    const draw = () => this.drawGlyph(gx, s, 'guide');
+    if (document.fonts && document.fonts.load) document.fonts.load(this.font(100)).then(draw, draw); else draw();
+    this.clear();
+    const ctx = c.getContext('2d');
+    const pos = e => { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    c.onpointerdown = e => { e.preventDefault(); c.setPointerCapture && c.setPointerCapture(e.pointerId); this.drawing = true; this.last = pos(e); this.dot(ctx, this.last); };
+    c.onpointermove = e => {
+      if (!this.drawing) return; e.preventDefault();
+      const p = pos(e);
+      ctx.strokeStyle = getComputedStyle(app).getPropertyValue('--acc') || '#0E9F8A';
+      ctx.lineWidth = 26; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(this.last.x, this.last.y); ctx.lineTo(p.x, p.y); ctx.stroke();
+      this.inkLen += Math.hypot(p.x - this.last.x, p.y - this.last.y);
+      this.last = p;
+    };
+    c.onpointerup = c.onpointercancel = c.onpointerleave = () => { this.drawing = false; };
+  },
+  dot(ctx, p) {
+    ctx.fillStyle = getComputedStyle(app).getPropertyValue('--acc') || '#0E9F8A';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 13, 0, Math.PI * 2); ctx.fill();
+  },
+  clear() { const c = $('#traceInk'); if (c) c.getContext('2d').clearRect(0, 0, this.size, this.size); this.inkLen = 0; },
+  /** 100×100으로 줄여 픽셀 비교 */
+  check() {
+    const N = 100, mk = () => { const cv = document.createElement('canvas'); cv.width = N; cv.height = N; return cv.getContext('2d'); };
+    const core = mk(), zone = mk(), ink = mk();
+    this.drawGlyph(core, N, 'core');
+    this.drawGlyph(zone, N, 'zone');
+    const c = $('#traceInk');
+    if (c) ink.drawImage(c, 0, 0, N, N);
+    const A = core.getImageData(0, 0, N, N).data, Z = zone.getImageData(0, 0, N, N).data, I = ink.getImageData(0, 0, N, N).data;
+    // 잉크 누적합 → '반경 R 안에 잉크가 있나'를 빠르게 확인 (손가락이 조금 비껴가도 인정)
+    const R = 4, W = N + 1, sum = new Int32Array(W * W);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const v = I[(y * N + x) * 4 + 3] > 60 ? 1 : 0;
+      sum[(y + 1) * W + x + 1] = v + sum[y * W + x + 1] + sum[(y + 1) * W + x] - sum[y * W + x];
+    }
+    const near = (x, y) => {
+      const x0 = Math.max(0, x - R), y0 = Math.max(0, y - R), x1 = Math.min(N, x + R + 1), y1 = Math.min(N, y + R + 1);
+      return sum[y1 * W + x1] - sum[y0 * W + x1] - sum[y1 * W + x0] + sum[y0 * W + x0] > 0;
+    };
+    let coreN = 0, covered = 0, inkN = 0, outside = 0;
+    const CELL = 10, cellCore = {}, cellCov = {};
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = (y * N + x) * 4 + 3;
+      if (A[i] > 100) {
+        coreN++;
+        const key = Math.floor(x / CELL) + ',' + Math.floor(y / CELL);
+        cellCore[key] = (cellCore[key] || 0) + 1;
+        if (near(x, y)) { covered++; cellCov[key] = (cellCov[key] || 0) + 1; }
+      }
+      if (I[i] > 60) { inkN++; if (Z[i] < 40) outside++; }
+    }
+    // 획이 있는 칸마다 따로 덮였는지 확인 → 짧은 획 하나를 빠뜨려도 잡아냄
+    let minCell = 1;
+    Object.keys(cellCore).forEach(k => { if (cellCore[k] >= 10) minCell = Math.min(minCell, (cellCov[k] || 0) / cellCore[k]); });
+    return { cov: coreN ? covered / coreN : 0, minCell: minCell, out: inkN ? outside / inkN : 1, inkN: inkN };
+  }
+};
+
+GEN.L1 = {
+  rand(t) {
+    if (t === 1) return { t: t, x: pick(BASIC_C.concat(BASIC_V)) };
+    if (t === 2) return { t: t, x: pick(TRACE_SYL2) };
+    return { t: t, x: pick(TRACE_SYL3) };
+  },
+  make(p) {
+    const x = p.x, jamo = BASIC_C.indexOf(x) >= 0 || isVowel(x);
+    const sayX = jamo ? jamoSay(x) : x;
+    return {
+      type: 'custom', full: true, prompt: '<b>' + x + '</b>' + nameJo(x, '을', '를') + ' 따라 써 봐요',
+      say: sayX + '. 회색 글자를 따라 써 봐요.',
+      errs: ['W_INCOMPLETE', 'W_OUTSIDE'], answer: x,
+      body: () => '<div class="trace-wrap"><canvas id="traceGuide"></canvas><canvas id="traceInk"></canvas></div><div class="trace-meter" id="traceMeter">손가락이나 펜슬로 회색 글자 위를 따라 써요</div>' +
+        '<div class="foot" style="margin-top:8px"><button class="key" onclick="Trace.clear()">지우기</button><button class="key ok big" onclick="traceDone()">다 썼어요</button></div>',
+      mount: () => Trace.mount(x),
+      reset: () => Trace.clear(),
+      reveal: () => showModal('<span class="flag">이렇게 써요</span><div class="slot kan res" style="width:200px;height:200px;font-size:150px;margin:10px auto">' + x + '</div>'),
+      hint: c => {
+        const e = errInfo(c.err);
+        return { html: '<div class="slot kan res" style="width:180px;height:180px;font-size:130px;margin:6px auto">' + x + '</div><p class="lead">' + e.kid + '</p>', say: e.kidSay };
+      }
+    };
+  }
+};
+/** 통과 기준: 전체 80% 이상 덮고, 획이 있는 모든 칸이 60% 이상 덮이고, 선 밖은 30% 이하 */
+const TRACE_PASS = { cov: 0.8, cell: 0.6, out: 0.3 };
+function traceDone() {
+  const r = Trace.check();
+  const m = $('#traceMeter');
+  if (r.inkN < 30) { if (m) m.textContent = '아직 안 썼어요. 회색 글자 위를 따라 써요.'; Voice.say('회색 글자 위를 따라 써 봐요.'); return; }
+  const ok = r.cov >= TRACE_PASS.cov && r.minCell >= TRACE_PASS.cell && r.out <= TRACE_PASS.out;
+  const err = ok ? null : ((r.cov < TRACE_PASS.cov || r.minCell < TRACE_PASS.cell) ? 'W_INCOMPLETE' : 'W_OUTSIDE');
+  if (m) m.textContent = '덮은 정도 ' + Math.round(r.cov * 100) + '% · 밖으로 나간 정도 ' + Math.round(r.out * 100) + '%';
+  handleAnswer(ok, err, Math.round(r.cov * 100) + '%/' + Math.round(r.out * 100) + '%', -1);
+}
+
+/* =========================================================
+   L2 받아쓰기 — 낱말을 듣고 글자마다 자음·모음·받침 블록을 골라 완성
+   ========================================================= */
+const DICT_B = [
+  ['사탕','🍬'],['우산','☂️'],['수박','🍉'],['가방','🎒'],['사람','🧑'],['강아지','🐶'],['고양이','🐱'],['거북이','🐢'],
+  ['안경','👓'],['신발','👟'],['연필','✏️'],['당근','🥕'],['양말','🧦'],['장갑','🧤'],['풍선','🎈'],['호랑이','🐯'],
+  ['사슴','🦌'],['물고기','🐟'],['눈사람','⛄'],['곰','🐻'],['공','⚽'],['달','🌙'],['별','⭐'],['문','🚪'],['밥','🍚'],['산','⛰️'],['손','✋'],['집','🏠'],['책','📖'],['컵','🥤']
+].map(x => ({ w: x[0], e: x[1] })).filter(x => isBasicWord(x.w));
+const DICT_WORDS = WORDS.filter(x => isBasicWord(x.w));
+const DICT_ALL = {}; DICT_B.concat(DICT_WORDS).forEach(x => { DICT_ALL[x.w] = x; });
+const T1_OK = w => w.split('').every(ch => { const s = H.split(ch); return T1C.indexOf(s.c) >= 0 && T1V.indexOf(s.v) >= 0; });
+
+GEN.L2 = {
+  rand(t, f) {
+    let pool;
+    if (t === 1) pool = DICT_WORDS.filter(x => x.w.length <= 2 && T1_OK(x.w));
+    else if (t === 2) pool = DICT_WORDS;
+    else pool = DICT_B;
+    if (f === 'B_MISS' || f === 'B_WRONG' || f === 'B_EXTRA') pool = DICT_B;
+    if (!pool.length) pool = DICT_WORDS;
+    return { t: f && f.indexOf('B_') === 0 ? 3 : t, w: pick(pool).w };
+  },
+  make(p) {
+    const word = p.w, item = DICT_ALL[word] || { w: word, e: '' }, n = confN(p.t);
+    const syls = word.split('').map(ch => H.split(ch));
+    const withJ = p.t === 3 || syls.some(s => s.j);
+    const opts = syls.map(s => {
+      const cp = [].concat(partnersOf(s.c, 'C_ASP'), partnersOf(s.c, 'C_SHAPE'));
+      const vp = [].concat(partnersOf(s.v, 'V_DIR'), partnersOf(s.v, 'V_DOUBLE'), partnersOf(s.v, 'V_AXIS'));
+      let js = null;
+      if (withJ) {
+        const near = { 'ㅁ': ['ㅇ', 'ㄴ'], 'ㅇ': ['ㅁ', 'ㄴ'], 'ㄴ': ['ㅇ', 'ㅁ'], 'ㄹ': ['ㄴ', 'ㅇ'], 'ㄱ': ['ㅂ', 'ㅇ'], 'ㅂ': ['ㄱ', 'ㅁ'], '': ['ㅇ', 'ㄴ'] }[s.j] || ['ㅇ', 'ㄴ'];
+        js = shuffle(Array.from(new Set([s.j, ''].concat(near))).slice(0, 4));
+      }
+      return { cons: pickOpts(s.c, cp, p.t === 1 ? T1C : BASIC_C, Math.min(Math.max(n, 1), 2)), vows: pickOpts(s.v, vp, p.t === 1 ? T1V : BASIC_V, Math.min(Math.max(n, 1), 2)), jongs: js };
+    });
+    const q = {
+      type: 'custom', full: true, listen: true, prompt: '듣고 낱말을 써 봐요',
+      say: word + '. ' + word + nameJo(word, '을', '를') + ' 써 봐요.',
+      visual: item.e ? '<div class="bigpic" style="font-size:80px">' + item.e + '</div>' : '',
+      errs: ['BUILD_C', 'BUILD_V', 'B_MISS'], answer: word, syls: syls, opts: opts, withJ: withJ,
+      body: () => spellBody(q),
+      mount: () => { if (!S.sp || S.sp.id !== q.id) S.sp = { id: q.id, i: 0, parts: syls.map(() => ({ c: null, v: null, j: withJ ? null : '' })) }; },
+      reset: () => { S.sp = null; },
+      reveal: () => showModal('<span class="flag">정답</span><div class="spell-row">' + word.split('').map(ch => '<span class="spell-slot kan" style="border-style:solid;border-color:var(--ok)">' + ch + '</span>').join('') + '</div>'),
+      hint: c => {
+        const e = errInfo(c.err);
+        const parts = syls.map((s, i) => '<div class="tile-g kan wide" style="height:auto;padding:10px 14px">' + word[i] + '<small>' + s.c + ' + ' + s.v + (s.j ? ' + ' + s.j : '') + '</small></div>').join('');
+        return { html: '<div class="tiles">' + parts + '</div><p class="lead">' + e.kid + '</p>', say: word.split('').join(', ') + '. ' + word + '! ' + e.kidSay };
+      }
+    };
+    return q;
+  }
+};
+function spellBody(q) {
+  if (!S.sp || S.sp.id !== q.id) S.sp = { id: q.id, i: 0, parts: q.syls.map(() => ({ c: null, v: null, j: q.withJ ? null : '' })) };
+  const sp = S.sp, cur = sp.parts[sp.i], o = q.opts[sp.i];
+  const slot = (pt, i) => {
+    let txt = '', cls = '';
+    if (pt.c && pt.v) txt = H.compose(pt.c, pt.v, pt.j || '');
+    else if (pt.c || pt.v) { txt = (pt.c || '') + (pt.v || ''); cls = 'part'; }
+    return '<button class="spell-slot kan ' + cls + (i === sp.i ? ' cur' : '') + '" ' + onc('spellGo', i) + '>' + txt + '</button>';
+  };
+  const row = (label, list, key) => '<div class="label">' + label + '</div><div class="tiles">' + list.map(x =>
+    '<button class="tile-g kan ' + (x === '' ? 'wide ' : '') + (cur[key] === x ? 'sel' : '') + '" ' + onc('spellPick', key, x) + (x === '' ? ' style="font-size:20px"' : '') + '>' + (x === '' ? '없음' : x) + '</button>').join('') + '</div>';
+  const done = sp.parts.every(pt => pt.c && pt.v && pt.j !== null);
+  return '<div class="spell-row">' + sp.parts.map(slot).join('') + '</div>' +
+    '<p class="muted" style="font-size:16px;margin-top:4px">' + (sp.i + 1) + '번째 글자를 만들어요 · 칸을 눌러 고칠 수 있어요</p>' +
+    row('자음 (첫소리)', o.cons, 'c') + row('모음 (가운데 소리)', o.vows, 'v') + (o.jongs ? row('받침', o.jongs, 'j') : '') +
+    '<div class="foot" style="margin-top:10px"><button class="key ok big" ' + (done ? '' : 'disabled') + ' onclick="spellDone()">다 썼어요</button></div>';
+}
+function spellRefresh() { const b = $('#qbody'); if (b) b.innerHTML = spellBody(S.q); }
+function spellGo(i) { S.sp.i = i; spellRefresh(); }
+function spellPick(key, x) {
+  if (S.busy) return;
+  const sp = S.sp, cur = sp.parts[sp.i];
+  cur[key] = x;
+  if (S.mode !== 'diag' && cur.c && cur.v && cur.j !== null) Voice.say(H.compose(cur.c, cur.v, cur.j || ''));
+  if (cur.c && cur.v && cur.j !== null && sp.i < sp.parts.length - 1) {
+    const next = sp.parts.findIndex(pt => !(pt.c && pt.v && pt.j !== null));
+    if (next >= 0) sp.i = next;
+  }
+  spellRefresh();
+}
+function spellDone() {
+  const q = S.q, sp = S.sp;
+  let err = null;
+  for (let i = 0; i < q.syls.length; i++) {
+    const t = q.syls[i], a = sp.parts[i];
+    const okC = a.c === t.c, okV = a.v === t.v, okJ = (a.j || '') === t.j;
+    if (okC && okV && okJ) continue;
+    if (!okC && !okV) err = 'BUILD_BOTH';
+    else if (!okC) err = 'BUILD_C';
+    else if (!okV) err = 'BUILD_V';
+    else if (t.j && !a.j) err = 'B_MISS';
+    else if (!t.j && a.j) err = 'B_EXTRA';
+    else err = 'B_WRONG';
+    break;
+  }
+  const resp = sp.parts.map(pt => H.compose(pt.c, pt.v, pt.j || '') || '?').join('');
+  handleAnswer(!err, err, resp, -1);
+}
+
+/* =========================================================
+   L3 문장 읽기 — 문장을 읽고 맞는 그림 고르기
+   오답 그림은 낱말 하나만 다르게 만들어서, 어떤 낱말을 놓쳤는지 알 수 있음
+   ========================================================= */
+const S_COLORS = ['빨간', '노란', '초록', '파란'];
+const S_NOUNS = {
+  '하트': ['❤️', '💛', '💚', '💙'],
+  '동그라미': ['🔴', '🟡', '🟢', '🔵'],
+  '네모': ['🟥', '🟨', '🟩', '🟦'],
+  '책': ['📕', '📒', '📗', '📘']
+};
+const S_NOUN_LIST = Object.keys(S_NOUNS);
+/** 그림: 무리마다 한 줄씩 (줄바꿈으로 무리가 섞이지 않게) */
+const sceneOf = parts => parts.map(pt => '<span style="display:block;white-space:nowrap">' + S_NOUNS[pt.n][pt.c].repeat(pt.k || 1) + '</span>').join('');
+const sentenceOf = (t, parts) => {
+  const a = parts[0], ca = S_COLORS[a.c];
+  if (t === 1) return ca + ' ' + a.n + (hasBatchim(a.n) ? '이에요.' : '예요.');
+  if (t === 2) return ca + ' ' + a.n + nameJo(a.n, '이', '가') + ' ' + COUNTER[a.k] + ' 개 있어요.';
+  const b = parts[1];
+  return ca + ' ' + a.n + ' ' + COUNTER[a.k] + ' 개와 ' + S_COLORS[b.c] + ' ' + b.n + ' ' + COUNTER[b.k] + ' 개가 있어요.';
+};
+GEN.L3 = {
+  rand(t) {
+    const n1 = pick(S_NOUN_LIST);
+    const a = { n: n1, c: rnd(0, 3), k: t === 1 ? 1 : rnd(1, 4) };
+    if (t < 3) return { t: t, p: [a] };
+    const b = { n: pick(S_NOUN_LIST.filter(x => x !== n1)), c: rnd(0, 3), k: rnd(1, 3) };
+    a.k = rnd(1, 3);
+    return { t: t, p: [a, b] };
+  },
+  make(p) {
+    const parts = p.p, t = p.t;
+    const key = ps => JSON.stringify(ps);
+    const variant = (field, err) => {
+      const ps = JSON.parse(JSON.stringify(parts));
+      const i = rnd(0, ps.length - 1), pt = ps[i];
+      if (field === 'c') pt.c = pick([0, 1, 2, 3].filter(x => x !== pt.c));
+      if (field === 'n') pt.n = pick(S_NOUN_LIST.filter(x => ps.every(q => q.n !== x)));
+      if (field === 'k') pt.k = pick([1, 2, 3, 4].filter(x => x !== pt.k));
+      return { v: key(ps), err: err };
+    };
+    const cands = t === 1 ? [variant('c', 'S_COLOR'), variant('n', 'S_NOUN'), variant('c', 'S_COLOR'), variant('n', 'S_NOUN')]
+      : [variant('c', 'S_COLOR'), variant('k', 'S_NUM'), variant('n', 'S_NOUN'), variant('k', 'S_NUM'), variant('c', 'S_COLOR')];
+    const sent = sentenceOf(t, parts);
+    const words = sent.split(' ');
+    return {
+      prompt: '문장을 읽고 맞는 그림을 골라요', say: '문장을 읽고 맞는 그림을 골라요.',
+      visual: '<div class="sentence">' + words.map((w, i) => '<span id="sw' + i + '">' + w + '</span>').join(' ') + '</div>',
+      choices: buildChoices(key(parts), shuffle(cands), () => variant(pick(['c', 'n']), 'S_NOUN')), answer: key(parts),
+      label: v => '<span class="scene">' + sceneOf(JSON.parse(v)) + '</span>',
+      hint: c => {
+        const e = errInfo(c.err);
+        return { html: '<div class="sentence" style="font-size:34px">' + sent + '</div><div class="scene" style="margin:14px 0;font-size:56px">' + sceneOf(parts) + '</div><p class="lead">' + e.kid + '</p>', say: sent + ' ' + e.kidSay };
+      }
+    };
+  }
+};
+
+/* =========================================================
+   L4 이야기 숲 — 짧은 이야기 → 궁금 백과(배경지식) → 이해 질문
+   질문 종류: 내용 확인 · 차례 · 추론 · 낱말 뜻 · 배경지식
+   ========================================================= */
+const STORIES = [
+  { id: 's1', lv: 1, title: '아기 오리', cover: '🦆',
+    lines: [['🦆', '아기 오리가 물가에 가요.'], ['🦆', '엄마 오리도 같이 가요.'], ['💦', '아기 오리가 물에 퐁당 들어가요.'], ['😊', '아기 오리는 헤엄을 잘 쳐요.']],
+    word: ['퐁당', '작은 것이 물에 떨어지거나 들어가는 소리'],
+    know: ['🦶', '오리 발에는 발가락 사이에 얇은 막인 물갈퀴가 있어요. 물갈퀴로 물을 밀어서 헤엄을 잘 쳐요.'],
+    qs: [
+      { k: 'fact', q: '누가 물가에 갔나요?', a: ['🦆 아기 오리와 엄마 오리', '🐱 아기 고양이', '🐻 아빠 곰'], ev: 1 },
+      { k: 'infer', q: '헤엄치는 아기 오리의 기분은 어떨까요?', a: ['😊 신나요', '😢 슬퍼요', '😴 졸려요'], ev: 3 },
+      { k: 'vocab', q: '"퐁당"은 어떤 소리일까요?', a: ['💦 물에 들어가는 소리', '🚪 문 닫는 소리', '👏 손뼉 치는 소리'], ev: 2 },
+      { k: 'know', q: '오리가 헤엄을 잘 치는 까닭은 무엇일까요?', a: ['🦶 발에 물갈퀴가 있어서', '👀 눈이 커서', '🎵 노래를 잘해서'], ev: -1 }
+    ] },
+  { id: 's2', lv: 1, title: '비 오는 날', cover: '🌧️',
+    lines: [['🌧️', '비가 와요.'], ['🧥', '나는 노란 우비를 입어요.'], ['👢', '장화를 신고 밖에 나가요.'], ['💦', '물웅덩이에서 첨벙첨벙 놀아요.']],
+    word: ['첨벙첨벙', '물을 세게 치거나 밟을 때 나는 소리'],
+    know: ['☁️', '비는 구름 속 작은 물방울들이 모여서 무거워지면 땅으로 떨어지는 거예요.'],
+    qs: [
+      { k: 'fact', q: '나는 무엇을 입었나요?', a: ['🟡 노란 우비', '🔵 파란 모자', '🔴 빨간 장갑'], ev: 1 },
+      { k: 'seq', q: '장화를 신은 다음에 무엇을 했나요?', a: ['🚪 밖에 나갔어요', '😴 잠을 잤어요', '🍚 밥을 먹었어요'], ev: 2 },
+      { k: 'vocab', q: '"첨벙첨벙"은 언제 나는 소리일까요?', a: ['💦 물을 밟을 때', '🥁 북을 칠 때', '🐶 강아지가 짖을 때'], ev: 3 },
+      { k: 'know', q: '비는 어디에서 떨어질까요?', a: ['☁️ 구름', '🌳 나무', '⛰️ 산'], ev: -1 }
+    ] },
+  { id: 's3', lv: 1, title: '사과 나누기', cover: '🍎',
+    lines: [['🍎', '하루에게 사과가 네 개 있어요.'], ['👫', '친구 둘이 놀러 왔어요.'], ['🤲', '하루는 친구에게 사과를 하나씩 나누어 주었어요.'], ['😊', '친구들이 고맙다고 말했어요.']],
+    word: ['나누다', '여러 사람이 함께 가지도록 갈라 주다'],
+    know: ['🌳', '사과는 사과나무에 열리는 열매예요. 봄에 하얀 꽃이 피고, 가을에 빨갛게 익어요.'],
+    qs: [
+      { k: 'fact', q: '놀러 온 친구는 몇 명인가요?', a: ['👫 두 명', '👤 한 명', '👨‍👩‍👧‍👦 네 명'], ev: 1 },
+      { k: 'infer', q: '하루에게 남은 사과는 몇 개일까요?', a: ['🍎🍎 두 개', '🍎🍎🍎🍎 네 개', '하나도 없어요'], ev: 2 },
+      { k: 'infer', q: '친구들은 왜 고맙다고 했을까요?', a: ['🍎 사과를 나누어 줘서', '🎁 생일이라서', '🏃 달리기에서 이겨서'], ev: 2 },
+      { k: 'know', q: '사과는 언제 빨갛게 익나요?', a: ['🍂 가을', '❄️ 겨울', '🌸 봄'], ev: -1 }
+    ] },
+  { id: 's4', lv: 2, title: '바다 친구 문어', cover: '🐙',
+    lines: [['🌊', '바닷속에 문어가 살아요.'], ['🐙', '문어는 다리가 여덟 개예요.'], ['🦈', '무서운 물고기가 다가오면 문어는 까만 먹물을 뿜어요.'], ['🌑', '깜깜한 먹물 속에서 문어는 재빨리 숨어요.'], ['🪨', '오늘도 문어는 바위 틈에서 쉬어요.']],
+    word: ['재빨리', '아주 빠르게'],
+    know: ['🎨', '문어는 몸 색깔을 바꿀 수 있어요. 바위와 비슷한 색으로 바꾸면 잘 보이지 않아요.'],
+    qs: [
+      { k: 'fact', q: '문어의 다리는 몇 개인가요?', a: ['8️⃣ 여덟 개', '4️⃣ 네 개', '🔟 열 개'], ev: 1 },
+      { k: 'infer', q: '문어가 먹물을 뿜는 까닭은 무엇일까요?', a: ['🫣 숨으려고', '🍽️ 배가 고파서', '🎉 친구를 부르려고'], ev: 3 },
+      { k: 'seq', q: '먹물을 뿜은 다음에 문어는 무엇을 했나요?', a: ['💨 재빨리 숨었어요', '🎵 노래를 불렀어요', '🍽️ 밥을 먹었어요'], ev: 3 },
+      { k: 'vocab', q: '"재빨리"와 뜻이 비슷한 말은?', a: ['⚡ 아주 빠르게', '🐢 아주 느리게', '🔇 아주 조용히'], ev: 3 },
+      { k: 'know', q: '문어가 바위와 비슷하게 보이려면 무엇을 바꿀까요?', a: ['🎨 몸 색깔', '🦶 다리 개수', '👀 눈 모양'], ev: -1 }
+    ] },
+  { id: 's5', lv: 2, title: '씨앗이 자라요', cover: '🌱',
+    lines: [['🌰', '작은 씨앗을 화분에 심었어요.'], ['🚿', '날마다 물을 주었어요.'], ['🌱', '며칠 뒤에 초록 싹이 쏙 나왔어요.'], ['☀️', '싹은 햇빛을 받으며 쑥쑥 자랐어요.'], ['🌷', '드디어 예쁜 꽃이 피었어요.']],
+    word: ['쑥쑥', '빠르게 잘 자라는 모양'],
+    know: ['🌍', '식물이 자라려면 물, 햇빛, 흙이 필요해요. 잎에서 햇빛을 받아 양분을 만들어요.'],
+    qs: [
+      { k: 'seq', q: '일어난 차례로 바르게 놓은 것은?', a: ['🌰 → 🌱 → 🌷', '🌷 → 🌰 → 🌱', '🌱 → 🌷 → 🌰'], ev: -1 },
+      { k: 'fact', q: '씨앗에게 날마다 무엇을 주었나요?', a: ['🚿 물', '🍪 과자', '🧸 장난감'], ev: 1 },
+      { k: 'vocab', q: '"쑥쑥 자랐어요"는 어떻게 자랐다는 뜻일까요?', a: ['📈 빠르게 잘 자랐어요', '📉 작아졌어요', '🛑 멈췄어요'], ev: 3 },
+      { k: 'know', q: '식물이 자라는 데 필요하지 않은 것은?', a: ['📺 텔레비전', '💧 물', '☀️ 햇빛'], ev: -1 }
+    ] },
+  { id: 's6', lv: 2, title: '길을 잃은 강아지', cover: '🐶',
+    lines: [['🏞️', '공원에서 강아지 한 마리가 낑낑 울고 있었어요.'], ['📛', '강아지 목걸이에 전화번호가 적혀 있었어요.'], ['📞', '엄마가 그 번호로 전화를 걸었어요.'], ['🏃', '곧 주인이 헐레벌떡 달려왔어요.'], ['🐕', '강아지는 꼬리를 흔들며 주인에게 안겼어요.']],
+    word: ['헐레벌떡', '숨을 몹시 가쁘게 쉬며 서두르는 모양'],
+    know: ['🐕', '강아지는 기분이 좋을 때 꼬리를 흔들어요. 귀와 꼬리로 마음을 나타내요.'],
+    qs: [
+      { k: 'infer', q: '강아지는 왜 울고 있었을까요?', a: ['😢 주인을 잃어버려서', '🍖 배가 불러서', '😴 졸려서'], ev: 0 },
+      { k: 'fact', q: '엄마는 어떻게 주인을 찾았나요?', a: ['📞 목걸이 번호로 전화해서', '📺 텔레비전을 보고', '✉️ 편지를 써서'], ev: 2 },
+      { k: 'vocab', q: '"헐레벌떡 달려왔어요"는 어떻게 온 걸까요?', a: ['🏃 숨차게 서둘러서', '🐢 천천히 걸어서', '🚗 차를 타고'], ev: 3 },
+      { k: 'know', q: '강아지가 꼬리를 흔드는 것은 어떤 마음일까요?', a: ['😊 기분이 좋아요', '😠 화가 났어요', '😴 졸려요'], ev: -1 }
+    ] },
+  { id: 's7', lv: 3, title: '달의 모양', cover: '🌙',
+    lines: [['🌒', '어젯밤 달은 눈썹처럼 가늘었어요.'], ['🌓', '오늘 밤 달은 조금 더 통통해졌어요.'], ['👨', '아빠가 말했어요. "달은 햇빛을 받아서 빛나."'], ['☀️', '"우리가 보는 밝은 부분이 날마다 조금씩 달라지는 거야."'], ['🌕', '보름이 되면 달은 동그란 쟁반처럼 보여요.']],
+    word: ['보름', '음력으로 15일, 달이 가장 둥글게 보이는 날'],
+    know: ['🔦', '달은 스스로 빛을 내지 않아요. 햇빛을 받아 반사해서 밝게 보여요.'],
+    qs: [
+      { k: 'fact', q: '어젯밤 달은 어떤 모양이었나요?', a: ['🌒 눈썹처럼 가늘었어요', '🌕 쟁반처럼 동그랬어요', '⭐ 별 모양이었어요'], ev: 0 },
+      { k: 'infer', q: '달이 밝게 보이는 까닭은 무엇일까요?', a: ['☀️ 햇빛을 받아서', '💡 전기가 있어서', '🔥 불이 타서'], ev: 2 },
+      { k: 'vocab', q: '"보름"에 달은 어떤 모양일까요?', a: ['🌕 가장 둥근 모양', '🌑 안 보이는 모양', '🌒 가는 모양'], ev: 4 },
+      { k: 'seq', q: '어젯밤에서 오늘 밤으로 가며 달은 어떻게 변했나요?', a: ['➕ 더 통통해졌어요', '➖ 더 가늘어졌어요', '🟰 똑같았어요'], ev: 1 },
+      { k: 'know', q: '달은 스스로 빛을 낼까요?', a: ['🙅 아니요, 햇빛을 반사해요', '🙆 네, 스스로 빛나요', '🌈 무지개로 빛나요'], ev: -1 }
+    ] },
+  { id: 's8', lv: 3, title: '개미와 소나기', cover: '🐜',
+    lines: [['🐜', '개미들이 줄을 지어 먹이를 나르고 있었어요.'], ['🌥️', '갑자기 하늘이 어두워지고 바람이 불었어요.'], ['💨', '개미들은 서둘러 먹이를 집으로 옮겼어요.'], ['🌧️', '곧 굵은 빗방울이 후두둑 떨어졌어요.'], ['🏠', '개미들은 집 안에서 비를 피하며 쉬었어요.']],
+    word: ['서두르다', '일을 빨리 하려고 바쁘게 움직이다'],
+    know: ['👃', '개미는 땅에 냄새를 남겨 길을 표시해요. 그래서 줄을 지어 같은 길로 다녀요.'],
+    qs: [
+      { k: 'infer', q: '하늘이 어두워지자 개미들이 서두른 까닭은?', a: ['🌧️ 비가 올 것 같아서', '🌙 밤이라 졸려서', '🎉 잔치가 있어서'], ev: 1 },
+      { k: 'seq', q: '빗방울이 떨어지기 바로 전에 개미들은 무엇을 했나요?', a: ['🏠 먹이를 집으로 옮겼어요', '😴 낮잠을 잤어요', '🎵 노래를 불렀어요'], ev: 2 },
+      { k: 'vocab', q: '"서둘러"와 뜻이 비슷한 말은?', a: ['⚡ 빨리빨리', '🐢 느릿느릿', '😴 쿨쿨'], ev: 2 },
+      { k: 'know', q: '개미가 줄을 지어 같은 길로 다니는 까닭은?', a: ['👃 냄새로 길을 표시해서', '👀 눈이 아주 좋아서', '🗺️ 지도를 보고'], ev: -1 }
+    ] },
+  { id: 's9', lv: 3, title: '할머니와 김장', cover: '🥬',
+    lines: [['❄️', '겨울이 오기 전에 할머니 댁에서 김장을 했어요.'], ['🥬', '배추를 소금물에 절이고 빨간 양념을 만들었어요.'], ['🧤', '나는 배춧잎 사이사이에 양념을 발랐어요.'], ['🔥', '손이 얼얼했지만 정말 재미있었어요.'], ['👵', '할머니가 "올겨울 내내 맛있게 먹겠구나." 하고 웃으셨어요.']],
+    word: ['얼얼하다', '맵거나 차가워서 따끔따끔한 느낌이 들다'],
+    know: ['🏺', '김장은 겨울 동안 먹을 김치를 한꺼번에 담그는 우리나라의 풍습이에요.'],
+    qs: [
+      { k: 'fact', q: '김장은 언제 했나요?', a: ['❄️ 겨울이 오기 전에', '🌸 봄이 온 뒤에', '☀️ 한여름에'], ev: 0 },
+      { k: 'fact', q: '나는 김장할 때 무엇을 했나요?', a: ['🧤 배춧잎에 양념을 발랐어요', '🍚 밥을 지었어요', '🧹 청소를 했어요'], ev: 2 },
+      { k: 'infer', q: '할머니의 마음은 어땠을까요?', a: ['😊 기쁘고 흐뭇했어요', '😠 화가 났어요', '😢 슬펐어요'], ev: 4 },
+      { k: 'vocab', q: '손이 "얼얼했다"는 것은 어떤 느낌일까요?', a: ['🌶️ 맵고 따끔따끔해요', '🧸 부드러워요', '🍬 달콤해요'], ev: 3 },
+      { k: 'know', q: '김장은 무엇을 하는 일인가요?', a: ['🥬 겨울에 먹을 김치를 담가요', '🎄 겨울 장식을 해요', '⛄ 눈사람을 만들어요'], ev: -1 }
+    ] }
+];
+const STORY = {}; STORIES.forEach(s => { STORY[s.id] = s; });
+const QK_ERR = { fact: 'C_FACT', seq: 'C_SEQ', infer: 'C_INFER', vocab: 'C_VOCAB', know: 'C_KNOW' };
+const QK_NAME = { fact: '내용 확인', seq: '차례', infer: '생각하기', vocab: '낱말 뜻', know: '궁금 백과' };
+
+GEN.L4 = {
+  rand(t) { const pool = STORIES.filter(s => s.lv === t); const s = pick(pool.length ? pool : STORIES); return { t: s.lv, s: s.id, q: rnd(0, s.qs.length - 1) }; },
+  make(p) {
+    const st = STORY[p.s], qq = st.qs[p.q], err = QK_ERR[qq.k];
+    const ans = qq.a[0];
+    const ev = qq.ev >= 0 ? st.lines[qq.ev][1] : st.know[1];
+    const ch = buildChoices(ans, qq.a.slice(1).map(x => ({ v: x, err: err })), null, 3);
+    const spoken = ch.map(c => c.v.replace(/^[^\s가-힣0-9]+\s/, '')).filter(x => /[가-힣]/.test(x));
+    return {
+      prompt: qq.q, say: qq.q + (spoken.length === ch.length ? ' ' + spoken.join(', ') : ''),
+      visual: '<span class="chip acc">' + st.cover + ' ' + st.title + ' · ' + QK_NAME[qq.k] + '</span>',
+      choices: ch, answer: ans,
+      label: v => '<span class="txt">' + esc(v) + '</span>', textChoice: true,
+      hint: c => {
+        const e = errInfo(c.err || err);
+        return { html: '<div class="know"><span class="ic">' + (qq.ev >= 0 ? st.lines[qq.ev][0] : st.know[0]) + '</span><div><b>' + (qq.ev >= 0 ? '이야기 속 단서' : '궁금 백과') + '</b><p>' + esc(ev) + '</p></div></div><p class="lead">' + e.kid + '</p>', say: ev + ' ' + e.kidSay };
+      }
+    };
+  }
+};
+
+/* ---------- 이야기 숲 화면 ---------- */
+function storyRead(id) { return ((App.st && App.st.recent && App.st.recent.L4) || []).some(x => x.indexOf('"s":"' + id + '"') >= 0); }
+function renderStories() {
+  stopAll(); setTheme('L');
+  const tier = tierFrom(skillState('L4').hist);
+  const lvName = ['', '새싹 이야기', '나무 이야기', '숲 이야기'];
+  app.innerHTML = bar(homeBtn(), '🌳 이야기 숲') +
+    '<p class="lead center" style="margin-bottom:18px">이야기를 읽고, 궁금 백과를 보고, 질문에 답해요. 지금 추천은 <b>' + lvName[tier] + '</b>예요.</p>' +
+    [1, 2, 3].map(lv => '<div class="label" style="font-size:19px">' + lvName[lv] + '</div><div class="stories">' + STORIES.filter(s => s.lv === lv).map(s =>
+      '<button class="story-card" ' + onc('openStory', s.id) + '><span class="cv">' + s.cover + '</span><b>' + s.title + '</b><span class="muted" style="font-size:15px">' + s.lines.length + '문장 · 질문 ' + s.qs.length + '개' + (storyRead(s.id) ? ' · 읽었어요 ✓' : '') + '</span></button>').join('') + '</div>').join('');
+  Voice.say('이야기 숲이에요. 읽고 싶은 이야기를 골라요.');
+}
+function openStory(id) {
+  stopAll(); setTheme('L');
+  const s = STORY[id]; App._story = id;
+  Voice.prefetch([s.title].concat(s.lines.map(l => l[1])));
+  app.innerHTML = bar('<button class="icon-btn" aria-label="이야기 목록" onclick="renderStories()">' + ICON.back + '</button>', s.cover + ' ' + s.title) +
+    '<div class="panel"><div class="story">' + s.lines.map((l, i) => '<p id="sl' + i + '" ' + onc('storyLine', i) + '><span class="em">' + l[0] + '</span><span>' + l[1] + '</span></p>').join('') + '</div>' +
+    '<div class="know" style="max-width:760px;margin:18px auto 0"><span class="ic">🔤</span><div><b>새 낱말 · ' + s.word[0] + '</b><p>' + s.word[1] + '</p></div></div></div>' +
+    '<div class="foot"><button class="key big" onclick="storyReadAll()">🔊 읽어 주세요</button><button class="key primary big" onclick="storyKnow()">다 읽었어요</button></div>' +
+    '<p class="center muted" style="font-size:15px">혼자 읽어 보고, 모르는 문장은 눌러서 들어요.</p>';
+}
+function storyLine(i) {
+  const s = STORY[App._story];
+  $$('.story p').forEach(p => p.classList.remove('hl'));
+  const el = $('#sl' + i); if (el) el.classList.add('hl');
+  Voice.say(s.lines[i][1]);
+}
+async function storyReadAll() {
+  const s = STORY[App._story];
+  for (let i = 0; i < s.lines.length; i++) {
+    $$('.story p').forEach(p => p.classList.remove('hl'));
+    const el = $('#sl' + i); if (!el) return;
+    el.classList.add('hl');
+    const before = Voice.token;
+    await Voice.say(s.lines[i][1]);
+    if (Voice.token !== before + 1) return;
+  }
+  $$('.story p').forEach(p => p.classList.remove('hl'));
+}
+function storyKnow() {
+  stopAll();
+  const s = STORY[App._story];
+  app.innerHTML = bar('<button class="icon-btn" aria-label="이야기로" ' + onc('openStory', s.id) + '>' + ICON.back + '</button>', '궁금 백과') +
+    '<div class="panel"><span class="bigpic">' + s.know[0] + '</span><h2 style="margin-top:12px">' + s.title + '에서 더 알아보기</h2><p class="lead" style="font-size:24px">' + s.know[1] + '</p></div>' +
+    '<div class="foot"><button class="key primary big" ' + onc('startStoryQs', s.id) + '>질문 풀기</button></div>';
+  Voice.say(s.know[1]);
+}
+function startStoryQs(id) {
+  stopAll();
+  const s = STORY[id];
+  S = newSession({ mode: 'learn', skill: 'L4', dom: 'L', n: s.qs.length, tier: s.lv, again: 'renderStories', againLabel: '다른 이야기' });
+  s.qs.forEach((qq, i) => {
+    const p = { t: s.lv, s: id, q: i };
+    const q = finishQ(GEN.L4.make(p), 'L4', 'L4|' + JSON.stringify(p), s.lv);
+    q.fixed = true; S.seen.add(q.id); S.queue.push(q);
+  });
+  S.queue.slice(0, 2).forEach(prefetchQ);
+  nextQ();
+}
+
+/* ---------- 원리 카드 ---------- */
+Object.assign(UNDER, {
+  L1: { title: '글자는 위에서 아래로, 왼쪽에서 오른쪽으로', say: '글자는 위에서 아래로, 왼쪽에서 오른쪽으로 써요. 회색 글자를 끝까지 꼭꼭 덮어요.',
+    html: () => '<p class="lead">글자를 쓸 때는 <b>위에서 아래로</b>, <b>왼쪽에서 오른쪽으로</b>. 회색 글자를 빠짐없이 덮고, 선 밖으로 나가지 않게 천천히 써요.</p>' +
+      '<div class="tiles" style="margin-top:14px">' + ['ㄱ', 'ㄴ', 'ㅏ', 'ㅗ', '가', '나'].map(x => tileG(x, '', '', 'Voice.say', [BASIC_C.indexOf(x) >= 0 || isVowel(x) ? jamoSay(x) : x])).join('') + '</div>' },
+  L2: { title: '낱말을 소리로 쪼개면 글자가 보여요', say: '낱말을 한 글자씩 천천히 말하고, 글자마다 첫소리, 가운데 소리, 받침을 찾아요.',
+    html: () => '<p class="lead">낱말을 한 글자씩 천천히 말해요. 글자마다 <b>첫소리(자음)</b>, <b>가운데 소리(모음)</b>, <b>받침</b>을 찾아요.</p>' +
+      '<div class="tiles" style="margin-top:14px">' + [['사', 'ㅅ + ㅏ'], ['탕', 'ㅌ + ㅏ + ㅇ']].map(x => tileG(x[0], x[1], 'wide', 'Voice.say', [x[0]])).join('') + '</div>' +
+      '<p class="lead muted">🍬 사탕 = 사 + 탕</p>' },
+  L3: { title: '문장은 낱말을 하나씩 끝까지', say: '문장은 낱말을 하나씩 끝까지 읽어요. 색깔, 이름, 몇 개인지를 모두 찾아요.',
+    html: () => '<p class="lead">색깔, 이름, 몇 개인지 — 문장 속 낱말을 <b>하나도 빼지 않고</b> 읽어요.</p>' +
+      '<div class="sentence" id="u-sent" style="margin:16px auto">' + '파란 하트가 세 개 있어요.'.split(' ').map((w, i) => '<span id="us' + i + '">' + w + '</span>').join(' ') + '</div>' +
+      '<div class="scene" style="font-size:56px">💙💙💙</div><div class="foot"><button class="key primary big" onclick="U.l3Read()">👆 낱말씩 읽기</button></div>' }
+});
+U.l3Read = async function () {
+  const words = '파란 하트가 세 개 있어요.'.split(' ');
+  for (let i = 0; i < words.length; i++) {
+    $$('#u-sent span').forEach(x => x.classList.remove('hl'));
+    const el = $('#us' + i); if (!el) return;
+    el.classList.add('hl');
+    const before = Voice.token;
+    await Voice.say(words[i].replace('.', ''));
+    if (Voice.token !== before + 1) return;
+  }
+  $$('#u-sent span').forEach(x => x.classList.remove('hl'));
+};
+</script>

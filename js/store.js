@@ -123,6 +123,7 @@ export function normalize(s) {
     daily: s.daily && s.daily.d === today() ? { ...s.daily } : { d: today(), win: 0, game: 0 },
     seen: {},
     wins: n(s.wins), losses: n(s.losses),
+    town: normTown(s.town),
     created: s.created || Date.now(), last: s.last || Date.now(),
   };
   for (const k of SUBJ_KEYS) {
@@ -130,7 +131,7 @@ export function normalize(s) {
     out.stats[k] = { c: n(st.c), w: n(st.w) };
     out.daily[k] = n(out.daily[k]);
   }
-  out.daily.win = n(out.daily.win); out.daily.game = n(out.daily.game);
+  out.daily.win = n(out.daily.win); out.daily.game = n(out.daily.game); out.daily.learn = n(out.daily.learn);
   for (let [id, d] of Object.entries(s.dex || {})) {
     id = OLD_ID[id] || id; // 첫 버전 카드 번호 옮기기
     if (!MON[id] || !d || n(d.n) <= 0) continue;
@@ -140,6 +141,20 @@ export function normalize(s) {
   for (const id of Object.keys(s.seen || {})) if (MON[OLD_ID[id] || id]) out.seen[OLD_ID[id] || id] = 1;
   for (const id of Object.keys(out.dex)) out.seen[id] = 1;
   out.deck = [...new Set(out.deck.map(id => OLD_ID[id] || id))].filter(id => out.dex[id]);
+  return out;
+}
+
+// 마을: { plots: { 번호: { h:집종류|'', wall, roof, items:[[물건, 칸x, 칸z, 방향]] } } }
+function normTown(t) {
+  const out = { plots: {} };
+  const plots = t && typeof t === 'object' ? t.plots || {} : {};
+  for (const [k, p] of Object.entries(plots)) {
+    if (!/^\d{1,2}$/.test(k) || !p || typeof p !== 'object') continue;
+    const items = (Array.isArray(p.items) ? p.items : Object.values(p.items || {}))
+      .filter(a => Array.isArray(a) && typeof a[0] === 'string').slice(0, 40)
+      .map(a => [a[0].slice(0, 20), +a[1] | 0, +a[2] | 0, (+a[3] | 0) % 4]);
+    out.plots[k] = { h: typeof p.h === 'string' ? p.h.slice(0, 20) : '', wall: String(p.wall || '#fff6e3').slice(0, 9), roof: String(p.roof || '#ff8aa8').slice(0, 9), items };
+  }
   return out;
 }
 
@@ -165,7 +180,7 @@ export function saveStudent(code, no, data, immediate = false) {
   lsSet(`mm.stu.${code}.${no}`, data); // 기기 사본은 항상 즉시
   if (!isOnline()) {
     const c = localClass(code) || { meta: {}, students: {} };
-    c.students = c.students || {}; c.students[no] = data; saveLocalClass(code, c);
+    c.students = c.students || {}; c.students[no] = { ...(c.students[no] || {}), ...data }; saveLocalClass(code, c);
     return Promise.resolve();
   }
   pending = { code, no, data: JSON.parse(JSON.stringify(data)) };
@@ -173,13 +188,14 @@ export function saveStudent(code, no, data, immediate = false) {
   const flush = () => {
     const p = pending; pending = null;
     if (!p) return Promise.resolve();
-    return fb.api.set(R(`classes/${p.code}/students/${p.no}`), p.data).catch(e => console.warn('[store] 저장 실패', e));
+    // update: 배움 숲 기록(learn)처럼 여기서 다루지 않는 칸은 그대로 둔다
+    return fb.api.update(R(`classes/${p.code}/students/${p.no}`), p.data).catch(e => console.warn('[store] 저장 실패', e));
   };
   if (immediate) return flush();
   saveTimer = setTimeout(flush, 800);
   return Promise.resolve();
 }
-window.addEventListener('pagehide', () => { if (pending && isOnline()) fb.api.set(R(`classes/${pending.code}/students/${pending.no}`), pending.data); });
+window.addEventListener('pagehide', () => { if (pending && isOnline()) fb.api.update(R(`classes/${pending.code}/students/${pending.no}`), pending.data); });
 
 export async function updateStudentField(code, no, field, value) {
   if (isOnline()) return fb.api.set(R(`classes/${code}/students/${no}/${field}`), value);

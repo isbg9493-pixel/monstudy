@@ -1,0 +1,1685 @@
+<script>
+/* =========================================================
+   배움마을 v2 — 화면
+   ========================================================= */
+
+/* ---------- 기본 유틸 ---------- */
+const app = document.getElementById('app');
+const $ = s => document.querySelector(s);
+const $$ = s => Array.prototype.slice.call(document.querySelectorAll(s));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const range = (a, b) => { const r = []; for (let i = a; i <= b; i++) r.push(i); return r; };
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const errMsg = e => (e && e.message) ? e.message : String(e);
+/** onclick 속성 안전하게 만들기: onc('fn', 인자...) */
+const onc = (fn, ...a) => 'onclick="' + fn + '(' + esc(a.map(x => JSON.stringify(x)).join(',')) + ')"';
+
+const ICON = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/></svg>',
+  close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  speak: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M16 8.5a5 5 0 010 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  bulb: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 00-3.5 10.9c.6.5 1 1.2 1 2V16h5v-.1c0-.8.4-1.5 1-2A6 6 0 0012 3z"/></svg>',
+  swap: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',
+  lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>'
+};
+
+function toast(msg, ms) {
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), ms || 2400);
+}
+function showModal(html) {
+  closeModal();
+  const m = document.createElement('div');
+  m.className = 'modal ' + themeClass(); m.id = 'modal';
+  m.innerHTML = '<div class="sheet">' + html + '</div>';
+  document.body.appendChild(m);
+}
+function closeModal() { const m = $('#modal'); if (m) m.remove(); }
+function loading(msg) { setTheme(''); app.innerHTML = '<div class="loading">' + (msg || '잠깐만요…') + '</div>'; }
+let THEME = '';
+const THEMES = { H: 'th-han', M: 'th-num', L: 'th-lit', G: 'th-gym', T: 'th-life' };
+function setTheme(dom) { THEME = THEMES[dom] || ''; app.className = THEME; }
+function themeClass() { return THEME; }
+/** 상단 바: 글자 제목은 나무 간판으로 */
+function bar(left, mid, right) {
+  const t = mid ? (String(mid).trim().charAt(0) === '<' ? mid : '<span class="sign">' + mid + '</span>') : '';
+  return '<div class="bar">' + (left || '<span class="spacer"></span>') + '<div class="title">' + t + '</div>' + (right || '<span class="spacer"></span>') + '</div>';
+}
+const homeBtn = () => '<button class="icon-btn" aria-label="마을로" onclick="renderHome()">' + ICON.home + '</button>';
+
+/* ---------- 서버 ---------- */
+function api(fn) {
+  const args = Array.prototype.slice.call(arguments, 1);
+  return new Promise((resolve, reject) => {
+    const r = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+    r[fn].apply(r, args);
+  });
+}
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
+};
+function queuePending(p) { const q = store.get('bm_pending', []); q.push(p); store.set('bm_pending', q.slice(-30)); }
+async function flushPending() {
+  const q = store.get('bm_pending', []);
+  if (!q.length) return;
+  const left = [];
+  for (const p of q) {
+    try { const st = await api('apiSaveSession', p); if (p.name === App.name) App.st = st; }
+    catch (e) { left.push(p); }
+  }
+  store.set('bm_pending', left);
+  if (q.length > left.length) toast('밀려 있던 기록 ' + (q.length - left.length) + '개를 저장했어요');
+}
+async function saveSession(p) {
+  if (!(p.attempts && p.attempts.length) && !(p.diag && p.diag.length)) return true;
+  try { App.st = await api('apiSaveSession', p); return true; }
+  catch (e) { queuePending(p); toast('인터넷이 불안정해서 다음에 저장할게요'); return false; }
+}
+
+/* ---------- 효과음 ---------- */
+const Sfx = {
+  ctx: null,
+  unlock() { try { this.ctx = this.ctx || new (window.AudioContext || window.webkitAudioContext)(); if (this.ctx.state === 'suspended') this.ctx.resume(); } catch (e) { } },
+  tone(freqs, dur, vol) {
+    if (!this.ctx) return;
+    try {
+      const t0 = this.ctx.currentTime;
+      freqs.forEach((f, i) => {
+        const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t0 + i * dur);
+        g.gain.exponentialRampToValueAtTime(vol || 0.18, t0 + i * dur + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + (i + 1) * dur);
+        o.connect(g); g.connect(this.ctx.destination);
+        o.start(t0 + i * dur); o.stop(t0 + (i + 1) * dur + 0.05);
+      });
+    } catch (e) { }
+  },
+  ok() { this.tone([784, 1046], 0.11); }, no() { this.tone([330, 262], 0.15); },
+  win() { this.tone([523, 659, 784, 1046], 0.11); }, tick() { this.tone([660], 0.07, 0.12); }
+};
+
+/* =========================================================
+   음성: 자연 음성(서버 Chirp 3 HD) → 실패 시 아이패드 기본 음성
+   - prefetch()로 다음 문제·힌트 음성을 미리 받아 두어 기다림 없이 재생
+   ========================================================= */
+const SILENT_WAV = (() => {
+  const n = 800, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, 8000, true); v.setUint32(28, 16000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  w(36, 'data'); v.setUint32(40, n * 2, true);
+  let s = ''; new Uint8Array(buf).forEach(b => { s += String.fromCharCode(b); });
+  return 'data:audio/wav;base64,' + btoa(s);
+})();
+
+const Voice = {
+  el: null, mem: new Map(), pend: new Map(), cloud: null, token: 0, lastErr: '', webVoice: null, _cur: null,
+  init() {
+    this.el = new Audio(); this.el.preload = 'auto';
+    if ('speechSynthesis' in window) {
+      const load = () => {
+        const vs = speechSynthesis.getVoices().filter(v => /^ko/i.test(v.lang));
+        this.webVoice = vs.find(v => /yuna|유나/i.test(v.name) && /enhanced|premium|향상/i.test(v.name)) || vs.find(v => /yuna|유나/i.test(v.name)) || vs[0] || null;
+      };
+      load(); speechSynthesis.onvoiceschanged = load;
+    }
+  },
+  /** 아이패드: 첫 터치 안에서 한 번 재생해야 이후 자동 재생이 됨 */
+  unlock() {
+    Sfx.unlock();
+    try { this.el.src = SILENT_WAV; const p = this.el.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { }
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (e) { }
+  },
+  remember(t, b64) {
+    this.mem.set(t, b64);
+    if (this.mem.size > 500) this.mem.delete(this.mem.keys().next().value);
+  },
+  prefetch(texts) {
+    if (this.cloud === false) return Promise.resolve();
+    const need = [], set = new Set();
+    (texts || []).forEach(t => {
+      t = String(t || '').trim();
+      if (!t || this.mem.has(t) || this.pend.has(t) || set.has(t)) return;
+      set.add(t); need.push(t);
+    });
+    const ps = [];
+    for (let i = 0; i < need.length; i += 15) {
+      const chunk = need.slice(i, i + 15);
+      const p = api('apiTts', chunk)
+        .then(r => {
+          if (!r || !r.enabled) { this.cloud = false; return; }
+          this.cloud = true;
+          if (r.error) this.lastErr = r.error;
+          Object.keys(r.audio || {}).forEach(k => this.remember(k, r.audio[k]));
+        })
+        .catch(e => { this.lastErr = errMsg(e); })
+        .then(() => chunk.forEach(t => this.pend.delete(t)));
+      chunk.forEach(t => this.pend.set(t, p));
+      ps.push(p);
+    }
+    return Promise.all(ps);
+  },
+  _halt() {
+    if (this._cur) { const f = this._cur; this._cur = null; f(false); }
+    try { this.el.pause(); } catch (e) { }
+    try { speechSynthesis.cancel(); } catch (e) { }
+    document.body.classList.remove('speaking');
+  },
+  stop() { this.token++; this._halt(); },
+  _play(b64) {
+    return new Promise(res => {
+      const el = this.el; let done = false;
+      const fin = ok => {
+        if (done) return; done = true;
+        el.onended = el.onerror = null;
+        if (this._cur === fin) this._cur = null;
+        document.body.classList.remove('speaking');
+        res(ok);
+      };
+      this._cur = fin;
+      el.onended = () => fin(true);
+      el.onerror = () => fin(false);
+      el.src = 'data:audio/mpeg;base64,' + b64;
+      document.body.classList.add('speaking');
+      const p = el.play();
+      if (p && p.catch) p.catch(() => fin(false));
+      setTimeout(() => fin(true), 30000);
+    });
+  },
+  _web(text) {
+    if (!('speechSynthesis' in window)) return Promise.resolve();
+    return new Promise(res => {
+      let done = false;
+      const fin = () => { if (done) return; done = true; if (this._cur === fin) this._cur = null; document.body.classList.remove('speaking'); res(); };
+      this._cur = fin;
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR'; if (this.webVoice) u.voice = this.webVoice;
+      u.rate = 0.92; u.pitch = 1.05;
+      u.onend = fin; u.onerror = fin;
+      document.body.classList.add('speaking');
+      setTimeout(() => speechSynthesis.speak(u), 50);
+      setTimeout(fin, 1500 + text.length * 330);
+    });
+  },
+  async say(text) {
+    text = String(text || '').trim();
+    if (!text) return;
+    const my = ++this.token;
+    this._halt();
+    if (this.cloud !== false) {
+      if (!this.mem.has(text)) {
+        const p = this.pend.get(text) || this.prefetch([text]);
+        await Promise.race([p, sleep(6000)]);
+        if (my !== this.token) return;
+      }
+      const b64 = this.mem.get(text);
+      if (b64) {
+        const ok = await this._play(b64);
+        if (ok || my !== this.token) return;
+      }
+      if (my !== this.token) return;
+    }
+    return this._web(text);
+  },
+  /** 여러 문장을 차례로 (중간에 다른 소리가 나면 멈춤) */
+  async seq(list) {
+    for (const t of list) {
+      const before = this.token;
+      await this.say(t);
+      if (this.token !== before + 1) return;
+    }
+  }
+};
+
+/* ---------- 한글 ---------- */
+const CHO = ['ㄱ','ㄲ','ㄴ','ㄷ','ㄸ','ㄹ','ㅁ','ㅂ','ㅃ','ㅅ','ㅆ','ㅇ','ㅈ','ㅉ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const JUNG = ['ㅏ','ㅐ','ㅑ','ㅒ','ㅓ','ㅔ','ㅕ','ㅖ','ㅗ','ㅘ','ㅙ','ㅚ','ㅛ','ㅜ','ㅝ','ㅞ','ㅟ','ㅠ','ㅡ','ㅢ','ㅣ'];
+const JONG = ['','ㄱ','ㄲ','ㄳ','ㄴ','ㄵ','ㄶ','ㄷ','ㄹ','ㄺ','ㄻ','ㄼ','ㄽ','ㄾ','ㄿ','ㅀ','ㅁ','ㅂ','ㅄ','ㅅ','ㅆ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const H = {
+  compose(c, v, j) {
+    const ci = CHO.indexOf(c), vi = JUNG.indexOf(v), ji = JONG.indexOf(j || '');
+    if (ci < 0 || vi < 0 || ji < 0) return '';
+    return String.fromCharCode(0xAC00 + (ci * 21 + vi) * 28 + ji);
+  },
+  split(ch) {
+    const code = String(ch).charCodeAt(0) - 0xAC00;
+    if (isNaN(code) || code < 0 || code > 11171) return null;
+    return { c: CHO[Math.floor(code / 588)], v: JUNG[Math.floor(code / 28) % 21], j: JONG[code % 28] };
+  }
+};
+const onset = w => { const s = H.split(w[0]); return s ? s.c : ''; };
+const BASIC_C = ['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅇ','ㅈ','ㅊ','ㅋ','ㅌ','ㅍ','ㅎ'];
+const BASIC_V = ['ㅏ','ㅑ','ㅓ','ㅕ','ㅗ','ㅛ','ㅜ','ㅠ','ㅡ','ㅣ'];
+const T1C = ['ㄱ','ㄴ','ㄷ','ㅁ','ㅅ','ㅇ'];
+const T1V = ['ㅏ','ㅓ','ㅗ','ㅜ','ㅡ','ㅣ'];
+const C_NAME = {'ㄱ':'기역','ㄴ':'니은','ㄷ':'디귿','ㄹ':'리을','ㅁ':'미음','ㅂ':'비읍','ㅅ':'시옷','ㅇ':'이응','ㅈ':'지읒','ㅊ':'치읓','ㅋ':'키읔','ㅌ':'티읕','ㅍ':'피읖','ㅎ':'히읗'};
+const V_SOUND = {'ㅏ':'아','ㅑ':'야','ㅓ':'어','ㅕ':'여','ㅗ':'오','ㅛ':'요','ㅜ':'우','ㅠ':'유','ㅡ':'으','ㅣ':'이'};
+const isVowel = x => BASIC_V.indexOf(x) >= 0;
+const jamoSay = x => isVowel(x) ? V_SOUND[x] : C_NAME[x] + '. ' + H.compose(x, 'ㅏ');
+const PAIRS = {
+  V_DIR: [['ㅏ','ㅓ'],['ㅑ','ㅕ'],['ㅗ','ㅜ'],['ㅛ','ㅠ']],
+  V_DOUBLE: [['ㅏ','ㅑ'],['ㅓ','ㅕ'],['ㅗ','ㅛ'],['ㅜ','ㅠ']],
+  V_AXIS: [['ㅏ','ㅗ'],['ㅓ','ㅜ'],['ㅡ','ㅣ'],['ㅑ','ㅛ'],['ㅕ','ㅠ']],
+  C_ASP: [['ㄱ','ㅋ'],['ㄷ','ㅌ'],['ㅂ','ㅍ'],['ㅈ','ㅊ']],
+  C_SHAPE: [['ㄱ','ㄴ'],['ㄴ','ㄷ'],['ㄷ','ㄹ'],['ㅁ','ㅂ'],['ㅅ','ㅈ'],['ㅇ','ㅎ']]
+};
+const partnersOf = (x, code) => PAIRS[code].filter(p => p.indexOf(x) >= 0).map(p => p[0] === x ? p[1] : p[0]);
+/** 고른 자모가 정답과 어떤 관계인지 → 오류유형 */
+/** 모음 모양 특징: a 축(서 있음 v/누움 h) · s 해 방향(1/-1, 0=없음) · n 해 개수 */
+const V_FEAT = {'ㅏ':{a:'v',s:1,n:1},'ㅑ':{a:'v',s:1,n:2},'ㅓ':{a:'v',s:-1,n:1},'ㅕ':{a:'v',s:-1,n:2},'ㅗ':{a:'h',s:1,n:1},'ㅛ':{a:'h',s:1,n:2},'ㅜ':{a:'h',s:-1,n:1},'ㅠ':{a:'h',s:-1,n:2},'ㅡ':{a:'h',s:0,n:0},'ㅣ':{a:'v',s:0,n:0}};
+const vErr = (t, c) => {
+  const x = V_FEAT[t], y = V_FEAT[c];
+  if (!x || !y) return 'V_OTHER';
+  if (x.a !== y.a) return 'V_AXIS';
+  if (x.s === 0 || y.s === 0) return 'V_OTHER';
+  if (x.s !== y.s) return 'V_DIR';
+  if (x.n !== y.n) return 'V_DOUBLE';
+  return 'V_OTHER';
+};
+const cErr = (t, c) => { for (const k of ['C_ASP', 'C_SHAPE']) if (partnersOf(t, k).indexOf(c) >= 0) return k; return 'C_OTHER'; };
+const wErr = (t, c) => c[0] === t[0] ? 'GUESS_FIRST' : (c.split('').some(s => t.indexOf(s) >= 0) ? 'GUESS_PART' : 'R_OTHER');
+/** 난이도별 '헷갈리는 오답' 개수 */
+const confN = t => t === 1 ? 0 : (t === 2 ? 1 : 3);
+
+/* ---------- 수 ---------- */
+const NATIVE = ['', '하나','둘','셋','넷','다섯','여섯','일곱','여덟','아홉','열'];
+const COUNTER = ['', '한','두','세','네','다섯','여섯','일곱','여덟','아홉','열'];
+const SINO = ['영','일','이','삼','사','오','육','칠','팔','구','십'];
+const ORD = ['', '첫째','둘째','셋째','넷째','다섯째'];
+const hasBatchim = w => { const s = H.split(String(w).slice(-1)); return !!(s && s.j); };
+/** 받침 있는 이름은 '이'를 붙여 부르기: 지윤 → 지윤이 */
+const callName = n => hasBatchim(n) ? n + '이' : n;
+const jo = (n, a, b) => hasBatchim(SINO[n] !== undefined ? SINO[n] : String(n)) ? a : b;
+const OR = '#FF9F43', BL = '#2F6FED', GR = '#D7E1EC';
+
+/* ---------- 낱말 ---------- */
+const WORDS = [
+  ['나무','🌳'],['나비','🦋'],['오이','🥒'],['우유','🥛'],['사자','🦁'],['아기','👶'],['모자','🧢'],['바나나','🍌'],
+  ['하마','🦛'],['포도','🍇'],['토마토','🍅'],['기차','🚂'],['지구','🌍'],['오리','🦆'],['고래','🐳'],['여우','🦊'],
+  ['사과','🍎'],['치즈','🧀'],['가지','🍆'],['버스','🚌'],['시계','⏰'],['바지','👖'],['하트','❤️'],['피자','🍕'],
+  ['코','👃'],['소','🐄'],['새','🐦'],['개','🐕'],['구두','👞'],['도토리','🌰'],['토끼','🐰'],['주스','🧃'],
+  ['비','🌧️'],['기타','🎸'],['거미','🕷️'],['라디오','📻'],['모기','🦟']
+].map(x => ({ w: x[0], e: x[1] }));
+const W = {}; WORDS.forEach(x => { W[x.w] = x; });
+const emoOf = w => (W[w] ? W[w].e : '❓');
+const BATCHIM = [
+  ['곰','🐻'],['공','⚽'],['달','🌙'],['별','⭐'],['문','🚪'],['밥','🍚'],['산','⛰️'],['손','✋'],
+  ['발','🦶'],['집','🏠'],['귤','🍊'],['책','📖'],['컵','🥤'],['종','🔔'],['물','💧'],['꿀','🍯']
+].map(x => ({ w: x[0], e: x[1] }));
+const BW = {}; BATCHIM.forEach(x => { BW[x.w] = x; });
+const OBJS = ['🍎','🍓','⭐','🐟','🚗','🌸','🍪','🎈','🐥'];
+const ANIMALS = ['🐶','🐱','🐰','🐻','🐼','🦊','🐸','🐷','🐯'];
+const STICKERS = ['🦄','🐳','🌈','🍓','🚀','🦋','🌻','🐬','🍩','⭐','🐞','🎈','🦖','🍉','🐧','🌙','🍭','🐢','🎀','🌷','🐙','🍒','🦁','⛄','🌟','🐿️','🍦','🚂','🌺','🐠'];
+const PRAISE = ['정답!', '최고야!', '멋져!', '잘했어!', '우와, 맞았어!', '대단해!'];
+const LINES = {
+  again: '다시 들어 볼까?',
+  reveal: '정답은 여기 있어요. 다음엔 꼭 맞힐 수 있어!',
+  allRight: '전부 맞았어! 정말 대단해!',
+  good: '잘했어! 조금씩 쑥쑥 크고 있어!',
+  levelUp: '와! 한 단계 어려운 문제로 올라갔어!',
+  diagIntro: '실력 진단 놀이예요. 틀려도 괜찮아. 모르면 잘 모르겠어요를 눌러!',
+  diagEnd: '진단 끝! 정말 잘했어. 스티커 두 장을 줄게!',
+  today: '오늘의 학습이에요. 하나를 골라 볼까?',
+  review: '어제 틀린 문제를 다시 풀어 볼까?'
+};
+
+/* ---------- 기술 ---------- */
+const SKILLS = {
+  H1: { dom: 'H', name: '소리 나누기', icon: '👂', desc: '박수로 소리 나누기 · 첫소리 찾기' },
+  H2: { dom: 'H', name: '모음 친구', icon: '🌞', desc: 'ㅏ ㅓ ㅗ ㅜ… 모음 소리' },
+  H3: { dom: 'H', name: '자음 친구', icon: '👄', desc: 'ㄱ ㄴ ㄷ… 자음 첫소리' },
+  H4: { dom: 'H', name: '글자 만들기', icon: '🧱', desc: '자음과 모음으로 글자 만들기' },
+  H5: { dom: 'H', name: '낱말 읽기', icon: '📖', desc: '받침 없는 낱말 읽기' },
+  H6: { dom: 'H', name: '받침 글자', icon: '⚓', desc: '받침 있는 글자 소리' },
+  M1: { dom: 'M', name: '수 세기', icon: '🍎', desc: '10까지 세기' },
+  M2: { dom: 'M', name: '수 읽기', icon: '🗣️', desc: '하나·일 / 첫째·둘째' },
+  M3: { dom: 'M', name: '크기 비교', icon: '⚖️', desc: '1 큰 수 · 1 작은 수' },
+  M4: { dom: 'M', name: '모으기·가르기', icon: '✂️', desc: '10까지 모으고 가르기' },
+  M5: { dom: 'M', name: '덧셈', icon: '➕', desc: '합이 10까지' },
+  M6: { dom: 'M', name: '뺄셈', icon: '➖', desc: '10까지 빼기' },
+  M7: { dom: 'M', name: '10 짝꿍', icon: '🔟', desc: '모아서 10 만들기' }
+};
+const ORDER = { H: ['H1','H2','H3','H4','H5','H6'], M: ['M1','M2','M3','M4','M5','M6','M7'] };
+const DOM_NAME = { H: '한글', M: '수학' };
+const LEVEL_TXT = ['아직 안 해 봄', '시작 단계', '연습 중', '통과'];
+const TIER_TXT = ['', '쉬움', '보통', '어려움'];
+
+/* ---------- 오류유형 → 부족한 점 + 처방 ---------- */
+const ERR = {
+  PA_SYLLABLE: { name: '소리 마디(박수) 세기', lack: '낱말을 소리 마디로 나누어 듣는 힘(음운 인식)', parent: '이름·물건 이름을 말하며 글자마다 박수 치기 놀이', kid: '한 글자에 박수 한 번! 천천히 말하며 손뼉을 쳐 봐요.', kidSay: '한 글자에 박수 한 번! 천천히 말하며 손뼉을 쳐 봐요.' },
+  PA_ONSET: { name: '첫소리 구별', lack: '낱말의 맨 처음 소리만 떼어 듣는 힘', parent: '"느로 시작하는 말 대기" 같은 첫말잇기 놀이', kid: '낱말의 맨 처음 소리만 귀 기울여 들어요. 나무와 나비는 둘 다 "느"로 시작해요.', kidSay: '낱말의 맨 처음 소리만 귀 기울여 들어요. 나무와 나비는 둘 다 느로 시작해요!' },
+  V_DIR: { name: '모음 방향 헷갈림 (ㅏ/ㅓ, ㅗ/ㅜ)', lack: '짧은 획(해)이 어느 쪽에 붙었는지 보는 눈', parent: '몸으로 모음 만들기: 차렷(ㅣ) 하고 오른팔 뻗으면 "아", 왼팔이면 "어"', kid: '사람(ㅣ) 오른쪽에 해(·)가 뜨면 "아", 왼쪽이면 "어". 땅(ㅡ) 위에 해가 뜨면 "오", 아래면 "우".', kidSay: '사람 오른쪽에 해가 뜨면 아, 왼쪽이면 어. 땅 위에 해가 뜨면 오, 아래면 우!' },
+  V_DOUBLE: { name: '획 하나·둘 헷갈림 (ㅏ/ㅑ)', lack: '짧은 획이 두 개면 "이" 소리가 더해진다는 원리', parent: '"이+아 → 야" 빠르게 붙여 말하기 놀이', kid: '해(짧은 획)가 두 개면 소리가 바뀌어요. 아→야, 어→여, 오→요, 우→유.', kidSay: '해가 두 개면 소리가 바뀌어요. 아는 야, 어는 여, 오는 요, 우는 유!' },
+  V_AXIS: { name: '서 있는·누운 모음 헷갈림 (ㅏ/ㅗ)', lack: '긴 막대가 서 있는지(ㅣ) 누워 있는지(ㅡ) 구별하기', parent: '서서 "이!", 누워서 "으!" 몸 놀이', kid: '긴 막대가 서 있으면(ㅏ ㅓ ㅣ) 입이 옆으로, 누워 있으면(ㅗ ㅜ ㅡ) 입이 동그랗게!', kidSay: '긴 막대가 서 있는 모음과 누워 있는 모음은 달라요. 막대를 잘 봐요!' },
+  V_OTHER: { name: '모음 소리 익히기', lack: '모음 10개의 모양과 소리 연결', parent: '모음 카드 뒤집기 놀이', kid: '모음은 글자 가운데 소리예요. 아 야 어 여 오 요 우 유 으 이.', kidSay: '아 야 어 여 오 요 우 유 으 이. 같이 불러 봐요.' },
+  C_ASP: { name: '예사소리·거센소리 헷갈림 (ㄱ/ㅋ)', lack: '획이 하나 더 있으면 소리가 세진다는 원리', parent: '손바닥을 입 앞에 대고 "가/카" — 카에서 바람이 더 나와요', kid: '획이 하나 더 있으면 바람이 세게 나와요. 가→카, 다→타, 바→파, 자→차.', kidSay: '획이 하나 더 있으면 바람이 세게 나와요. 가는 카, 다는 타, 바는 파, 자는 차!' },
+  C_SHAPE: { name: '모양 비슷한 자음 헷갈림 (ㄴ/ㄷ, ㅁ/ㅂ)', lack: '기본 글자에 획을 더해 새 글자가 되는 원리', parent: '면봉으로 ㄴ을 만들고 한 줄 얹어 ㄷ 만들기', kid: '기본 글자에 획을 더하면 새 글자가 돼요. ㄴ에 한 줄 더하면 ㄷ, ㅁ에 더하면 ㅂ.', kidSay: '기본 글자에 획을 더하면 새 글자가 돼요. 니은에 한 줄 더하면 디귿!' },
+  C_OTHER: { name: '자음 첫소리 익히기', lack: '자음의 모양과 첫소리 연결', parent: '자음 카드 들고 "ㄱ은 가!" 짝짓기', kid: '자음은 글자의 첫소리예요. 입 모양을 따라 해 봐요.', kidSay: '자음은 글자의 첫소리예요. 입 모양을 따라 해 봐요.' },
+  BUILD_C: { name: '글자 만들기 — 첫소리(자음) 실수', lack: '글자의 첫소리를 듣고 자음으로 바꾸는 힘', parent: '"나"에서 "아"를 빼면? → "느" 소리 떼기 놀이', kid: '글자의 첫소리를 먼저 들어요. "나"는 "느"+"아".', kidSay: '글자의 첫소리를 먼저 들어요. 나는 느, 아!' },
+  BUILD_V: { name: '글자 만들기 — 가운데 소리(모음) 실수', lack: '글자를 길게 늘여 남는 모음 소리를 듣는 힘', parent: '"나~~" 길게 말하면 끝에 "아"가 남는 것 느껴 보기', kid: '글자를 길게 늘여 봐요. "나아아~" 끝에 남는 소리가 모음이에요.', kidSay: '글자를 길게 늘여 봐요. 나아아. 끝에 남는 소리가 모음이에요!' },
+  BUILD_BOTH: { name: '자음+모음=글자 원리', lack: '첫소리(자음)와 가운데 소리(모음)를 합치는 원리', parent: '자석 자모로 글자 만들고 읽어 주기', kid: '자음 블록과 모음 블록을 합치면 글자! 블록을 끼워 소리를 들어 봐요.', kidSay: '자음 블록과 모음 블록을 합치면 글자! 블록을 끼워 소리를 들어 봐요.' },
+  GUESS_FIRST: { name: '첫 글자만 보고 짐작하기', lack: '낱말의 끝 글자까지 하나씩 짚어 읽는 습관', parent: '손가락으로 글자 하나씩 짚으며 소리 내어 읽기', kid: '첫 글자만 보면 헷갈려요. 손가락으로 끝 글자까지 하나씩 짚어 읽어요.', kidSay: '첫 글자만 보면 헷갈려요. 손가락으로 끝 글자까지 하나씩 짚어 읽어요.' },
+  GUESS_PART: { name: '글자 일부만 보고 짐작하기', lack: '낱말 전체를 처음부터 차례대로 읽는 습관', parent: '같은 글자가 들어간 낱말 비교하며 읽기 (바지/바나나)', kid: '같은 글자가 있어도 다른 낱말일 수 있어요. 처음부터 끝까지 읽어요.', kidSay: '같은 글자가 있어도 다른 낱말일 수 있어요. 처음부터 끝까지 읽어요.' },
+  R_OTHER: { name: '낱말 해독', lack: '글자를 소리로 바꿔 잇는 힘', parent: '받침 없는 쉬운 낱말 카드 읽기', kid: '글자 하나하나를 소리로 바꿔 이어 읽어요.', kidSay: '글자 하나하나를 소리로 바꿔서 이어 읽어요.' },
+  B_MISS: { name: '받침 빠뜨리기 (곰→고)', lack: '글자 끝소리(받침)까지 듣는 힘', parent: '"고~ㅁ, 곰" 끝소리 늘여 말하며 입 닫히는 것 느끼기', kid: '받침은 글자 끝에서 소리를 닫아요. "고"에 ㅁ을 붙이면 입이 닫히며 "곰".', kidSay: '받침은 글자 끝에서 소리를 닫아요. 고에 미음을 붙이면 입이 닫히며 곰!' },
+  B_WRONG: { name: '받침 소리 헷갈림 (곰/공)', lack: '받침마다 다른 끝소리 구별', parent: '곰/공, 반/밤 짝 낱말 듣고 고르기', kid: 'ㅁ 받침은 입술이 닫히고, ㅇ 받침은 코가 울리고, ㄴ 받침은 혀가 윗니 뒤에 붙어요.', kidSay: '미음 받침은 입술이 닫히고, 이응 받침은 코가 울리고, 니은 받침은 혀가 윗니 뒤에 붙어요.' },
+  COUNT_OFF1: { name: '세다가 빠뜨리거나 두 번 세기', lack: '물건 하나에 수 하나씩 짝짓기(일대일 대응)', parent: '센 물건은 옆으로 옮기며 세기, 손가락으로 짚으며 세기', kid: '하나 셀 때마다 손가락으로 콕! 센 건 다시 세지 않아요.', kidSay: '하나 셀 때마다 손가락으로 콕! 센 건 다시 세지 않아요.' },
+  COUNT_FAR: { name: '수 세기 기초', lack: '수 이름의 순서와 개수 연결(기수 원리)', parent: '계단 오르며 수 세기, 간식 개수 세기', kid: '하나, 둘, 셋… 마지막에 센 수가 전체 개수예요.', kidSay: '하나, 둘, 셋. 마지막에 센 수가 전체 개수예요!' },
+  READ_MIX: { name: '"하나/일" 읽기 섞임', lack: '셀 때는 하나·둘, 숫자·번호는 일·이로 읽는 상황 구별', parent: '"사과 다섯 개", "5층" 생활 속 두 가지 읽기 대화', kid: '물건을 셀 땐 "하나, 둘, 셋", 층이나 번호는 "일, 이, 삼".', kidSay: '물건을 셀 땐 하나, 둘, 셋. 층이나 번호는 일, 이, 삼!' },
+  READ_OTHER: { name: '수 이름 기억', lack: '1~10의 수 이름', parent: '수 노래 함께 부르기', kid: '1부터 10까지 수 이름을 노래로 불러요.', kidSay: '하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열!' },
+  ORD_DIR: { name: '순서 방향 헷갈림 (앞/뒤)', lack: '어디서부터 세는지 기준 잡기', parent: '줄 서기 놀이: "앞에서 둘째, 뒤에서 둘째"', kid: '"앞에서"면 깃발 쪽부터 세어요.', kidSay: '앞에서 셀 때는 깃발 쪽부터 세어요!' },
+  ORD_OFF1: { name: '순서 셀 때 하나 차이', lack: '첫째부터 차례로 짚는 습관', parent: '인형 줄 세우고 첫째·둘째 짚기', kid: '첫째, 둘째, 셋째… 하나씩 짚으며 세어요.', kidSay: '첫째, 둘째, 셋째. 하나씩 짚으며 세어요.' },
+  ORD_OTHER: { name: '순서 세기', lack: '순서를 나타내는 말(첫째, 둘째…) 익히기', parent: '가족 줄 세우고 "누가 셋째?" 놀이', kid: '순서는 첫째, 둘째, 셋째, 넷째, 다섯째로 말해요.', kidSay: '순서는 첫째, 둘째, 셋째, 넷째, 다섯째로 말해요.' },
+  CMP_DIR: { name: '1 큰 수·1 작은 수 방향 헷갈림', lack: '오른쪽으로 갈수록 수가 커지는 수의 순서', parent: '수 줄 위에서 장난감 한 칸씩 점프 놀이', kid: '수 줄에서 오른쪽으로 한 칸은 1 큰 수, 왼쪽으로 한 칸은 1 작은 수.', kidSay: '수 줄에서 오른쪽으로 한 칸은 1 큰 수, 왼쪽으로 한 칸은 1 작은 수!' },
+  CMP_OFF: { name: '"1 큰 수"의 뜻', lack: '바로 다음 수가 1 큰 수라는 것', parent: '"5 다음은?" 바로 다음 수 말하기', kid: '1 큰 수는 바로 다음 수예요. 한 칸만 움직여요.', kidSay: '1 큰 수는 바로 다음 수! 한 칸만 움직여요.' },
+  CMP_SAME: { name: '"1 큰·작은 수"의 뜻', lack: '"1 큰"은 한 칸 이동한다는 뜻', parent: '계단 한 칸 오르기·내리기 놀이', kid: '같은 수는 안 돼요. 한 칸 움직여야 해요.', kidSay: '같은 수는 안 돼요. 한 칸 움직여야 해요!' },
+  CMP_BIG: { name: '두 수 크기 비교', lack: '많고 적음을 수로 비교하기', parent: '간식 두 접시 비교: 어느 쪽이 더 많을까?', kid: '10칸 상자에 더 많이 찬 쪽이 더 큰 수예요.', kidSay: '10칸 상자에 더 많이 찬 쪽이 더 큰 수예요!' },
+  ADD_INSTEAD: { name: '빼야 할 때 더하기', lack: '가르기·빼기(작아짐)와 모으기·더하기(커짐) 상황 구별', parent: '문제 풀기 전 "합쳐? 덜어내?" 먼저 말하기', kid: '가르기와 빼기는 덜어내요. 그러면 수가 작아져요.', kidSay: '가르기와 빼기는 덜어내요. 그러면 수가 작아져요!' },
+  SUB_INSTEAD: { name: '더해야 할 때 빼기', lack: '모으기·더하기는 합쳐서 커진다는 의미', parent: '두 손에 사탕 나눠 쥐고 합치기', kid: '모으기와 더하기는 합쳐요. 그러면 수가 커져요.', kidSay: '모으기와 더하기는 합쳐요. 그러면 수가 커져요!' },
+  OFF1: { name: '계산 결과가 하나 차이', lack: '이어 세기의 시작점 (3+2는 "셋! 넷, 다섯")', parent: '큰 수를 머리에 쏙 넣고 작은 수만큼 손가락으로 이어 세기', kid: '큰 수는 머리에 쏙! 그다음 수부터 이어 세요. 3+2는 "셋! 넷, 다섯".', kidSay: '큰 수는 머리에 쏙! 그다음 수부터 이어 세요. 셋! 넷, 다섯!' },
+  M_OTHER: { name: '수 감각 기초', lack: '10칸 상자로 수를 그림처럼 보는 힘', parent: '달걀판(10칸)에 구슬 채우기 놀이', kid: '수를 10칸 상자 그림으로 떠올려 봐요.', kidSay: '수를 10칸 상자 그림으로 떠올려 봐요!' },
+  DONT_KNOW: { name: '"잘 모르겠어요"를 고름', lack: '아직 배우지 않았거나 자신감이 필요한 부분', parent: '원리 카드를 함께 보며 작은 성공에 칭찬해 주기', kid: '모르는 건 배우면 돼요. 원리부터 같이 봐요.', kidSay: '모르는 건 배우면 돼요! 원리부터 같이 봐요.' }
+};
+const errInfo = code => ERR[code] || ERR.M_OTHER;
+const FOCUS_W = {
+  PA_SYLLABLE:'H1', PA_ONSET:'H1', V_DIR:'H2', V_DOUBLE:'H2', V_AXIS:'H2', V_OTHER:'H2', C_ASP:'H3', C_SHAPE:'H3', C_OTHER:'H3',
+  BUILD_C:'H4', BUILD_V:'H4', BUILD_BOTH:'H4', GUESS_FIRST:'H5', GUESS_PART:'H5', R_OTHER:'H5', B_MISS:'H6', B_WRONG:'H6',
+  COUNT_OFF1:'M1', COUNT_FAR:'M1', READ_MIX:'M2', READ_OTHER:'M2', ORD_DIR:'M2', ORD_OFF1:'M2', ORD_OTHER:'M2',
+  CMP_DIR:'M3', CMP_OFF:'M3', CMP_SAME:'M3', CMP_BIG:'M3', ADD_INSTEAD:'M6', SUB_INSTEAD:'M5', OFF1:'M5'
+};
+
+/* ---------- 그림 도구 ---------- */
+function tenFrameCells(cells, clickFn) {
+  let h = '<div class="tf">';
+  for (let i = 0; i < 10; i++) {
+    const c = cells[i];
+    const on = clickFn ? ' ' + onc(clickFn, i) + ' style="cursor:pointer"' : '';
+    let inner = '';
+    if (c) {
+      const mark = c.x ? '<span style="font-size:32px;color:var(--ink);font-weight:900">✕</span>' : (c.q ? '<span style="font-size:24px;font-weight:900;color:var(--ink2)">?</span>' : '');
+      inner = '<div class="dot" style="background:' + c.color + ';opacity:' + (c.op || 1) + '">' + mark + '</div>';
+    }
+    h += '<div class="c"' + on + '>' + inner + '</div>';
+  }
+  return h + '</div>';
+}
+function tenFrame(groups, clickFn) {
+  const cells = [];
+  groups.forEach(g => { for (let i = 0; i < g.n; i++) cells.push(g); });
+  return tenFrameCells(cells.slice(0, 10), clickFn);
+}
+function numberLine(marks, clickFn) {
+  return '<div class="nl">' + range(0, 10).map(i => '<span class="' + (marks[i] || '') + '"' + (clickFn ? ' ' + onc(clickFn, i) : '') + '>' + i + '</span>').join('') + '</div>';
+}
+const tileG = (x, cap, extra, fn, args) => '<button class="tile-g kan ' + (extra || '') + '" ' + (fn ? onc.apply(null, [fn].concat(args)) : onc('Voice.say', jamoSay(x))) + '>' + x + (cap ? '<small>' + cap + '</small>' : '') + '</button>';
+const jamoTile = x => tileG(x, isVowel(x) ? V_SOUND[x] : H.compose(x, 'ㅏ'));
+function compareHint(t, chosen, err, nameFn) {
+  const e = errInfo(err);
+  const wrong = (chosen && chosen !== t) ? tileG(chosen, '고른 것 · ' + nameFn(chosen), 'bad', 'Voice.say', [nameFn(chosen)]) : '';
+  return {
+    html: '<div class="tiles">' + tileG(t, '정답 · ' + nameFn(t), 'good', 'Voice.say', [nameFn(t)]) + wrong + '</div><p class="lead">' + e.kid + '</p>',
+    say: '정답은 ' + nameFn(t) + '. ' + ((chosen && chosen !== t) ? '고른 건 ' + nameFn(chosen) + '. ' : '') + e.kidSay
+  };
+}
+
+/* ---------- 보기 ---------- */
+function buildChoices(correct, cands, pool, n) {
+  n = n || 4;
+  const out = [{ v: correct, err: null }];
+  const seen = new Set([String(correct)]);
+  for (const c of cands) {
+    if (out.length >= n) break;
+    if (!c || c.v === undefined || c.v === null || c.v === '') continue;
+    const k = String(c.v);
+    if (seen.has(k)) continue;
+    seen.add(k); out.push(c);
+  }
+  let guard = 0;
+  while (out.length < n && guard++ < 300) {
+    const p = pool ? pool() : null;
+    if (!p || p.v === undefined || p.v === null || p.v === '') continue;
+    const k = String(p.v);
+    if (seen.has(k)) continue;
+    seen.add(k); out.push(p);
+  }
+  return shuffle(out);
+}
+function pickOpts(t, partners, pool, nPartners) {
+  const s = [t];
+  shuffle(partners).forEach(p => { if (s.length < 1 + nPartners && s.indexOf(p) < 0) s.push(p); });
+  let g = 0;
+  while (s.length < 4 && g++ < 80) { const r = pick(pool); if (s.indexOf(r) < 0) s.push(r); }
+  return shuffle(s);
+}
+const L = {
+  glyph: v => '<span class="glyph">' + esc(v) + '</span>',
+  num: v => '<span class="num">' + v + '</span>',
+  word: v => '<span class="word">' + esc(v) + '</span>',
+  pic: v => '<span class="pic">' + emoOf(v) + '</span><span class="cap">' + esc(v) + '</span>'
+};
+
+/* =========================================================
+   문제 생성기
+   GEN[기술].rand(난이도, 집중오류) → 문제 재료(params)
+   GEN[기술].make(params)          → 문제
+   - params가 문항 ID가 되므로, 틀린 문제를 다음 날 똑같이 다시 낼 수 있음
+   - 보기마다 오류유형(err)이 붙어 있어 무엇을 골랐는지로 부족한 점을 판단
+   ========================================================= */
+const GEN = {};
+
+GEN.H1 = {
+  rand(t, f) {
+    const k = f === 'PA_ONSET' ? 'on' : (f === 'PA_SYLLABLE' ? 'syl' : (t === 1 ? 'syl' : (t === 3 ? 'on' : pick(['syl', 'on']))));
+    if (k === 'syl') {
+      const pool = WORDS.filter(x => t === 1 ? x.w.length <= 2 : (t === 2 ? x.w.length >= 2 : x.w.length >= 3));
+      return { t: t, k: 'syl', w: pick(pool).w };
+    }
+    const pool = WORDS.filter(x => onset(x.w) !== 'ㅇ');
+    let tg, same = [], g = 0;
+    while (!same.length && g++ < 80) { tg = pick(pool); same = pool.filter(x => x.w !== tg.w && onset(x.w) === onset(tg.w)); }
+    return { t: t, k: 'on', w: tg.w, a: pick(same).w };
+  },
+  make(p) {
+    const w = W[p.w];
+    if (p.k === 'syl') {
+      const n = w.w.length;
+      const cands = shuffle([n + 1, n - 1, n + 2].filter(v => v >= 1 && v <= 4).map(v => ({ v: v, err: 'PA_SYLLABLE' })));
+      return {
+        prompt: '박수를 몇 번 칠까요?', say: w.w + '. ' + w.w + '를 말하면서 박수를 치면 몇 번일까요?',
+        visual: '<div class="bigpic">' + w.e + '</div><p class="muted" style="font-size:19px">그림 이름을 말하며 박수!</p>',
+        choices: buildChoices(n, cands, () => ({ v: rnd(1, 4), err: 'PA_SYLLABLE' })), answer: n,
+        label: v => '<span style="font-size:34px;line-height:1.2">' + '👏'.repeat(v) + '</span><span class="cap">' + v + '번</span>',
+        hint: () => ({
+          html: '<div class="bigpic">' + w.e + '</div><div class="tiles">' + w.w.split('').map(s => tileG(s, '👏', '', 'Voice.say', [s])).join('') + '</div><p class="lead">한 글자에 박수 한 번! 그래서 <b>' + n + '번</b>이에요.</p>',
+          say: w.w.split('').join(', ') + '. 박수 ' + n + '번!'
+        })
+      };
+    }
+    const a = W[p.a], tc = onset(w.w);
+    const others = shuffle(WORDS.filter(x => onset(x.w) !== tc && onset(x.w) !== 'ㅇ')).slice(0, 3).map(x => ({ v: x.w, err: 'PA_ONSET' }));
+    const ch = buildChoices(a.w, others, null);
+    return {
+      prompt: w.e + ' 하고 첫소리가 같은 것은?',
+      say: w.w + '. ' + w.w + '하고 첫소리가 같은 그림을 찾아요. ' + ch.map(c => c.v).join(', '),
+      visual: '<div class="bigpic">' + w.e + '</div>',
+      choices: ch, answer: a.w, label: v => '<span class="pic">' + emoOf(v) + '</span>',
+      hint: () => ({
+        html: '<div class="tiles">' + tileG(w.e, w.w, '', 'Voice.say', [w.w]) + tileG(a.e, a.w, 'good', 'Voice.say', [a.w]) + '</div><p class="lead">둘 다 <b>' + tc + '</b> 소리로 시작해요. (' + w.w[0] + ', ' + a.w[0] + ')</p>',
+        say: w.w + ', ' + a.w + '. 둘 다 ' + H.compose(tc, 'ㅡ') + ' 소리로 시작해요.'
+      })
+    };
+  }
+};
+
+GEN.H2 = {
+  rand(t, f) {
+    let x = pick(t === 1 ? T1V : BASIC_V);
+    if (f && PAIRS[f] && f.indexOf('V_') === 0) x = pick(pick(PAIRS[f]));
+    return f ? { t: t, x: x, f: f } : { t: t, x: x };
+  },
+  make(p) {
+    const target = p.x, set = p.t === 1 ? T1V : BASIC_V;
+    let conf = [];
+    ['V_DIR', 'V_DOUBLE', 'V_AXIS'].forEach(k => partnersOf(target, k).forEach(x => conf.push({ v: x, err: k })));
+    conf = shuffle(conf);
+    if (p.f) conf.sort((a, b) => (b.err === p.f) - (a.err === p.f));
+    const cands = conf.slice(0, Math.max(confN(p.t), p.f ? 1 : 0));
+    return {
+      kan: true, listen: true, prompt: '소리를 듣고 모음을 찾아요',
+      say: V_SOUND[target] + '. ' + V_SOUND[target] + ' 소리가 나는 모음을 찾아요.',
+      choices: buildChoices(target, cands, () => { const v = pick(set); return { v: v, err: vErr(target, v) }; }), answer: target, label: L.glyph,
+      hint: c => compareHint(target, c.v, c.err, x => V_SOUND[x] || x)
+    };
+  }
+};
+
+GEN.H3 = {
+  rand(t, f) {
+    let x = pick(t === 1 ? T1C : BASIC_C);
+    if (f === 'C_ASP' || f === 'C_SHAPE') x = pick(pick(PAIRS[f]));
+    return f ? { t: t, x: x, f: f } : { t: t, x: x };
+  },
+  make(p) {
+    const target = p.x, set = p.t === 1 ? T1C.concat(['ㄹ', 'ㅂ', 'ㅈ']) : BASIC_C;
+    let conf = [];
+    ['C_ASP', 'C_SHAPE'].forEach(k => partnersOf(target, k).forEach(x => conf.push({ v: x, err: k })));
+    conf = shuffle(conf);
+    if (p.f) conf.sort((a, b) => (b.err === p.f) - (a.err === p.f));
+    const cands = conf.slice(0, Math.max(confN(p.t), p.f ? 1 : 0));
+    const syl = H.compose(target, 'ㅏ');
+    return {
+      kan: true, listen: true, prompt: '첫소리는 어떤 자음일까요?',
+      say: syl + '. ' + syl + '의 첫소리 자음을 찾아요.',
+      choices: buildChoices(target, cands, () => { const v = pick(set); return { v: v, err: cErr(target, v) }; }), answer: target, label: L.glyph,
+      hint: c => compareHint(target, c.v, c.err, x => BASIC_C.indexOf(x) >= 0 ? H.compose(x, 'ㅏ') : x)
+    };
+  }
+};
+
+GEN.H4 = {
+  rand(t, f) {
+    let c = pick(t === 1 ? T1C : BASIC_C);
+    let v = pick(t === 1 ? ['ㅏ', 'ㅓ', 'ㅗ', 'ㅜ'] : (t === 2 ? T1V : BASIC_V));
+    if (f === 'BUILD_V') v = pick(pick(PAIRS.V_DIR));
+    if (f === 'BUILD_C') c = pick(pick(PAIRS.C_ASP.concat(PAIRS.C_SHAPE)));
+    return { t: t, c: c, v: v };
+  },
+  make(p) {
+    const c = p.c, v = p.v, syl = H.compose(c, v), n = confN(p.t);
+    const cp = [].concat(partnersOf(c, 'C_ASP'), partnersOf(c, 'C_SHAPE'));
+    const vp = [].concat(partnersOf(v, 'V_DIR'), partnersOf(v, 'V_DOUBLE'), partnersOf(v, 'V_AXIS'));
+    return {
+      type: 'build', listen: true, prompt: '소리를 듣고 글자를 만들어요',
+      say: syl + '. ' + syl + ' 글자를 만들어 볼까요?',
+      target: { c: c, v: v }, answer: syl,
+      cons: pickOpts(c, cp, p.t === 1 ? T1C : BASIC_C, Math.min(n, 2)),
+      vows: pickOpts(v, vp, p.t === 1 ? T1V : BASIC_V, Math.min(n, 2)),
+      hint: ch => {
+        const e = errInfo(ch.err);
+        return {
+          html: '<div class="build"><span class="slot kan">' + c + '</span><span class="op">+</span><span class="slot kan">' + v + '</span><span class="op">=</span><span class="slot kan res">' + syl + '</span></div><p class="lead">첫소리 <b>' + H.compose(c, 'ㅡ') + '</b> + 가운데 소리 <b>' + V_SOUND[v] + '</b> = <b>' + syl + '</b><br>' + e.kid + '</p>',
+          say: H.compose(c, 'ㅡ') + ', ' + V_SOUND[v] + '. ' + syl + '! ' + e.kidSay
+        };
+      }
+    };
+  }
+};
+
+GEN.H5 = {
+  rand(t, f) {
+    let pool = WORDS;
+    if (t === 1) pool = WORDS.filter(x => x.w.length === 2);
+    if (t === 3 || f === 'GUESS_FIRST') pool = WORDS.filter(x => WORDS.some(y => y.w !== x.w && y.w[0] === x.w[0]));
+    return f ? { t: t, w: pick(pool).w, f: f } : { t: t, w: pick(pool).w };
+  },
+  make(p) {
+    const t = W[p.w];
+    const first = shuffle(WORDS.filter(x => x.w !== t.w && x.w[0] === t.w[0]).map(x => ({ v: x.w, err: 'GUESS_FIRST' })));
+    const part = shuffle(WORDS.filter(x => x.w !== t.w && x.w[0] !== t.w[0] && x.w.split('').some(s => t.w.indexOf(s) >= 0)).map(x => ({ v: x.w, err: 'GUESS_PART' })));
+    const n = Math.max(confN(p.t) === 3 ? 2 : confN(p.t), p.f ? 1 : 0);
+    const cands = (p.f === 'GUESS_PART' ? part.concat(first) : first.concat(part)).slice(0, n);
+    return {
+      prompt: '글자를 읽고 알맞은 그림을 골라요', say: '글자를 읽고 알맞은 그림을 골라요.',
+      visual: '<div class="bigword">' + t.w + '</div>',
+      choices: buildChoices(t.w, cands, () => { const x = pick(WORDS).w; return { v: x, err: wErr(t.w, x) }; }), answer: t.w,
+      label: v => '<span class="pic">' + emoOf(v) + '</span>',
+      hint: c => {
+        const e = errInfo(c.err);
+        const wrong = (c.v && c.v !== t.w && W[c.v]) ? '<p class="lead muted">고른 그림은 ' + emoOf(c.v) + ' "' + esc(c.v) + '"</p>' : '';
+        return {
+          html: '<div class="bigword">' + t.w.split('').map(s => '<span class="hl">' + s + '</span>').join(' ') + '</div><div class="bigpic">' + t.e + '</div>' + wrong + '<p class="lead">' + e.kid + '</p>',
+          say: t.w.split('').join(', ') + '. ' + t.w + '! ' + e.kidSay
+        };
+      }
+    };
+  }
+};
+
+GEN.H6 = {
+  rand(t, f) {
+    const pool = t === 1 ? BATCHIM.filter(x => ['ㅁ', 'ㄴ', 'ㅇ', 'ㄹ'].indexOf(H.split(x.w).j) >= 0) : BATCHIM;
+    return { t: t, w: pick(pool).w };
+  },
+  make(p) {
+    const t = BW[p.w], s = H.split(t.w), base = H.compose(s.c, s.v);
+    const order = p.t === 3 ? ['ㅁ', 'ㅇ', 'ㄴ', 'ㄹ', 'ㄱ', 'ㅂ'] : shuffle(['ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ']);
+    const alts = order.filter(j => j !== s.j).slice(0, 3).map(j => ({ v: H.compose(s.c, s.v, j), err: 'B_WRONG' }));
+    const n = p.t === 1 ? 3 : 4;
+    return {
+      kan: true, listen: true, prompt: '소리를 듣고 글자를 찾아요',
+      say: t.w + '. ' + t.w + ' 글자를 찾아요.',
+      visual: '<div class="bigpic">' + t.e + '</div>',
+      choices: buildChoices(t.w, [{ v: base, err: 'B_MISS' }].concat(alts), null, n), answer: t.w, label: L.glyph,
+      hint: c => {
+        const e = errInfo(c.err);
+        return {
+          html: '<div class="build"><span class="slot kan">' + base + '</span><span class="op">+</span><span class="slot kan">' + s.j + '</span><span class="op">=</span><span class="slot kan res">' + t.w + '</span></div><p class="lead">' + e.kid + '</p>',
+          say: base + ', ' + t.w + '! ' + e.kidSay
+        };
+      }
+    };
+  }
+};
+
+GEN.M1 = {
+  rand(t, f) {
+    const r = t === 1 ? [1, 5] : (t === 2 ? [4, 8] : [6, 10]);
+    if (f === 'COUNT_OFF1' && t === 1) { r[0] = 4; r[1] = 7; }
+    return { t: t, n: rnd(r[0], r[1]), e: pick(OBJS) };
+  },
+  make(p) {
+    const n = p.n, e = p.e || pick(OBJS), pos = shuffle(range(0, 15)).slice(0, n);
+    const near = shuffle([n + 1, n - 1].map(v => ({ v: v, err: 'COUNT_OFF1' })));
+    const far = shuffle([n + 2, n - 2, n + 3].map(v => ({ v: v, err: 'COUNT_FAR' })));
+    const cands = near.concat(far).filter(c => c.v >= 1 && c.v <= 13);
+    const scatter = withNum => '<div class="scatter">' + range(0, 15).map(i => {
+      const k = pos.indexOf(i);
+      return k < 0 ? '<span></span>' : '<span>' + e + (withNum ? '<b class="nb">' + (k + 1) + '</b>' : '') + '</span>';
+    }).join('') + '</div>';
+    return {
+      prompt: '모두 몇 개일까요?', say: '모두 몇 개일까요?', visual: scatter(false),
+      choices: buildChoices(n, cands, () => { const v = rnd(1, 10); return { v: v, err: Math.abs(v - n) === 1 ? 'COUNT_OFF1' : 'COUNT_FAR' }; }), answer: n, label: L.num,
+      hint: c => ({
+        html: scatter(true) + '<p class="lead">' + errInfo(c.err).kid + '<br>모두 <b>' + n + '개</b>예요.</p>',
+        say: range(1, n).map(i => NATIVE[i]).join(', ') + '. 모두 ' + COUNTER[n] + ' 개!'
+      })
+    };
+  }
+};
+
+GEN.M2 = {
+  rand(t, f) {
+    let k;
+    if (f === 'READ_MIX' || f === 'READ_OTHER') k = pick(['nat', 'sino']);
+    else if (f && f.indexOf('ORD') === 0) k = 'ord';
+    else k = t === 1 ? pick(['nat', 'sino']) : (t === 2 ? pick(['nat', 'sino', 'ord']) : pick(['ord', 'sino', 'nat']));
+    if (k === 'ord') return { t: t, k: k, N: f === 'ORD_DIR' ? pick([1, 2, 4, 5]) : rnd(t === 1 ? 1 : 2, 5) };
+    return { t: t, k: k, d: t === 1 ? rnd(1, 5) : (t === 2 ? rnd(1, 10) : rnd(6, 10)) };
+  },
+  make(p) {
+    if (p.k === 'ord') {
+      const N = p.N, animals = shuffle(ANIMALS).slice(0, 5);
+      const choices = animals.map((a, idx) => ({ v: idx, err: idx === N - 1 ? null : (idx === 5 - N ? 'ORD_DIR' : (Math.abs(idx - (N - 1)) === 1 ? 'ORD_OFF1' : 'ORD_OTHER')) }));
+      return {
+        layout: 'row', prompt: '앞에서 <b>' + ORD[N] + '</b> 동물은?', say: '앞에서 ' + ORD[N] + ' 동물은 누구일까요?',
+        visual: '', below: '<div class="row-ends"><span>🏁 앞</span><span>뒤</span></div>',
+        choices: choices, answer: N - 1, label: i => '<span class="pic" style="font-size:64px">' + animals[i] + '</span>',
+        hint: c => {
+          const e = errInfo(c.err);
+          return {
+            html: '<div class="tiles">🏁 ' + animals.map((a, i) => tileG(a, ORD[i + 1], i === N - 1 ? 'good' : '', 'Voice.say', [ORD[i + 1]])).join('') + '</div><p class="lead">' + e.kid + '</p>',
+            say: range(1, N).map(i => ORD[i]).join(', ') + '! ' + e.kidSay
+          };
+        }
+      };
+    }
+    const d = p.d;
+    if (p.k === 'nat') {
+      const e = pick(OBJS);
+      const cands = [{ v: SINO[d], err: 'READ_MIX' }, { v: NATIVE[d + 1] || NATIVE[d - 1], err: 'READ_OTHER' }, { v: NATIVE[d - 1] || NATIVE[d + 1], err: 'READ_OTHER' }];
+      return {
+        prompt: '물건을 셀 때 어떻게 읽을까요?', say: '물건을 셀 때 이 수는 어떻게 읽을까요?',
+        visual: '<div style="font-size:38px;max-width:420px">' + e.repeat(d) + '</div><div class="num" style="font-size:96px;font-weight:800">' + d + '</div>',
+        choices: buildChoices(NATIVE[d], cands, () => ({ v: NATIVE[rnd(1, 10)], err: 'READ_OTHER' })), answer: NATIVE[d], label: L.word,
+        hint: c => ({
+          html: '<div class="num" style="font-size:96px;font-weight:800">' + d + '</div><p class="lead">물건을 셀 때 <b>' + NATIVE[d] + '</b> (' + COUNTER[d] + ' 개)<br>숫자·층·번호는 <b>' + SINO[d] + '</b></p><p class="lead">' + errInfo(c.err).kid + '</p>',
+          say: '물건을 셀 때는 ' + NATIVE[d] + '. 숫자로 읽을 때는 ' + SINO[d] + '. ' + errInfo(c.err).kidSay
+        })
+      };
+    }
+    const cands = [{ v: NATIVE[d], err: 'READ_MIX' }, { v: SINO[d + 1] || SINO[d - 1], err: 'READ_OTHER' }, { v: SINO[d - 1] || SINO[d + 1], err: 'READ_OTHER' }];
+    return {
+      prompt: '엘리베이터 층수, 어떻게 읽을까요?', say: '엘리베이터 층수예요. 어떻게 읽을까요?',
+      visual: '<div class="bigpic">🛗</div><div class="num" style="font-size:80px;font-weight:800">' + d + '층</div>',
+      choices: buildChoices(SINO[d], cands, () => ({ v: SINO[rnd(1, 10)], err: 'READ_OTHER' })), answer: SINO[d],
+      label: v => '<span class="word">' + esc(v) + '층</span>',
+      hint: c => ({
+        html: '<div class="num" style="font-size:80px;font-weight:800">' + d + '층</div><p class="lead">층·번호·숫자는 <b>' + SINO[d] + '</b>로 읽어요.</p><p class="lead">' + errInfo(c.err).kid + '</p>',
+        say: SINO[d] + '층! ' + errInfo(c.err).kidSay
+      })
+    };
+  }
+};
+
+GEN.M3 = {
+  rand(t, f) {
+    let k = f === 'CMP_BIG' ? 'big' : (f ? pick(['plus', 'minus']) : (t === 3 ? pick(['plus', 'minus', 'big']) : pick(['plus', 'minus', 'plus', 'minus', 'big'])));
+    const max = t === 1 ? 5 : 10;
+    if (k === 'big') { const a = rnd(1, max); let b = rnd(1, max); while (b === a) b = rnd(1, max); return { t: t, k: k, a: a, b: b }; }
+    return { t: t, k: k, n: k === 'plus' ? rnd(0, max - 1) : rnd(1, max) };
+  },
+  make(p) {
+    if (p.k === 'big') {
+      const a = p.a, b = p.b, ans = Math.max(a, b);
+      return {
+        layout: 'two', prompt: '더 큰 수는?', say: '두 수 중에 더 큰 수는 무엇일까요?',
+        visual: p.t < 3 ? '<div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">' + tenFrame([{ n: a, color: OR }]) + tenFrame([{ n: b, color: BL }]) + '</div>' : '',
+        hideInDiag: true,
+        choices: [{ v: a, err: a === ans ? null : 'CMP_BIG' }, { v: b, err: b === ans ? null : 'CMP_BIG' }], answer: ans, label: L.num,
+        hint: () => ({
+          html: '<div style="display:flex;gap:16px;flex-wrap:wrap;justify-content:center"><div>' + tenFrame([{ n: a, color: OR }]) + '<div class="num" style="font-size:40px;font-weight:800">' + a + '</div></div><div>' + tenFrame([{ n: b, color: BL }]) + '<div class="num" style="font-size:40px;font-weight:800">' + b + '</div></div></div><p class="lead">' + ERR.CMP_BIG.kid + '</p>',
+          say: ERR.CMP_BIG.kidSay + ' 더 큰 수는 ' + SINO[ans] + '.'
+        })
+      };
+    }
+    const plus = p.k === 'plus', n = p.n, ans = plus ? n + 1 : n - 1;
+    const cands = [{ v: plus ? n - 1 : n + 1, err: 'CMP_DIR' }, { v: n, err: 'CMP_SAME' }, { v: plus ? n + 2 : n - 2, err: 'CMP_OFF' }].filter(c => c.v >= 0);
+    const ml = {}; ml[n] = 'hi';
+    return {
+      prompt: '<b>' + n + '</b>보다 1 ' + (plus ? '큰' : '작은') + ' 수는?',
+      say: SINO[n] + '보다 1 ' + (plus ? '큰' : '작은') + ' 수는 무엇일까요?',
+      visual: p.t < 3 ? numberLine(ml) : '', hideInDiag: true,
+      choices: buildChoices(ans, cands, () => ({ v: rnd(0, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => {
+        const e = errInfo(c.err), m = {}; m[n] = 'hi'; m[ans] = 'ok';
+        return {
+          html: numberLine(m) + '<p class="lead">' + n + '에서 ' + (plus ? '오른쪽' : '왼쪽') + '으로 한 칸 가면 <b>' + ans + '</b></p><p class="lead">' + e.kid + '</p>',
+          say: e.kidSay + ' ' + SINO[n] + '보다 1 ' + (plus ? '큰' : '작은') + ' 수는 ' + SINO[ans] + '.'
+        };
+      }
+    };
+  }
+};
+
+GEN.M4 = {
+  rand(t, f) {
+    const max = t === 1 ? 5 : (t === 2 ? 8 : 10);
+    const k = f === 'ADD_INSTEAD' ? 'split' : (f === 'SUB_INSTEAD' ? 'join' : pick(['split', 'join']));
+    if (k === 'split') { const s = rnd(2, max); return { t: t, k: k, s: s, a: rnd(1, s - 1) }; }
+    const a = rnd(1, max - 1); return { t: t, k: k, a: a, b: rnd(1, max - a) };
+  },
+  make(p) {
+    if (p.k === 'split') {
+      const s = p.s, a = p.a, ans = s - a;
+      const cands = [{ v: s + a, err: 'ADD_INSTEAD' }, { v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }].filter(c => c.v >= 0);
+      return {
+        prompt: '<b>' + s + '</b>' + jo(s, '은', '는') + ' ' + a + jo(a, '과', '와') + ' 몇으로 가를 수 있을까요?',
+        say: SINO[s] + jo(s, '은', '는') + ' ' + SINO[a] + jo(a, '과', '와') + ' 몇으로 가를 수 있을까요?',
+        visual: tenFrame([{ n: a, color: OR }, { n: ans, color: GR, q: true }]),
+        choices: buildChoices(ans, cands, () => ({ v: rnd(0, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: c => {
+          const e = errInfo(c.err);
+          return {
+            html: tenFrame([{ n: a, color: OR }, { n: ans, color: BL }]) + '<p class="lead"><b>' + s + '</b>' + jo(s, '은', '는') + ' ' + a + jo(a, '과', '와') + ' <b>' + ans + '</b></p><p class="lead">' + e.kid + '</p>',
+            say: e.kidSay + ' ' + SINO[s] + jo(s, '은', '는') + ' ' + SINO[a] + jo(a, '과', '와') + ' ' + SINO[ans] + '.'
+          };
+        }
+      };
+    }
+    const a = p.a, b = p.b, ans = a + b;
+    const cands = [{ v: Math.abs(a - b), err: 'SUB_INSTEAD' }, { v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }];
+    return {
+      prompt: a + jo(a, '과', '와') + ' ' + b + jo(b, '을', '를') + ' 모으면?',
+      say: SINO[a] + jo(a, '과', '와') + ' ' + SINO[b] + jo(b, '을', '를') + ' 모으면 얼마일까요?',
+      visual: tenFrame([{ n: a, color: OR }, { n: b, color: BL }]),
+      choices: buildChoices(ans, cands, () => ({ v: rnd(1, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => {
+        const e = errInfo(c.err);
+        return {
+          html: tenFrame([{ n: a, color: OR }, { n: b, color: BL }]) + '<p class="lead">주황 ' + a + '개와 파랑 ' + b + '개, 모두 <b>' + ans + '개</b></p><p class="lead">' + e.kid + '</p>',
+          say: e.kidSay + ' 모두 ' + COUNTER[ans] + ' 개.'
+        };
+      }
+    };
+  }
+};
+
+GEN.M5 = {
+  rand(t, f) { const max = t === 1 ? 5 : (t === 2 ? 8 : 10); const a = rnd(1, max - 1); return { t: t, a: a, b: rnd(1, max - a) }; },
+  make(p) {
+    const a = p.a, b = p.b, ans = a + b, big = Math.max(a, b);
+    const cands = shuffle([{ v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }]).concat([{ v: Math.abs(a - b), err: 'SUB_INSTEAD' }]);
+    return {
+      prompt: '<span class="num" style="font-size:64px">' + a + ' + ' + b + ' = ?</span>',
+      say: SINO[a] + ' 더하기 ' + SINO[b] + '는 얼마일까요?',
+      visual: p.t < 3 ? tenFrame([{ n: a, color: OR }, { n: b, color: BL }]) : '', hideInDiag: true,
+      choices: buildChoices(ans, cands, () => ({ v: rnd(1, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => {
+        const e = errInfo(c.err);
+        return {
+          html: tenFrame([{ n: a, color: OR }, { n: b, color: BL }]) + '<p class="lead">큰 수 <b>' + big + '</b>을 머리에 쏙! ' + range(big + 1, ans).join(', ') + ' → <b>' + ans + '</b></p><p class="lead">' + e.kid + '</p>',
+          say: e.kidSay + ' ' + NATIVE[big] + '! ' + range(big + 1, ans).map(i => NATIVE[i]).join(', ') + '. 답은 ' + SINO[ans] + '.'
+        };
+      }
+    };
+  }
+};
+
+GEN.M6 = {
+  rand(t, f) { const max = t === 1 ? 5 : (t === 2 ? 8 : 10); const a = rnd(2, max); return { t: t, a: a, b: rnd(1, a - 1) }; },
+  make(p) {
+    const a = p.a, b = p.b, ans = a - b;
+    const cands = [{ v: a + b, err: 'ADD_INSTEAD' }].concat(shuffle([{ v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }])).filter(c => c.v >= 0);
+    const fr = tenFrame([{ n: ans, color: OR }, { n: b, color: OR, x: true, op: 0.35 }]);
+    return {
+      prompt: '<span class="num" style="font-size:64px">' + a + ' − ' + b + ' = ?</span>',
+      say: SINO[a] + ' 빼기 ' + SINO[b] + '는 얼마일까요?',
+      visual: p.t < 3 ? fr : '', hideInDiag: true,
+      choices: buildChoices(ans, cands, () => ({ v: rnd(0, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => {
+        const e = errInfo(c.err);
+        return {
+          html: fr + '<p class="lead">' + a + '개에서 ' + b + '개를 덜어내면 <b>' + ans + '개</b> 남아요.</p><p class="lead">' + e.kid + '</p>',
+          say: e.kidSay + ' ' + COUNTER[a] + ' 개에서 ' + COUNTER[b] + ' 개를 덜어내면 ' + (ans ? COUNTER[ans] + ' 개' : '하나도 없이') + ' 남아요.'
+        };
+      }
+    };
+  }
+};
+
+GEN.M7 = {
+  rand(t, f) { return { t: t, a: t === 1 ? rnd(5, 9) : rnd(1, 9) }; },
+  make(p) {
+    const a = p.a, ans = 10 - a;
+    const cands = shuffle([{ v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }]).concat([{ v: a + 10, err: 'ADD_INSTEAD' }, { v: a, err: 'M_OTHER' }]).filter(c => c.v >= 0);
+    return {
+      prompt: '<b>' + a + '</b>' + jo(a, '과', '와') + ' 몇을 모으면 10이 될까요?',
+      say: SINO[a] + jo(a, '과', '와') + ' 몇을 모으면 십이 될까요?',
+      visual: p.t < 3 ? tenFrame([{ n: a, color: OR }]) : '',
+      choices: buildChoices(ans, cands, () => ({ v: rnd(1, 9), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => ({
+        html: tenFrame([{ n: a, color: OR }, { n: ans, color: BL }]) + '<p class="lead">빈 칸이 <b>' + ans + '개</b>! ' + a + jo(a, '과', '와') + ' ' + ans + jo(ans, '을', '를') + ' 모으면 10이에요.</p><p class="lead">' + errInfo(c.err).kid + '</p>',
+        say: '빈 칸을 세어 봐요. ' + range(1, ans).map(i => NATIVE[i]).join(', ') + '. ' + SINO[a] + jo(a, '과', '와') + ' ' + SINO[ans] + jo(ans, '을', '를') + ' 모으면 십!'
+      })
+    };
+  }
+};
+
+/* =========================================================
+   원리 카드 (보고 · 누르고 · 듣고 깨닫기)
+   ========================================================= */
+const U = {
+  st: {},
+  h1New() {
+    const w = pick(WORDS); U.st = { w: w, i: 0 };
+    $('#u-e').textContent = w.e;
+    $('#u-w').innerHTML = w.w.split('').map((s, i) => '<span id="u-s' + i + '" style="opacity:.15">' + s + '</span>').join('');
+    Voice.prefetch(w.w.split('').concat([w.w + '! 박수 ' + w.w.length + '번!']));
+  },
+  h1Clap() {
+    const w = U.st.w; if (!w) return;
+    if (U.st.i >= w.w.length) { U.h1New(); Voice.say(U.st.w.w); return; }
+    const i = U.st.i++, el = $('#u-s' + i);
+    if (el) { el.style.opacity = 1; el.classList.add('hl'); }
+    Sfx.tick();
+    if (U.st.i >= w.w.length) Voice.seq([w.w[i], w.w + '! 박수 ' + w.w.length + '번!']);
+    else Voice.say(w.w[i]);
+  },
+  h4(k, x) { U.st[k] = x; U.h4upd(true); },
+  h4upd(sp) {
+    const r = H.compose(U.st.c, U.st.v);
+    $('#u-c').textContent = U.st.c; $('#u-v').textContent = U.st.v; $('#u-r').textContent = r;
+    $$('.u4c').forEach(b => b.classList.toggle('sel', b.dataset.x === U.st.c));
+    $$('.u4v').forEach(b => b.classList.toggle('sel', b.dataset.x === U.st.v));
+    if (sp) Voice.say(r);
+  },
+  h5New() {
+    const w = pick(WORDS); U.st = { w: w };
+    $('#u-w').innerHTML = w.w.split('').map((s, i) => '<span id="u-s' + i + '">' + s + '</span>').join('');
+    $('#u-e').textContent = w.e; $('#u-e').style.visibility = 'hidden';
+    Voice.prefetch(w.w.split('').concat([w.w + '!']));
+  },
+  async h5Read() {
+    const w = U.st.w; if (!w) return;
+    for (let i = 0; i < w.w.length; i++) {
+      $$('#u-w span').forEach(s => s.classList.remove('hl'));
+      const el = $('#u-s' + i); if (!el) return;
+      el.classList.add('hl');
+      const before = Voice.token;
+      await Voice.say(w.w[i]);
+      if (Voice.token !== before + 1) return;
+      await sleep(120);
+    }
+    $$('#u-w span').forEach(s => s.classList.remove('hl'));
+    const e = $('#u-e'); if (e) e.style.visibility = 'visible';
+    Voice.say(w.w + '!');
+  },
+  h6b(b) { U.st.b = b; U.h6upd(true); },
+  h6j(j) { U.st.j = j; U.h6upd(true); },
+  h6upd(sp) {
+    const s = H.split(U.st.b), r = H.compose(s.c, s.v, U.st.j);
+    $('#u-b').textContent = r;
+    $$('.u6b').forEach(b => b.classList.toggle('sel', b.dataset.x === U.st.b));
+    $$('.u6j').forEach(b => b.classList.toggle('sel', b.dataset.x === U.st.j));
+    if (sp) Voice.say(r);
+  },
+  m1Add() { if (U.st.n >= 10) return U.m1Reset(); U.st.n++; U.m1upd(); Voice.say(NATIVE[U.st.n]); },
+  m1Reset() { U.st = { n: 0 }; U.m1upd(); },
+  m1upd() {
+    $('#u-tf').innerHTML = tenFrame([{ n: U.st.n, color: OR }]);
+    $('#u-n').textContent = U.st.n ? U.st.n + ' · ' + NATIVE[U.st.n] : '0';
+  },
+  m3(n, sp) {
+    const m = {}; m[n] = 'hi'; if (n > 0) m[n - 1] = 'no'; if (n < 10) m[n + 1] = 'ok';
+    $('#u-nl').innerHTML = numberLine(m, 'U.m3go');
+    $('#u-t').innerHTML = (n > 0 ? '1 작은 수 <b>' + (n - 1) + '</b>' : '') + (n > 0 && n < 10 ? ' &nbsp;·&nbsp; ' : '') + (n < 10 ? '1 큰 수 <b>' + (n + 1) + '</b>' : '');
+    if (sp) Voice.say(SINO[n] + '. ' + (n > 0 ? '1 작은 수는 ' + SINO[n - 1] + '. ' : '') + (n < 10 ? '1 큰 수는 ' + SINO[n + 1] + '.' : ''));
+  },
+  m3go(n) { U.m3(n, true); },
+  m4T(t) { U.st = { t: t, k: Math.ceil(t / 2) }; U.m4upd(true); },
+  m4K(i) { if (i >= U.st.t) return; U.st.k = Math.min(Math.max(i + 1, 1), U.st.t - 1); U.m4upd(true); },
+  m4upd(sp) {
+    const t = U.st.t, k = U.st.k, r = t - k;
+    $('#u-tf').innerHTML = tenFrame([{ n: k, color: OR }, { n: r, color: BL }], 'U.m4K');
+    $('#u-t').innerHTML = t + jo(t, '은', '는') + ' <span style="color:' + OR + '">' + k + '</span>' + jo(k, '과', '와') + ' <span style="color:' + BL + '">' + r + '</span>';
+    $$('.u4t').forEach(b => b.classList.toggle('sel', +b.dataset.x === t));
+    if (sp) Voice.say(SINO[t] + jo(t, '은', '는') + ' ' + SINO[k] + jo(k, '과', '와') + ' ' + SINO[r]);
+  },
+  m5New() {
+    const a = rnd(2, 7), b = rnd(1, 10 - a); U.st = { a: a, b: b, busy: false };
+    $('#u-tf').innerHTML = tenFrame([{ n: a, color: OR }, { n: b, color: BL, op: 0.22 }]);
+    $('#u-t').textContent = a + ' + ' + b + ' = ?';
+    Voice.prefetch([NATIVE[a] + '!'].concat(range(a + 1, a + b).map(i => NATIVE[i]), [SINO[a] + ' 더하기 ' + SINO[b] + '는 ' + SINO[a + b]]));
+  },
+  async m5Go() {
+    if (U.st.busy) return; U.st.busy = true;
+    const a = U.st.a, b = U.st.b;
+    const tf = () => $('#u-tf');
+    if (!tf()) return;
+    tf().innerHTML = tenFrame([{ n: a, color: OR }, { n: b, color: BL, op: 0.22 }]);
+    let before = Voice.token;
+    await Voice.say(NATIVE[a] + '!');
+    for (let j = 1; j <= b; j++) {
+      if (!tf() || Voice.token !== before + 1) { U.st.busy = false; return; }
+      tf().innerHTML = tenFrame([{ n: a, color: OR }, { n: j, color: BL }, { n: b - j, color: BL, op: 0.22 }]);
+      Sfx.tick();
+      before = Voice.token;
+      await Voice.say(NATIVE[a + j]);
+    }
+    const t = $('#u-t'); if (t) t.textContent = a + ' + ' + b + ' = ' + (a + b);
+    await Voice.say(SINO[a] + ' 더하기 ' + SINO[b] + '는 ' + SINO[a + b]);
+    U.st.busy = false;
+  },
+  m6New() { U.st = { a: rnd(5, 10), x: [] }; U.m6upd(false); },
+  m6Cross(i) {
+    if (i >= U.st.a) return;
+    const k = U.st.x.indexOf(i);
+    if (k >= 0) U.st.x.splice(k, 1); else U.st.x.push(i);
+    U.m6upd(true);
+  },
+  m6upd(sp) {
+    const a = U.st.a, x = U.st.x.length;
+    const cells = range(0, 9).map(i => i < a ? { color: OR, x: U.st.x.indexOf(i) >= 0, op: U.st.x.indexOf(i) >= 0 ? 0.35 : 1 } : null);
+    $('#u-tf').innerHTML = tenFrameCells(cells, 'U.m6Cross');
+    $('#u-t').textContent = a + ' − ' + x + ' = ' + (a - x);
+    if (sp) Voice.say(SINO[a] + ' 빼기 ' + SINO[x] + '는 ' + SINO[a - x]);
+  },
+  m7(n, sp) {
+    $('#u-tf').innerHTML = tenFrame([{ n: n, color: OR }, { n: 10 - n, color: BL, op: 0.4 }]);
+    $('#u-t').innerHTML = '<span style="color:' + OR + '">' + n + '</span>' + jo(n, '과', '와') + ' <span style="color:' + BL + '">' + (10 - n) + '</span>' + jo(10 - n, '을', '를') + ' 모으면 10';
+    $$('.u7').forEach(b => b.classList.toggle('sel', +b.dataset.x === n));
+    if (sp) Voice.say(SINO[n] + jo(n, '과', '와') + ' ' + SINO[10 - n] + jo(10 - n, '을', '를') + ' 모으면 십!');
+  },
+  m7go(n) { U.m7(n, true); }
+};
+const smallT = (x, fn, cls) => '<button class="tile-g kan sm ' + (cls || '') + '" data-x="' + x + '" ' + onc(fn, x) + '>' + x + '</button>';
+
+const UNDER = {
+  H1: { title: '말소리는 박수로 나눌 수 있어요', say: '말소리는 박수로 나눌 수 있어요. 짝 버튼을 눌러 봐요!',
+    html: () => '<p class="lead">한 글자 = 박수 한 번. <b>짝!</b>을 누를 때마다 글자가 하나씩 나타나요.</p><div class="bigpic" id="u-e" style="margin-top:12px"></div><div class="bigword" id="u-w"></div><div class="foot"><button class="key primary big" onclick="U.h1Clap()">👏 짝!</button><button class="key" onclick="U.h1New()">다른 낱말</button></div>',
+    init: () => U.h1New() },
+  H2: { title: '모음은 하늘·땅·사람으로 만들어요', say: '모음은 하늘, 땅, 사람으로 만들었어요. 카드를 눌러 소리를 들어 봐요.',
+    html: () => '<p class="lead">사람(ㅣ) <b>오른쪽</b>에 해가 뜨면 아, <b>왼쪽</b>이면 어.<br>땅(ㅡ) <b>위</b>에 해가 뜨면 오, <b>아래</b>면 우. 해가 <b>두 개</b>면 야 여 요 유.</p>' +
+      '<div class="label">서 있는 모음</div><div class="tiles">' + ['ㅏ','ㅓ','ㅑ','ㅕ','ㅣ'].map(jamoTile).join('') + '</div>' +
+      '<div class="label">누워 있는 모음</div><div class="tiles">' + ['ㅗ','ㅜ','ㅛ','ㅠ','ㅡ'].map(jamoTile).join('') + '</div>' },
+  H3: { title: '자음은 입 모양을 본떠 만들어요', say: '자음은 소리 낼 때 입 모양을 본떠 만들었어요. 기본 글자에 획을 더하면 새 글자가 돼요.',
+    html: () => [['혀뿌리가 목을 막는 모양', ['ㄱ','ㅋ']], ['혀끝이 윗잇몸에 닿는 모양', ['ㄴ','ㄷ','ㅌ','ㄹ']], ['입술 모양', ['ㅁ','ㅂ','ㅍ']], ['이 모양', ['ㅅ','ㅈ','ㅊ']], ['목구멍 모양', ['ㅇ','ㅎ']]]
+      .map(r => '<div class="label">' + r[0] + '</div><div class="tiles">' + r[1].map((c, i) => (i ? '<span class="op" style="font-size:28px">→</span>' : '') + jamoTile(c)).join('') + '</div>').join('') +
+      '<p class="lead">오른쪽으로 갈수록 <b>획이 하나씩 더해지고</b> 소리가 세져요.</p>' },
+  H4: { title: '자음과 모음을 합치면 글자', say: '자음은 첫소리, 모음은 가운데 소리. 블록을 골라 글자를 만들어 봐요.',
+    html: () => '<div class="build" style="margin-top:8px"><span class="slot kan" id="u-c"></span><span class="op">+</span><span class="slot kan" id="u-v"></span><span class="op">=</span><span class="slot kan res" id="u-r"></span></div>' +
+      '<div class="label">자음 (첫소리)</div><div class="tiles">' + ['ㄱ','ㄴ','ㄷ','ㄹ','ㅁ','ㅂ','ㅅ','ㅈ','ㅎ'].map(c => smallT(c, 'U.h4c', 'u4c')).join('') + '</div>' +
+      '<div class="label">모음 (가운데 소리)</div><div class="tiles">' + ['ㅏ','ㅓ','ㅗ','ㅜ','ㅡ','ㅣ'].map(v => smallT(v, 'U.h4v', 'u4v')).join('') + '</div>',
+    init: () => { U.st = { c: 'ㄴ', v: 'ㅏ' }; U.h4upd(false); } },
+  H5: { title: '손가락으로 짚으며 읽어요', say: '글자를 손가락으로 하나씩 짚으며 끝까지 읽어요.',
+    html: () => '<p class="lead">첫 글자만 보고 짐작하지 말고, <b>끝 글자까지</b> 하나씩.</p><div class="bigword" id="u-w" style="margin-top:12px"></div><div class="bigpic" id="u-e" style="visibility:hidden"></div><div class="foot"><button class="key primary big" onclick="U.h5Read()">👆 짚으며 읽기</button><button class="key" onclick="U.h5New()">다른 낱말</button></div>',
+    init: () => U.h5New() },
+  H6: { title: '받침은 소리를 닫아 줘요', say: '받침은 글자 아래에 붙어서 소리를 닫아 줘요. 받침을 바꿔 봐요.',
+    html: () => '<p class="lead">위 글자를 고르고, 아래 받침을 바꿔 보세요.</p><div class="slot kan res" id="u-b" style="width:170px;height:170px;font-size:110px;margin:14px auto"></div>' +
+      '<div class="label">글자</div><div class="tiles">' + ['고','바','사','무','지'].map(b => smallT(b, 'U.h6b', 'u6b')).join('') + '</div>' +
+      '<div class="label">받침</div><div class="tiles">' + ['ㄱ','ㄴ','ㄹ','ㅁ','ㅂ','ㅇ'].map(j => smallT(j, 'U.h6j', 'u6j')).join('') + '<button class="tile-g sm u6j wide" data-x="" ' + onc('U.h6j', '') + ' style="font-size:18px">없음</button></div>',
+    init: () => { U.st = { b: '고', j: 'ㅁ' }; U.h6upd(false); } },
+  M1: { title: '마지막에 센 수가 전체 개수', say: '하나씩 세고, 마지막에 센 수가 전체 개수예요. 하나 더 버튼을 눌러 봐요.',
+    html: () => '<div id="u-tf" style="margin-top:8px"></div><div class="prompt" id="u-n" style="margin-top:10px">0</div><div class="foot"><button class="key primary big" onclick="U.m1Add()">하나 더</button><button class="key" onclick="U.m1Reset()">처음부터</button></div>',
+    init: () => U.m1Reset() },
+  M2: { title: '수는 두 가지로 읽어요', say: '물건을 셀 때는 하나, 둘. 숫자나 층은 일, 이. 순서는 첫째, 둘째!',
+    html: () => '<p class="lead">물건을 <b>셀 때</b>는 하나·둘, <b>숫자·층·번호</b>는 일·이</p><div class="tiles" style="margin-top:14px">' +
+      range(1, 10).map(n => tileG(n, NATIVE[n] + '<br>' + SINO[n], '', 'Voice.say', [NATIVE[n] + ', ' + SINO[n]])).join('') +
+      '</div><div class="label">순서를 말할 때는 첫째, 둘째…</div><div class="tiles">🏁 ' +
+      ['🐶','🐱','🐰','🐻','🐼'].map((a, i) => tileG(a, ORD[i + 1], '', 'Voice.say', [ORD[i + 1]])).join('') + '</div>' },
+  M3: { title: '오른쪽은 1 큰 수, 왼쪽은 1 작은 수', say: '수 줄에서 오른쪽으로 한 칸은 1 큰 수, 왼쪽으로 한 칸은 1 작은 수예요. 수를 눌러 봐요.',
+    html: () => '<p class="lead">수를 눌러 보세요.</p><div id="u-nl" style="margin-top:14px"></div><div class="prompt" id="u-t" style="margin-top:14px"></div>',
+    init: () => U.m3(5, false) },
+  M4: { title: '모으기와 가르기', say: '하나의 수를 두 수로 가를 수 있어요. 칸을 눌러 나눠 봐요.',
+    html: () => '<p class="lead">칸을 누르면 주황과 파랑으로 나뉘어요. 아래 숫자로 전체 수를 바꿔요.</p><div id="u-tf" style="margin-top:12px"></div><div class="prompt" id="u-t" style="margin-top:10px"></div><div class="tiles">' + range(2, 10).map(t => smallT(t, 'U.m4T', 'u4t')).join('') + '</div>',
+    init: () => { U.st = { t: 7, k: 3 }; U.m4upd(false); } },
+  M5: { title: '덧셈은 모으기, 큰 수부터 이어 세기', say: '덧셈은 모으기예요. 큰 수를 머리에 쏙 넣고 이어 세어요.',
+    html: () => '<div id="u-tf" style="margin-top:8px"></div><div class="prompt num" id="u-t" style="margin-top:10px;font-size:48px"></div><div class="foot"><button class="key primary big" onclick="U.m5Go()">이어 세기</button><button class="key" onclick="U.m5New()">다른 문제</button></div>',
+    init: () => U.m5New() },
+  M6: { title: '뺄셈은 덜어내기', say: '뺄셈은 덜어내기예요. 동그라미를 눌러 덜어내 봐요.',
+    html: () => '<p class="lead">동그라미를 눌러 덜어내 보세요.</p><div id="u-tf" style="margin-top:12px"></div><div class="prompt num" id="u-t" style="margin-top:10px;font-size:48px"></div><div class="foot"><button class="key" onclick="U.m6New()">다시</button></div>',
+    init: () => U.m6New() },
+  M7: { title: '10 짝꿍 찾기', say: '10칸 상자에서 찬 칸과 빈 칸은 짝꿍! 모으면 십이에요.',
+    html: () => '<div id="u-tf" style="margin-top:8px"></div><div class="prompt" id="u-t" style="margin-top:10px"></div><div class="tiles">' + range(1, 9).map(n => smallT(n, 'U.m7go', 'u7')).join('') + '</div>',
+    init: () => U.m7(3, false) }
+};
+U.h4c = x => U.h4('c', x);
+U.h4v = x => U.h4('v', x);
+
+/* =========================================================
+   적응형 출제 엔진
+   - 난이도(1 쉬움 · 2 보통 · 3 어려움): 최근 기록으로 자동 조절
+       같은 난이도 최근 4문제 중 3개↑ 정답 → 한 단계 위
+       같은 난이도 최근 3문제 중 1개↓ 정답 → 한 단계 아래
+   - 매일 새 문제: 최근 7일 안에 푼 문항은 피해서 출제
+   - 오답 복습: 학습 중 틀린 문항은 다음 날 그대로 다시 출제
+   - 집중 오류: 가장 많이 틀린 유형은 1·3·5번째 문제로 집중 출제
+   ========================================================= */
+const App = { name: null, learners: [], st: null };
+let S = null;
+
+const skillState = k => {
+  if (!App.st) App.st = { skills: {} };
+  if (!App.st.skills) App.st.skills = {};
+  if (!App.st.skills[k]) App.st.skills[k] = { level: 0, acc: 0, n: 0, errors: {}, hist: [] };
+  if (!App.st.skills[k].hist) App.st.skills[k].hist = [];
+  return App.st.skills[k];
+};
+function tierFrom(hist) {
+  if (!hist || !hist.length) return 1;
+  const tier = hist[hist.length - 1].t || 1;
+  const at = hist.filter(h => (h.t || 1) === tier);
+  const last4 = at.slice(-4), last3 = at.slice(-3);
+  if (last4.length >= 4 && last4.filter(h => h.ok).length >= 3 && tier < 3) return tier + 1;
+  if (last3.length >= 3 && last3.filter(h => h.ok).length <= 1 && tier > 1) return tier - 1;
+  return tier;
+}
+function topErr(skill) {
+  const errs = skillState(skill).errors || {};
+  let best = null, max = 1;
+  Object.keys(errs).forEach(k => { if (errs[k] > max && ERR[k] && k !== 'DONT_KNOW' && k !== 'M_OTHER') { max = errs[k]; best = k; } });
+  return best;
+}
+function todayPick(dom) {
+  let s = ORDER[dom].find(k => skillState(k).level < 3);
+  if (!s) s = pick(ORDER[dom]);
+  return { skill: s, focus: topErr(s) };
+}
+const reviewList = () => ((App.st && App.st.review) || []).filter(r => GEN[r.skill]);
+
+function finishQ(q, skill, id, tier) {
+  q.skill = skill; q.id = id; q.tier = tier || 1;
+  q.type = q.type || 'choice'; q.layout = q.layout || 'grid';
+  q.label = q.label || L.word; q.visual = q.visual || '';
+  return q;
+}
+function makeQ(skill, tier, focus) {
+  const g = GEN[skill];
+  const rec = (App.st && App.st.recent && App.st.recent[skill]) || [];
+  let p, id;
+  for (let k = 0; k < 24; k++) {
+    p = g.rand(tier, focus);
+    id = skill + '|' + JSON.stringify(p);
+    if (S.seen.has(id)) continue;
+    if (k < 14 && rec.indexOf(id) >= 0) continue;
+    break;
+  }
+  S.seen.add(id);
+  return finishQ(g.make(p), skill, id, p.t);
+}
+function replayQ(item) {
+  try {
+    const p = JSON.parse(item.id.slice(item.id.indexOf('|') + 1));
+    const q = finishQ(GEN[item.skill].make(p), item.skill, item.id, p.t);
+    q.tag = '어제 틀린 문제'; q.fixed = true;
+    S.seen.add(item.id);
+    return q;
+  } catch (e) { return null; }
+}
+/** 4번째 문제: 이 단계의 오답 복습 → 없으면 이미 통과한 단계 다시 보기 */
+function reviewOrRetention() {
+  const used = S.usedReview || (S.usedReview = new Set());
+  const r = reviewList().find(x => x.skill === S.skill && !used.has(x.id) && !S.seen.has(x.id));
+  if (r) { used.add(r.id); return replayQ(r); }
+  const passed = ORDER[S.dom].filter(k => k !== S.skill && skillState(k).level === 3);
+  if (passed.length) {
+    const k = pick(passed);
+    const q = makeQ(k, tierFrom(skillState(k).hist), null);
+    q.tag = '다시 보기'; q.fixed = true;
+    return q;
+  }
+  return null;
+}
+function fillLearnQueue(from) {
+  for (let i = from; i < S.n; i++) {
+    if (S.queue[i] && S.queue[i].fixed) continue;
+    let q = null;
+    if (i === 3 && !S.slot4done) { S.slot4done = true; q = reviewOrRetention(); }
+    if (!q) q = makeQ(S.skill, S.tier, (S.focus && i % 2 === 0) ? S.focus : null);
+    S.queue[i] = q;
+  }
+}
+function prefetchQ(q) {
+  if (!q) return;
+  Voice.prefetch([q.say]);
+}
+function prefetchHints(q) {
+  if (!q) return;
+  const says = [];
+  if (q.errs) q.errs.forEach(e => says.push(q.hint({ err: e, v: '' }).say));
+  else if (q.type === 'build') ['BUILD_C', 'BUILD_V', 'BUILD_BOTH'].forEach(e => says.push(q.hint({ err: e }).say));
+  else q.choices.filter(c => c.v !== q.answer).forEach(c => says.push(q.hint({ v: c.v, err: c.err }).say));
+  Voice.prefetch(says);
+}
+function corePack() {
+  const list = [];
+  BASIC_V.forEach(v => list.push(V_SOUND[v]));
+  BASIC_C.forEach(c => { list.push(jamoSay(c)); list.push(H.compose(c, 'ㅏ')); });
+  range(1, 10).forEach(n => { list.push(NATIVE[n]); list.push(NATIVE[n] + ', ' + SINO[n]); });
+  range(1, 5).forEach(n => list.push(ORD[n]));
+  PRAISE.forEach(p => list.push(p));
+  Object.keys(LINES).forEach(k => list.push(LINES[k]));
+  Object.keys(UNDER).forEach(k => list.push(UNDER[k].say));
+  return list;
+}
+
+/* =========================================================
+   화면
+   ========================================================= */
+function stopAll() { Voice.stop(); closeModal(); }
+
+/* ---------- 학습자 선택 ---------- */
+async function renderStart() {
+  stopAll(); loading('배움마을을 여는 중…');
+  try {
+    const r = await api('apiInit');
+    App.learners = r.learners || [];
+    if (!r.tts) Voice.cloud = false; else if (Voice.cloud === false) Voice.cloud = null;
+  } catch (e) {
+    app.innerHTML = '<div class="panel" style="margin-top:60px"><h2>연결하지 못했어요</h2><p class="lead">' + esc(errMsg(e)) + '</p><div class="foot"><button class="key primary" onclick="renderStart()">다시 연결</button></div></div>';
+    return;
+  }
+  setTheme('');
+  app.innerHTML = '<div class="brand"><h1>배움마을</h1><p>누가 공부할까요? 이름을 눌러요.</p></div>' +
+    '<div class="learners">' + App.learners.map((l, i) =>
+      '<button class="learner" ' + onc('chooseLearner', i) + '><span class="kan">' + esc(l.name[0]) + '</span><b>' + esc(l.name) + '</b><span class="muted">스티커 ' + l.stickers + '장</span></button>').join('') +
+    '</div><div class="add-row"><input id="newName" class="inp" placeholder="새 이름" maxlength="10"><button class="key" onclick="addLearner()">이름 추가</button></div>' +
+    '<p class="center muted" style="margin-top:24px;font-size:15px">소리가 안 들리면 아이패드 무음 모드와 볼륨을 확인해 주세요.</p>';
+}
+async function addLearner() {
+  const name = ($('#newName').value || '').trim();
+  if (!name) return toast('이름을 써 주세요');
+  try { loading(); const r = await api('apiAddLearner', name); App.learners = r.learners; renderStart(); }
+  catch (e) { toast(errMsg(e)); renderStart(); }
+}
+async function chooseLearner(i) {
+  Voice.unlock();
+  const l = App.learners[i]; if (!l) return;
+  App.name = l.name; store.set('bm_last', l.name);
+  loading(l.name + '의 마을로 가는 중…');
+  const greet = l.name + (hasBatchim(l.name) ? '아' : '야') + ', 안녕! 오늘도 같이 놀아 볼까?';
+  Voice.prefetch([greet]);
+  try { App.st = await api('apiGetState', l.name); }
+  catch (e) { toast(errMsg(e)); App.st = { stickers: l.stickers, skills: {}, diag: {}, recent: {}, review: [] }; }
+  flushPending();
+  renderHome();
+  Voice.say(greet);
+  setTimeout(() => Voice.prefetch(corePack()), 1500);
+}
+
+/* ---------- 홈 ---------- */
+const passOf = dom => ORDER[dom].filter(k => skillState(k).level === 3).length;
+function pips(dom) { return '<div class="pips">' + ORDER[dom].map(k => '<i class="l' + skillState(k).level + '"></i>').join('') + '</div>'; }
+function renderHome() {
+  stopAll(); setTheme('');
+  const st = App.st || { stickers: 0, diag: {} };
+  const hasDiag = Object.keys(st.diag || {}).length > 0;
+  const h = todayPick('H'), m = todayPick('M'), rv = reviewList().length;
+  const passH = ORDER.H.filter(k => skillState(k).level === 3).length;
+  const passM = ORDER.M.filter(k => skillState(k).level === 3).length;
+  const todayText = hasDiag
+    ? '한글 ' + SKILLS[h.skill].name + ' · 읽기쓰기 ' + SKILLS[todayPick('L').skill].name + ' · 수학 ' + SKILLS[m.skill].name + ' · 연산 ' + SKILLS[gymPick()].name + ' · 생활 ' + SKILLS[todayPick('T').skill].name + (rv ? '<br>어제 틀린 문제 ' + rv + '개도 기다려요' : '')
+    : '처음 왔구나! 실력 진단 놀이부터 해 볼까?';
+  app.innerHTML =
+    bar('<button class="icon-btn" aria-label="학습자 바꾸기" onclick="renderStart()">' + ICON.swap + '</button>', '',
+      '<div style="display:flex;gap:10px;align-items:center"><span class="chip">🏅 ' + (st.stickers || 0) + '</span><button class="icon-btn" aria-label="부모 화면" onclick="openParent()">' + ICON.lock + '</button></div>') +
+    '<div class="hello">' + esc(App.name) + '의 배움마을</div>' +
+    '<div class="today"><div class="grow"><div class="t1">' + (hasDiag ? '오늘의 학습' : '실력 진단') + '</div><div class="t2">' + todayText + '</div></div>' +
+    '<button class="key go big" onclick="' + (hasDiag ? 'renderToday()' : 'renderDiagMenu()') + '">시작</button></div>' +
+    '<div class="doors">' +
+      '<button class="door han th-han" onclick="renderDomain(\'H\')"><div><h2>글자 공방</h2><div class="sub">통과 ' + passH + ' / ' + ORDER.H.length + ' · 자모와 소리</div></div><div class="door-art kan">가</div>' + pips('H') + '</button>' +
+      '<button class="door lit th-lit" onclick="renderDomain(\'L\')"><div><h2>읽기·쓰기 숲</h2><div class="sub">통과 ' + passOf('L') + ' / ' + ORDER.L.length + ' · 쓰기 · 문장 · 이야기</div></div><div class="door-art kan" style="font-size:72px">✏️</div>' + pips('L') + '</button>' +
+      '<button class="door num th-num" onclick="renderDomain(\'M\')"><div><h2>수 놀이터</h2><div class="sub">통과 ' + passM + ' / ' + ORDER.M.length + ' · 수 감각 · 생각 도구</div></div><div>' + tenFrame([{ n: 7, color: BL }]) + '</div>' + pips('M') + '</button>' +
+      '<button class="door gym th-gym" onclick="renderGym()"><div><h2>연산 훈련장</h2><div class="sub">통과 ' + passOf('G') + ' / ' + ORDER.G.length + ' · 더하기 빼기 곱하기 나누기</div></div><div class="door-art" style="border:none;font-size:64px;width:auto">＋−×÷</div>' + pips('G') + '</button>' +
+      '<button class="door life wide th-life" onclick="renderDomain(\'T\')"><div style="width:120px;min-width:120px">' + clockSVG(10, 10, { size: 120 }) + '</div><div class="grow"><h2>생활 배움터</h2><div class="sub">통과 ' + passOf('T') + ' / ' + ORDER.T.length + ' · 시계 · 요일 · 달력 · 돈</div><div style="margin-top:12px">' + pips('T') + '</div></div></button>' +
+    '</div>' +
+    '<div class="row2"><button class="key" onclick="renderDiagMenu()">🩺 실력 진단</button><button class="key" onclick="renderStickers()">🏅 스티커북</button>' +
+    (typeof renderShop === 'function' ? '<button class="key" onclick="renderShop()">🌰 도토리 가게 ' + ((st.town && st.town.acorns) || 0) + '</button><button class="key" onclick="renderMail()">✉️ 편지함</button>' : '') + '</div>';
+}
+
+function renderDomain(dom) {
+  stopAll(); setTheme(dom);
+  const DOMAIN_TITLE = { H: '글자 공방', L: '읽기·쓰기 숲', M: '수 놀이터', T: '생활 배움터' };
+  app.innerHTML = bar(homeBtn(), DOMAIN_TITLE[dom] || DOM_NAME[dom]) +
+    '<div class="skills">' + ORDER[dom].map(k => {
+      const s = skillState(k), sk = SKILLS[k], fe = topErr(k), tier = tierFrom(s.hist);
+      return '<button class="skill" ' + onc('startLearn', k, fe) + '><span class="ic">' + sk.icon + '</span><b>' + sk.name + '</b><span class="s">' + sk.desc + '</span>' +
+        '<div class="meter">' + [1, 2, 3].map(i => '<i class="' + (s.level >= i ? 'on' : '') + '"></i>').join('') + '</div>' +
+        '<span class="s">' + LEVEL_TXT[s.level] + (s.n ? ' · 난이도 ' + TIER_TXT[tier] : '') + '</span>' +
+        (fe ? '<span class="focus-note">집중 연습: ' + errInfo(fe).name + '</span>' : '') + '</button>';
+    }).join('') + '</div>';
+}
+
+function renderToday() {
+  stopAll(); setTheme('');
+  const h = todayPick('H'), m = todayPick('M'), rv = reviewList();
+  const item = (p) => {
+    const sk = SKILLS[p.skill], dom = sk.dom;
+    return '<button class="item ' + THEMES[dom] + '" style="cursor:pointer" ' + onc('startLearn', p.skill, p.focus) + '><span class="ic">' + sk.icon + '</span><span class="grow"><b>' + DOM_NAME[dom] + ' · ' + sk.name + '</b><div class="s">' +
+      (p.focus ? '집중 연습: ' + errInfo(p.focus).name : sk.desc) + (dom === 'G' ? '' : ' · 난이도 ' + TIER_TXT[tierFrom(skillState(p.skill).hist)]) + '</div></span><span class="badge b2">' + (dom === 'G' ? '드릴 10문제' : (p.skill === 'L4' ? '이야기 1편' : '5문제')) + '</span></button>';
+  };
+  app.innerHTML = bar(homeBtn(), '오늘의 학습') +
+    '<div class="list" style="max-width:760px;margin:0 auto">' + item(h) + item(todayPick('L')) + item(m) + item({ skill: gymPick(), focus: null }) + item(todayPick('T')) +
+    (rv.length ? '<button class="item" style="cursor:pointer" onclick="startReview()"><span class="ic" style="background:#FFF6D6">🔁</span><span class="grow"><b>어제 틀린 문제 다시 풀기</b><div class="s">한 번 더 풀면 진짜 내 것이 돼요</div></span><span class="badge b1">' + Math.min(rv.length, 5) + '문제</span></button>' : '') +
+    '</div>';
+  Voice.say(LINES.today);
+}
+
+function renderStickers() {
+  stopAll(); setTheme('');
+  const n = (App.st && App.st.stickers) || 0;
+  const list = range(0, n - 1).map(i => STICKERS[i % STICKERS.length]);
+  app.innerHTML = bar(homeBtn(), '스티커북', '<span class="chip">' + n + '장</span>') +
+    '<div class="panel"><div class="stickers">' + (list.join(' ') || '<span class="lead">공부하면 스티커가 생겨요.</span>') + '</div>' +
+    '<p class="lead">다음 스티커는 ' + STICKERS[n % STICKERS.length] + '</p></div>';
+}
+
+/* ---------- 학습 세션 ---------- */
+function newSession(extra) {
+  return Object.assign({ i: 0, correct: 0, attempts: [], seen: new Set(), queue: [], tries: 0, busy: false, sel: { c: null, v: null }, focus: null }, extra);
+}
+function startLearn(skill, focus) {
+  stopAll();
+  if (SKILLS[skill] && SKILLS[skill].start) return SKILLS[skill].start(focus);
+  const dom = SKILLS[skill].dom;
+  S = newSession({ mode: 'learn', skill: skill, dom: dom, focus: focus || null, n: 5, tier: tierFrom(skillState(skill).hist) });
+  setTheme(dom);
+  fillLearnQueue(0);
+  S.queue.slice(0, 2).forEach(prefetchQ);
+  if (S.focus) renderFocusCard();
+  else renderUnderstand(skill, () => nextQ());
+}
+function startReview() {
+  stopAll();
+  const list = reviewList().slice(0, 5);
+  if (!list.length) return renderToday();
+  S = newSession({ mode: 'review', skill: list[0].skill, dom: SKILLS[list[0].skill].dom, n: 0, tier: 1 });
+  list.forEach(r => { const q = replayQ(r); if (q) S.queue.push(q); });
+  S.n = S.queue.length;
+  if (!S.n) return renderToday();
+  S.queue.slice(0, 2).forEach(prefetchQ);
+  Voice.say(LINES.review);
+  nextQ();
+}
+
+function renderUnderstand(skill, onGo) {
+  stopAll();
+  const u = UNDER[skill];
+  App._go = onGo;
+  setTheme(SKILLS[skill].dom);
+  app.innerHTML = bar(homeBtn(), SKILLS[skill].icon + ' ' + SKILLS[skill].name) +
+    '<div class="panel"><h2>' + u.title + '</h2>' + u.html() + '</div>' +
+    '<div class="foot"><button class="key primary big" onclick="App._go()">문제 풀기</button></div>';
+  if (u.init) u.init();
+  setTimeout(() => Voice.say(u.say), 200);
+}
+
+function renderFocusCard() {
+  stopAll();
+  const code = S.focus, e = errInfo(code), wsk = FOCUS_W[code] || S.skill, u = UNDER[wsk];
+  const pairs = PAIRS[code]
+    ? '<div class="label">헷갈리는 짝꿍 · 눌러서 소리를 비교해요</div><div class="tiles">' + PAIRS[code].map(p => '<div style="display:flex;gap:8px;background:var(--paper);padding:8px;border-radius:24px">' + p.map(jamoTile).join('') + '</div>').join('') + '</div>'
+    : '';
+  app.innerHTML = bar(homeBtn(), '맞춤 비법') +
+    '<div class="panel"><span class="chip acc">' + esc(callName(App.name)) + '를 위한 비법</span><h2 style="margin-top:14px">' + e.name + '</h2><p class="lead">' + e.kid + '</p>' + pairs + '</div>' +
+    '<div class="panel"><h2 style="font-size:24px">' + u.title + '</h2>' + u.html() + '</div>' +
+    '<div class="foot"><button class="key primary big" onclick="nextQ()">맞춤 문제 풀기</button></div>';
+  if (u.init) u.init();
+  setTimeout(() => Voice.say(e.kidSay), 200);
+}
+
+function nextQ() {
+  stopAll();
+  S.tries = 0; S.busy = false; S.sel = { c: null, v: null };
+  if (S.mode === 'diag') {
+    if (S.stopped || S.si >= S.list.length) return finishDiag();
+    if (S.k === 0 || !S.cur) {
+      S.cur = S.nextCur || diagBatch(S.list[S.si]);
+      S.nextCur = null;
+    }
+    S.q = S.cur[S.k];
+    if (S.k === 1 && S.si + 1 < S.list.length) { S.nextCur = diagBatch(S.list[S.si + 1]); S.nextCur.forEach(prefetchQ); }
+  } else {
+    if (S.i >= S.n) return finishLearn();
+    S.q = S.queue[S.i];
+    prefetchQ(S.queue[S.i + 1]);
+  }
+  S.q.t0 = Date.now();
+  setTheme(SKILLS[S.q.skill].dom);
+  renderQ();
+  setTimeout(() => prefetchHints(S.q), 600);
+}
+
+function renderQ(silent) {
+  const q = S.q, isDiag = S.mode === 'diag', sk = SKILLS[q.skill];
+  const vis = (isDiag && q.hideInDiag) ? '' : q.visual;
+  let progress;
+  if (isDiag) progress = '<div class="track"><div style="width:' + Math.round(S.done / (S.list.length * 3) * 100) + '%"></div></div>';
+  else progress = '<div class="dots">' + range(0, S.n - 1).map(i => '<i class="' + (i < S.i ? 'done' : (i === S.i ? 'now' : '')) + '"></i>').join('') + '</div>';
+  const right = isDiag ? '<span class="spacer"></span>' : '<button class="icon-btn" aria-label="원리 보기" onclick="peekUnderstand()">' + ICON.bulb + '</button>';
+
+  let answers;
+  if (q.type === 'custom') {
+    answers = '<div class="stage" id="qbody" style="min-height:0">' + q.body() + '</div>';
+  } else if (q.type === 'build') {
+    const s = S.sel, comp = (s.c && s.v) ? H.compose(s.c, s.v) : '';
+    answers = '<div class="stage" style="min-height:0">' +
+      '<div class="build"><span class="slot kan">' + (s.c || '') + '</span><span class="op">+</span><span class="slot kan">' + (s.v || '') + '</span><span class="op">=</span><span class="slot kan res">' + comp + '</span></div>' +
+      '<div class="label" style="margin-top:6px">자음 (첫소리)</div><div class="tiles">' + q.cons.map(c => '<button class="tile-g kan ' + (s.c === c ? 'sel' : '') + '" ' + onc('pickJ', 'c', c) + '>' + c + '</button>').join('') + '</div>' +
+      '<div class="label">모음 (가운데 소리)</div><div class="tiles">' + q.vows.map(v => '<button class="tile-g kan ' + (s.v === v ? 'sel' : '') + '" ' + onc('pickJ', 'v', v) + '>' + v + '</button>').join('') + '</div>' +
+      '<button class="key ok big" style="margin-top:10px" ' + (s.c && s.v ? '' : 'disabled') + ' onclick="onBuild()">다 만들었어요</button></div>';
+  } else {
+    const cls = q.layout === 'row' ? 'row' : (q.choices.length === 2 ? 'two' : '');
+    answers = '<div class="acol">' + (q.below || '') + '<div class="answers ' + cls + '">' + q.choices.map((c, i) => '<button class="choice ' + (q.kan ? 'kan' : '') + '" id="ch' + i + '" ' + onc('onChoice', i) + '>' + q.label(c.v) + '</button>').join('') + '</div>' +
+      (isDiag ? '<div class="dunno"><button class="key quiet" onclick="onDontKnow()">잘 모르겠어요</button></div>' : '') + '</div>';
+  }
+  const full = q.type === 'build' || q.type === 'custom' || q.layout === 'row' || q.full;
+  app.innerHTML = bar('<button class="icon-btn" aria-label="그만하기" onclick="quitSession()">' + ICON.close + '</button>', progress, right) +
+    '<div class="qwrap ' + (full ? 'full' : '') + '">' +
+      '<div class="stage qstage">' + (q.tag ? '<span class="tag">' + q.tag + '</span>' : '') + '<span class="lv">' + sk.icon + ' ' + sk.name + (isDiag ? '' : ' · ' + TIER_TXT[q.tier]) + '</span>' +
+        '<button class="speak" aria-label="다시 듣기" onclick="Voice.say(S.q.say)">' + ICON.speak + '</button>' +
+        '<div class="prompt">' + q.prompt + '</div>' + vis +
+        (isDiag && q.type === 'build' ? '<div class="dunno"><button class="key quiet" onclick="onDontKnow()">잘 모르겠어요</button></div>' : '') + '</div>' +
+      answers +
+    '</div>';
+  if (q.mount) q.mount();
+  if (!silent) setTimeout(() => Voice.say(q.say), 250);
+}
+
+function pickJ(k, x) {
+  if (S.busy) return;
+  S.sel[k] = x;
+  renderQ(true);
+  if (S.mode !== 'diag' && S.sel.c && S.sel.v) Voice.say(H.compose(S.sel.c, S.sel.v));
+}
+function onChoice(i) { const c = S.q.choices[i]; handleAnswer(c.v === S.q.answer, c.err, c.v, i); }
+function onBuild() {
+  const t = S.q.target, okC = S.sel.c === t.c, okV = S.sel.v === t.v;
+  const err = (okC && okV) ? null : (!okC && !okV ? 'BUILD_BOTH' : (!okC ? 'BUILD_C' : 'BUILD_V'));
+  handleAnswer(okC && okV, err, (S.sel.c || '') + (S.sel.v || ''), -1);
+}
+function onDontKnow() { handleAnswer(false, 'DONT_KNOW', '?', -1); }
+
+async function handleAnswer(ok, err, resp, idx) {
+  if (!S || S.busy) return;
+  S.busy = true;
+  const q = S.q, sec = Math.round((Date.now() - q.t0) / 1000);
+  if (S.tries === 0) {
+    S.attempts.push({ dom: SKILLS[q.skill].dom, skill: q.skill, tier: q.tier, id: q.id, ok: !!ok, err: ok ? '' : (err || 'M_OTHER'), resp: String(resp), ans: String(q.answer), sec: sec, focus: S.focus || '' });
+    skillState(q.skill).hist.push({ t: q.tier, ok: ok ? 1 : 0 });
+  }
+  const el = idx >= 0 ? $('#ch' + idx) : null;
+
+  if (S.mode === 'diag') {
+    if (el) el.classList.add('is-picked');
+    Sfx.tick();
+    diagRecord(q.skill, ok);
+    await sleep(420);
+    return nextQ();
+  }
+
+  if (ok) {
+    if (el) el.classList.add('is-right');
+    Sfx.ok();
+    if (S.tries === 0) S.correct++;
+    const lvUp = S.tries === 0 && adaptTier();
+    if (lvUp) { await Voice.say(pick(PRAISE)); toast('한 단계 올라갔어요'); await Voice.say(LINES.levelUp); }
+    else { Voice.say(pick(PRAISE)); await sleep(1000); }
+    S.i++;
+    return nextQ();
+  }
+
+  if (el) el.classList.add('is-wrong');
+  Sfx.no();
+  if (S.tries === 0) {
+    S.tries = 1;
+    adaptTier();
+    await sleep(450);
+    const h = q.hint({ v: resp, err: err });
+    showModal('<span class="flag">같이 알아봐요</span>' + h.html + '<div class="foot"><button class="key primary big" onclick="retryQ()">다시 해 볼게</button></div>');
+    Voice.say(h.say);
+    return;
+  }
+  if (q.reveal) q.reveal();
+  else if (q.type === 'build') showModal('<span class="flag">정답</span><div class="slot kan res" style="width:170px;height:170px;font-size:110px;margin:10px auto">' + q.answer + '</div>');
+  else { const ai = q.choices.findIndex(c => c.v === q.answer); const ae = $('#ch' + ai); if (ae) ae.classList.add('is-right'); }
+  await Voice.say(LINES.reveal);
+  await sleep(300);
+  S.i++;
+  nextQ();
+}
+/** 답할 때마다 난이도 다시 계산 → 바뀌면 남은 문제를 새 난이도로 교체. 올라가면 true */
+function adaptTier() {
+  if (S.mode !== 'learn') return false;
+  const t = tierFrom(skillState(S.skill).hist);
+  if (t === S.tier) return false;
+  const up = t > S.tier;
+  S.tier = t;
+  for (let j = S.i + 1; j < S.n; j++) {
+    const q = S.queue[j];
+    if (q && !q.fixed) { S.seen.delete(q.id); S.queue[j] = null; }
+  }
+  fillLearnQueue(S.i + 1);
+  prefetchQ(S.queue[S.i + 1]);
+  return up;
+}
+function retryQ() {
+  closeModal();
+  S.busy = false;
+  if (S.q.type === 'build') S.sel = { c: null, v: null };
+  if (S.q.reset) S.q.reset();
+  renderQ(true);
+  Voice.seq([LINES.again, S.q.say]);
+}
+function peekUnderstand() {
+  renderUnderstand(S.q.skill, () => { S.q.t0 = Date.now(); S.busy = false; setTheme(SKILLS[S.q.skill].dom); renderQ(); });
+}
+async function quitSession() {
+  stopAll();
+  const s = S; S = null;
+  renderHome();
+  if (s && s.attempts.length) await saveSession({ name: App.name, mode: s.mode === 'diag' ? 'diag' : 'learn', attempts: s.attempts, stickers: 0 });
+}
+
+async function finishLearn() {
+  const s = S;
+  const stickers = 1 + (s.correct === s.n ? 1 : 0);
+  const before = (App.st && App.st.stickers) || 0;
+  Sfx.win();
+  const again = s.mode === 'review' ? 'onclick="renderToday()"' : (s.again ? 'onclick="' + s.again + '()"' : onc('startLearn', s.skill, s.focus));
+  app.innerHTML = bar(homeBtn(), '') +
+    '<div class="panel"><div class="result-title">' + (s.correct === s.n ? '전부 맞았어요!' : s.correct + '개 맞았어요') + '</div>' +
+    '<div class="score">' + range(1, s.n).map(i => '<i class="' + (i <= s.correct ? 'on' : '') + '">★</i>').join('') + '</div>' +
+    '<p class="lead">스티커 ' + stickers + '장을 받았어요 ' + range(0, stickers - 1).map(i => STICKERS[(before + i) % STICKERS.length]).join(' ') + '</p>' +
+    '<p class="muted" id="saveMsg" style="margin-top:10px">기록하는 중…</p></div>' +
+    '<div class="foot"><button class="key primary big" ' + again + '>' + (s.mode === 'review' ? '오늘의 학습으로' : (s.againLabel || '한 번 더')) + '</button><button class="key big" onclick="renderHome()">마을로</button></div>';
+  Voice.say(s.correct === s.n ? LINES.allRight : LINES.good);
+  const ok = await saveSession({ name: App.name, mode: 'learn', attempts: s.attempts, stickers: stickers });
+  const m = $('#saveMsg'); if (m) m.textContent = ok ? '기록했어요' : '인터넷이 연결되면 기록할게요';
+}
+
+/* ---------- 진단 ---------- */
+function renderDiagMenu() {
+  stopAll(); setTheme('');
+  const st = App.st || { diag: {} };
+  const last = dom => { const ks = ORDER[dom].filter(k => st.diag && st.diag[k]); return ks.length ? '최근 ' + st.diag[ks[0]].time.slice(0, 10) : '아직 안 했어요'; };
+  app.innerHTML = bar(homeBtn(), '실력 진단') +
+    '<p class="lead center" style="margin-bottom:20px">단계마다 쉬운 문제부터 어려운 문제까지 3개씩 나와요.<br>모르면 <b>잘 모르겠어요</b>를 눌러도 괜찮아요.</p>' +
+    '<div class="doors">' +
+      '<button class="door han th-han" onclick="startDiag(\'H\')"><div><h2>한글 진단</h2><div class="sub">약 18문제 · ' + last('H') + '</div></div><div class="door-art kan">ㄱ</div></button>' +
+      '<button class="door num th-num" onclick="startDiag(\'M\')"><div><h2>수학 진단</h2><div class="sub">약 21문제 · ' + last('M') + '</div></div><div>' + tenFrame([{ n: 3, color: BL }]) + '</div></button>' +
+    '</div>';
+  Voice.say(LINES.diagIntro);
+}
+function diagBatch(skill) {
+  return [1, 2, 3].map(t => makeQ(skill, t, null));
+}
+function startDiag(dom) {
+  stopAll();
+  S = newSession({ mode: 'diag', dom: dom, list: ORDER[dom], si: 0, k: 0, done: 0, per: {}, fails: 0, stopped: false });
+  S.cur = diagBatch(S.list[0]);
+  S.cur.forEach(prefetchQ);
+  nextQ();
+}
+/** 단계마다 3문항(쉬움·보통·어려움). 두 단계 연속 1개 이하 정답이면 진단 종료 */
+function diagRecord(skill, ok) {
+  const p = S.per[skill] || (S.per[skill] = { c: 0, t: 0 });
+  p.t++; if (ok) p.c++;
+  S.done++; S.k++;
+  if (S.k >= 3) {
+    if (p.c <= 1) S.fails++; else S.fails = 0;
+    S.si++; S.k = 0; S.cur = null;
+    if (S.fails >= 2) S.stopped = true;
+  }
+}
+function diagLevel(p) {
+  if (!p || !p.t) return '미측정';
+  if (p.c === p.t) return '통과';
+  if (p.c >= 2) return '연습필요';
+  return '기초부터';
+}
+const DIAG_BADGE = { '통과': ['b3', '통과'], '연습필요': ['b2', '연습 필요'], '기초부터': ['b1', '기초부터'], '미측정': ['b0', '다음에 도전'] };
+const badge = lv => { const b = DIAG_BADGE[lv] || DIAG_BADGE['미측정']; return '<span class="badge ' + b[0] + '">' + b[1] + '</span>'; };
+
+async function finishDiag() {
+  const s = S;
+  const rows = s.list.map(sk => { const p = s.per[sk]; return { dom: s.dom, skill: sk, correct: p ? p.c : 0, total: p ? p.t : 0, level: diagLevel(p) }; });
+  const cnt = {};
+  s.attempts.filter(a => !a.ok).forEach(a => { const k = a.skill + '|' + a.err; cnt[k] = (cnt[k] || 0) + 1; });
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).slice(0, 3).map(k => { const p = k.split('|'); return { skill: p[0], code: p[1], n: cnt[k] }; });
+  const weak = rows.find(r => r.level !== '통과');
+  const rec = weak ? { skill: weak.skill, focus: (top.find(t => t.skill === weak.skill && t.code !== 'DONT_KNOW' && t.code !== 'M_OTHER') || {}).code || null } : null;
+  App._rec = rec;
+  setTheme(s.dom);
+  Sfx.win();
+  app.innerHTML = bar(homeBtn(), DOM_NAME[s.dom] + ' 진단 결과') +
+    '<div class="section"><h3>지금 할 수 있는 것</h3><div class="list">' +
+    rows.map(r => '<div class="item"><span class="ic">' + SKILLS[r.skill].icon + '</span><span class="grow"><b>' + SKILLS[r.skill].name + '</b><div class="s">' + SKILLS[r.skill].desc + (r.total ? ' · ' + r.correct + '/' + r.total : '') + '</div></span>' + badge(r.level) + '</div>').join('') +
+    '</div></div>' +
+    (top.length ? '<div class="section"><h3>이런 점을 연습하면 좋아요</h3>' + top.map(t => '<div class="err-card"><div class="h"><span>' + SKILLS[t.skill].icon + ' ' + errInfo(t.code).name + '</span><span class="badge b0">' + t.n + '번</span></div>부족한 점: ' + errInfo(t.code).lack + '</div>').join('') + '</div>' : '') +
+    '<div class="foot">' + (rec ? '<button class="key primary big" onclick="startLearn(App._rec.skill, App._rec.focus)">맞춤 학습 시작 · ' + SKILLS[rec.skill].name + '</button>' : '<div class="result-title">모두 통과!</div>') + '</div>' +
+    '<p class="center muted" id="saveMsg" style="margin-top:10px">기록하는 중…</p>';
+  Voice.say(LINES.diagEnd);
+  const ok = await saveSession({ name: App.name, mode: 'diag', attempts: s.attempts, diag: rows, stickers: 2 });
+  const m = $('#saveMsg'); if (m) m.textContent = ok ? '기록했어요 · 스티커 2장' : '인터넷이 연결되면 기록할게요';
+}
+
+/* ---------- 부모 화면 ---------- */
+function openParent() {
+  showModal('<h2>부모 화면</h2><p class="lead">비밀번호를 입력하세요.</p><div style="margin-top:16px"><input id="pin" class="inp" type="password" inputmode="numeric" maxlength="8"></div><div class="foot"><button class="key primary" onclick="checkPin()">열기</button><button class="key" onclick="closeModal()">닫기</button></div>');
+  setTimeout(() => { const p = $('#pin'); if (p) p.focus(); }, 100);
+}
+async function checkPin() {
+  const pin = ($('#pin').value || '').trim();
+  closeModal(); loading('리포트를 만드는 중…');
+  try { const r = await api('apiParentReport', App.name, pin); App.st = r.state; App._pin = pin; renderParent(r); }
+  catch (e) { toast(errMsg(e)); renderHome(); }
+}
+function renderParent(r) {
+  stopAll(); setTheme('');
+  const st = r.state;
+  const barIn = (acc, n) => n ? '<div class="bar-in"><div style="width:' + acc + '%;background:' + (acc >= 80 ? 'var(--ok)' : acc >= 50 ? 'var(--mark-d)' : 'var(--no)') + '"></div></div><small class="muted">' + acc + '% · 최근 ' + Math.min(n, 8) + '문제</small>' : '<small class="muted">기록 없음</small>';
+  const rows = dom => ORDER[dom].map(k => {
+    const s = skillState(k), d = st.diag && st.diag[k];
+    return '<tr><td>' + SKILLS[k].icon + ' <b>' + SKILLS[k].name + '</b></td><td>' + (d ? badge(d.level) + '<br><small class="muted">' + d.correct + '/' + d.total + ' · ' + d.time.slice(5, 10) + '</small>' : '<small class="muted">-</small>') + '</td><td style="min-width:150px">' + barIn(s.acc, s.n) + '</td><td>' + LEVEL_TXT[s.level] + '</td><td>' + (s.n ? TIER_TXT[tierFrom(s.hist)] : '-') + '</td></tr>';
+  }).join('');
+  const errs = (r.errors || []).filter(e => SKILLS[e.skill]);
+  App._errs = errs;
+  const tts = r.tts || {};
+  const voiceBox = tts.enabled
+    ? '<p class="muted" style="margin-bottom:12px">눌러서 미리 듣고, 마음에 드는 목소리를 고르세요. 지금 목소리: <b>' + esc(tts.voice) + '</b></p><div class="voices">' +
+      tts.voices.map(v => '<button class="key ' + (v === tts.voice ? 'on' : '') + '" ' + onc('previewVoice', v) + '>' + v + '</button>').join('') + '</div>' +
+      '<div style="margin-top:12px"><button class="key primary" id="setVoiceBtn" disabled onclick="saveVoice()">이 목소리로 바꾸기</button></div>' +
+      (Voice.lastErr ? '<p style="color:var(--no);margin-top:10px;font-size:14px">최근 음성 오류: ' + esc(Voice.lastErr) + '</p>' : '')
+    : '<p class="muted">자연 음성이 꺼져 있어요. Apps Script의 스크립트 속성에 <b>TTS_API_KEY</b>를 넣으면 켜져요. 지금은 아이패드 기본 음성을 쓰고 있어요.</p>';
+  app.innerHTML = bar(homeBtn(), esc(st.name) + ' 학습 리포트', '<span class="chip">총 ' + st.total + '문제</span>') +
+    '<div class="section"><h3>부족한 점과 맞춤 처방</h3>' +
+    (errs.length ? errs.map((e, i) => {
+      const info = errInfo(e.code);
+      return '<div class="err-card"><div class="h"><span>' + SKILLS[e.skill].icon + ' ' + SKILLS[e.skill].name + ' · ' + info.name + '</span><span class="badge b1">' + e.count + '회</span></div>' +
+        '<div>부족한 점: ' + info.lack + '</div><div>집에서 해 볼 놀이: ' + info.parent + '</div>' +
+        '<div style="margin-top:10px"><button class="key" style="min-height:48px;font-size:16px" ' + onc('startLearnFromParent', i) + '>이 부분 맞춤 학습 시작</button></div></div>';
+    }).join('') : '<p class="muted">아직 분석할 오답이 없어요. 진단부터 해 보세요.</p>') + '</div>' +
+    ['H', 'L', 'M', 'G', 'T'].map(d => '<div class="section"><h3>' + DOM_NAME[d] + '</h3><table class="rep"><tr><th>단계</th><th>진단</th><th>최근 정답률</th><th>수준</th><th>난이도</th></tr>' + rows(d) + '</table></div>').join('') +
+    '<div class="section"><h3>최근 학습</h3><table class="rep"><tr><th>날짜</th><th>푼 문제</th><th>정답률</th><th></th></tr>' +
+    ((r.daily || []).map(d => '<tr><td>' + d.date + '</td><td>' + d.n + '</td><td>' + Math.round(d.ok / d.n * 100) + '%</td><td>' + (d.diag ? '진단' : '') + '</td></tr>').join('') || '<tr><td colspan="4" class="muted">기록 없음</td></tr>') +
+    '</table><p class="muted" style="margin-top:10px;font-size:14px">오늘 다시 풀 오답 ' + reviewList().length + '개 · 비밀번호 변경은 스크립트 속성 PARENT_PIN</p></div>' +
+    usageHTML(r.usage, tts.enabled) +
+    '<div class="section"><h3>목소리</h3>' + voiceBox + '</div>';
+}
+function startLearnFromParent(i) { const e = App._errs[i]; if (e) startLearn(e.skill, e.code); }
+async function previewVoice(v) {
+  App._voice = v;
+  $$('.voices .key').forEach(b => b.classList.toggle('on', b.textContent === v));
+  const btn = $('#setVoiceBtn'); if (btn) btn.disabled = false;
+  try {
+    toast(v + ' 목소리를 불러오는 중…', 1500);
+    const b64 = await api('apiTtsPreview', App._pin, v);
+    Voice.stop();
+    Voice._play(b64);
+  } catch (e) { toast(errMsg(e), 4000); }
+}
+async function saveVoice() {
+  if (!App._voice) return;
+  try {
+    await api('apiSetVoice', App._pin, App._voice);
+    Voice.mem.clear();
+    toast('목소리를 ' + App._voice + '(으)로 바꿨어요');
+    setTimeout(() => Voice.prefetch(corePack()), 500);
+  } catch (e) { toast(errMsg(e)); }
+}
+
+/* ---------- 시작 ---------- */
+
+
+/* ---------- 부모 화면: 자연 음성 사용량 ---------- */
+const nf = n => Number(n || 0).toLocaleString('ko-KR');
+function usageHTML(u, enabled) {
+  if (!u) return '';
+  const pct = u.chars / u.limit * 100;
+  const st = pct < 50 ? ['ok', '✓', '여유 있어요'] : (pct < 80 ? ['warn', '!', '절반을 넘었어요'] : ['bad', '!!', '무료 한도에 가까워요']);
+  const over = Math.max(0, u.chars - u.limit), usd = over / 1e6 * u.usdPerMillion;
+  const max = Math.max.apply(null, u.days.map(d => d.chars).concat([1]));
+  const W = 22, Hh = 120, n = u.days.length;
+  const bars = u.days.map((d, i) => {
+    const h = d.chars ? Math.max(4, d.chars / max * (Hh - 8)) : 0, x = i * W + 3, bw = W - 6;
+    const body = h ? '<rect x="' + x + '" y="' + (Hh - h) + '" width="' + bw + '" height="' + h + '" rx="4" class="u-bar"/><rect x="' + x + '" y="' + (Hh - Math.min(h, 4)) + '" width="' + bw + '" height="' + Math.min(h, 4) + '" class="u-bar"/>'
+      : '<rect x="' + x + '" y="' + (Hh - 2) + '" width="' + bw + '" height="2" class="u-zero"/>';
+    return '<g class="u-col" ' + onc('usageTip', d.d, d.chars) + ' onmouseenter="usageTip(' + d.d + ',' + d.chars + ')"><rect x="' + (i * W) + '" y="0" width="' + W + '" height="' + Hh + '" fill="transparent"/>' + body + '</g>';
+  }).join('');
+  const month = Number(u.ym.slice(5));
+  const prev = u.months.filter(m => m.ym !== u.ym).slice(0, 5);
+  return '<div class="section usage"><h3>자연 음성 사용량</h3>' +
+    (enabled ? '' : '<p class="muted" style="margin-bottom:10px">지금은 자연 음성이 꺼져 있어서 사용량이 늘지 않아요.</p>') +
+    '<div class="u-top"><div><div class="u-big">' + nf(u.chars) + '<small>자</small></div>' +
+      '<div class="muted">' + month + '월 무료 한도 ' + nf(u.limit) + '자 중 <b>' + (pct < 0.1 && u.chars ? '0.1% 미만' : pct.toFixed(1) + '%') + '</b></div></div>' +
+      '<span class="u-status ' + st[0] + '"><i>' + st[1] + '</i>' + st[2] + '</span></div>' +
+    '<div class="u-meter"><div class="u-fill ' + st[0] + '" style="width:' + Math.min(100, pct).toFixed(2) + '%"></div><span class="u-mark" style="left:50%"></span><span class="u-mark" style="left:80%"></span></div>' +
+    '<div class="u-scale"><span>0</span><span style="left:50%">50만</span><span style="left:80%">80만</span><span style="right:0">100만 자</span></div>' +
+    '<div class="u-stats">' +
+      '<div><b>' + nf(u.calls) + '회</b><span>새 음성을 만든 횟수</span></div>' +
+      '<div><b>' + nf(u.saved) + '자</b><span>저장된 음성을 다시 써서 아낀 글자</span></div>' +
+      '<div><b>' + (usd > 0 ? '$' + usd.toFixed(2) : '$0') + '</b><span>이번 달 예상 요금' + (usd > 0 ? '' : ' (무료 한도 안)') + '</span></div>' +
+    '</div>' +
+    '<div class="label" style="margin-top:18px">' + month + '월 날짜별 · 새로 만든 글자 수</div>' +
+    '<div class="u-chart"><span class="u-max">최대 ' + nf(max === 1 && !u.days.some(d => d.chars) ? 0 : max) + '자</span>' +
+      '<svg viewBox="0 0 ' + (n * W) + ' ' + Hh + '" preserveAspectRatio="none" class="u-svg">' + bars + '</svg>' +
+      '<div class="u-axis"><span>1일</span><span>' + n + '일</span></div></div>' +
+    '<p class="u-tip" id="usgTip">막대를 누르면 그날 사용량이 보여요</p>' +
+    (prev.length ? '<div class="label">지난 달</div><table class="rep">' + prev.map(m => '<tr><td>' + Number(m.ym.slice(5)) + '월</td><td style="width:55%"><div class="bar-in"><div style="width:' + Math.min(100, m.chars / u.limit * 100).toFixed(2) + '%;background:#2F8F83"></div></div></td><td style="text-align:right"><b>' + nf(m.chars) + '자</b></td></tr>').join('') + '</table>' : '') +
+    '<p class="muted" style="font-size:13px;margin-top:12px;line-height:1.6">배움마을이 구글에 보낸 글자를 직접 센 값이에요. 정확한 청구 금액은 Google Cloud 콘솔의 결제 화면에서 확인할 수 있어요. 이 기능을 넣은 뒤부터 집계돼요.</p></div>';
+}
+function usageTip(d, chars) {
+  const el = $('#usgTip'); if (el) el.innerHTML = '<b>' + d + '일</b> · 새로 만든 글자 ' + nf(chars) + '자';
+  $$('.u-col').forEach((g, i) => g.classList.toggle('on', i === d - 1));
+}
+</script>

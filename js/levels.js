@@ -38,6 +38,7 @@ export const RULES = {
   EVOLVE_DUST: { 1: 20, 2: 50 }, // 1→2단계, 2→3단계 별가루
   GAME_DAILY: 40,        // 미니게임 하루 별사탕 상한
   GAME_MAX: 8,           // 미니게임 한 판 최대 별사탕
+  LEARN_DAILY: 40,       // 배움 숲 하루 별사탕 상한
   WIN_CANDY: 5, LOSE_CANDY: 1, WIN_CANDY_DAILY: 3,
   ROUND_TIME: { young: 0, old: 20 }, // 대결 문제 제한 시간(초), 0 = 없음
   ROOM_TTL: 30 * 60 * 1000,
@@ -61,3 +62,45 @@ export const today = () => {
   const d = new Date(Date.now() + 9 * 3600e3); // 한국 시간 기준 날짜
   return d.toISOString().slice(0, 10);
 };
+
+// ---------- 몽몽 마을 (땅 사기 · 집 짓기 · 꾸미기) ----------
+export const VILLAGE = {
+  COLS: 4, ROWS: 3,                       // 땅 12칸
+  CELLS: 5,                               // 땅 한 칸 = 5×5 꾸미기 칸
+  PLOT_PRICE: owned => 30 + owned * 20,   // 땅값: 30, 50, 70 …
+  RECOLOR: 3,                             // 벽·지붕 색 바꾸기
+  HOUSES: {
+    cottage: { name: '통나무집', icon: '🛖', price: 40 },
+    mushroom: { name: '버섯집', icon: '🍄', price: 60 },
+    brick: { name: '벽돌집', icon: '🏠', price: 80 },
+    tower: { name: '별탑', icon: '🗼', price: 110 },
+    castle: { name: '꼬마 성', icon: '🏰', price: 150 },
+  },
+  WALLS: ['#fff6e3', '#ffd6a5', '#ffe066', '#b9fbc0', '#a0c4ff', '#ffc6ff', '#d0d1ff', '#e9e1cc'],
+  ROOFS: ['#ff8aa8', '#ff7a4d', '#5fcf6a', '#4db3ff', '#b48cff', '#8a5a2b', '#ffd451', '#1b1f3b'],
+  ITEMS: {
+    flower_r: { name: '빨간 꽃', icon: '🌷', price: 3 },
+    flower_y: { name: '노란 꽃', icon: '🌼', price: 3 },
+    sunflower: { name: '해바라기', icon: '🌻', price: 5 },
+    mushroom: { name: '버섯', icon: '🍄', price: 4 },
+    bush: { name: '덤불', icon: '🌿', price: 6 },
+    tree: { name: '나무', icon: '🌳', price: 12 },
+    appletree: { name: '사과나무', icon: '🍎', price: 18 },
+    fence: { name: '울타리', icon: '🪵', price: 2 },
+    stone: { name: '징검돌', icon: '🪨', price: 2 },
+    lamp: { name: '가로등', icon: '🏮', price: 10 },
+    bench: { name: '벤치', icon: '🪑', price: 10 },
+    mailbox: { name: '우체통', icon: '📮', price: 8 },
+    pond: { name: '연못', icon: '💧', price: 15 },
+    bonfire: { name: '모닥불', icon: '🔥', price: 10 },
+    pumpkin: { name: '호박', icon: '🎃', price: 6 },
+    snowman: { name: '눈사람', icon: '⛄', price: 12 },
+    tent: { name: '텐트', icon: '⛺', price: 20 },
+    slide: { name: '미끄럼틀', icon: '🛝', price: 25 },
+    flag: { name: '깃발', icon: '🚩', price: 6 },
+    statue: { name: '별 동상', icon: '⭐', price: 30 },
+  },
+};
+
+// 집 자리(뒤쪽 가운데 3×2칸)에는 물건을 놓을 수 없다
+export const isHouseCell = (cx, cz) => cz <= 1 && cx >= 1 && cx <= 3;

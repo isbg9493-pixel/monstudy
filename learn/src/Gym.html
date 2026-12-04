@@ -1,0 +1,563 @@
+<script>
+/* =========================================================
+   연산 훈련장 — "수를 그림으로" 사칙연산
+   단계마다 ① 그림으로 원리 보기(애니메이션) ② 드릴 10문제(키패드·속도) ③ 틀린 문제 그림으로 다시 보기
+   ========================================================= */
+const PURPLE = '#7254E8';
+const sinoNum = n => {
+  if (n === 0) return '영';
+  const t = Math.floor(n / 10), o = n % 10;
+  return (t ? (t > 1 ? SINO[t] : '') + '십' : '') + (o ? SINO[o] : '');
+};
+const joN = (n, a, b) => hasBatchim(sinoNum(n)) ? a : b;
+const stripTags = s => String(s).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ');
+
+const GYM_TRACKS = [
+  { key: 'add', name: '더하기', op: '+', idea: '모으기 → 10 만들기 → 자리값', levels: ['GA1', 'GA2', 'GA3', 'GA4', 'GA5'] },
+  { key: 'sub', name: '빼기', op: '−', idea: '덜어내기 → 10에서 빼기 → 받아내림', levels: ['GS1', 'GS2', 'GS3', 'GS4'] },
+  { key: 'mul', name: '곱하기', op: '×', idea: '뛰어 세기 → 배열(넓이) → 곱셈구구', levels: ['GX1', 'GX2', 'GX3', 'GX4', 'GX5'] },
+  { key: 'div', name: '나누기', op: '÷', idea: '똑같이 나누기 → 묶어 세기 → 곱셈 거꾸로', levels: ['GD1', 'GD2', 'GD3', 'GD4'] }
+];
+const TRACK_OF = {};
+GYM_TRACKS.forEach(t => t.levels.forEach((c, i) => { TRACK_OF[c] = { track: t, idx: i }; }));
+
+/** 단계: 이름 · 설명 · 원리 한 줄 · 목표 시간(초, 중앙값) · 문제 생성 */
+const GL = {
+  GA1: { name: '10 만들기', desc: '7 + □ = 10', idea: '10칸 상자의 빈 칸이 짝꿍 수예요.', target: 4, gen: () => { const a = rnd(1, 9); return { op: '+', a: a, b: 10 - a, ans: 10 - a, form: 'miss10' }; } },
+  GA2: { name: '한 자리 덧셈', desc: '합이 10까지', idea: '큰 수를 머리에 넣고 이어 세요.', target: 4, gen: () => { const a = rnd(1, 9), b = rnd(1, 10 - a); return { op: '+', a: a, b: b, ans: a + b, form: 'std' }; } },
+  GA3: { name: '10을 넘는 덧셈', desc: '8 + 5 · 10 만들기 전략', idea: '먼저 10을 만들고, 남은 수를 더해요.', target: 6, gen: () => { const a = rnd(2, 9), b = rnd(Math.max(2, 11 - a), 9); return { op: '+', a: a, b: b, ans: a + b, form: 'std' }; } },
+  GA4: { name: '두 자리 + 한 자리', desc: '23 + 4 · 27 + 5', idea: '일 모형끼리 모으고, 10개가 되면 십 모형으로 바꿔요.', target: 7, gen: () => { const a = rnd(11, 89), b = rnd(1, Math.min(9, 99 - a)); return { op: '+', a: a, b: b, ans: a + b, form: 'std' }; } },
+  GA5: { name: '두 자리 + 두 자리', desc: '34 + 25 · 38 + 27', idea: '십은 십끼리, 일은 일끼리!', target: 9, gen: () => { const a = rnd(10, 79), b = rnd(10, 99 - a); return { op: '+', a: a, b: b, ans: a + b, form: 'std' }; } },
+  GS1: { name: '10까지 빼기', desc: '8 − 3', idea: '덜어내고 남은 것을 세요.', target: 4, gen: () => { const a = rnd(2, 10), b = rnd(1, a - 1); return { op: '−', a: a, b: b, ans: a - b, form: 'std' }; } },
+  GS2: { name: '10에서 빼기', desc: '10 − 6', idea: '10칸 상자에서 덜어내면 빈 칸 짝꿍이 남아요.', target: 4, gen: () => { const b = rnd(1, 9); return { op: '−', a: 10, b: b, ans: 10 - b, form: 'std' }; } },
+  GS3: { name: '받아내림 빼기', desc: '13 − 5 · 10에서 빼기 전략', idea: '13은 10과 3. 10에서 빼고 3을 더해요.', target: 6, gen: () => { const a = rnd(11, 18), b = rnd(Math.max(a - 9, a % 10 + 1), 9); return { op: '−', a: a, b: b, ans: a - b, form: 'std' }; } },
+  GS4: { name: '두 자리 − 한 자리', desc: '34 − 2 · 32 − 5', idea: '일 모형이 모자라면 십 모형 하나를 풀어요.', target: 7, gen: () => { const a = rnd(20, 99), b = rnd(1, 9); return { op: '−', a: a, b: b, ans: a - b, form: 'std' }; } },
+  GX1: { name: '뛰어 세기', desc: '2씩 4번 뛰면?', idea: '같은 수만큼 여러 번 뛰는 것이 곱셈이에요.', target: 6, gen: () => { const a = pick([2, 3, 5, 10]), b = rnd(2, 5); return { op: '×', a: a, b: b, ans: a * b, form: 'skip' }; } },
+  GX2: { name: '배열로 곱하기', desc: '몇씩 몇 줄? 넓이로 보기', idea: '3씩 4줄은 직사각형의 칸 수(넓이)와 같아요.', target: 7, gen: () => { const a = rnd(2, 5), b = rnd(2, 5); return { op: '×', a: a, b: b, ans: a * b, form: 'array' }; } },
+  GX3: { name: '2단 · 5단 · 10단', desc: '곱셈구구 1', idea: '2씩, 5씩, 10씩 뛰어 세기와 같아요.', target: 4, gen: () => { const a = pick([2, 5, 10]), b = rnd(1, 9); return { op: '×', a: a, b: b, ans: a * b, form: 'std' }; } },
+  GX4: { name: '3단 · 4단', desc: '곱셈구구 2', idea: '한 줄 더하면 한 묶음이 늘어요.', target: 5, gen: () => { const a = pick([3, 4]), b = rnd(1, 9); return { op: '×', a: a, b: b, ans: a * b, form: 'std' }; } },
+  GX5: { name: '6단 ~ 9단', desc: '곱셈구구 3', idea: '아는 구구단에서 한 줄씩 더하거나 빼요.', target: 6, gen: () => { const a = rnd(6, 9), b = rnd(1, 9); return { op: '×', a: a, b: b, ans: a * b, form: 'std' }; } },
+  GD1: { name: '똑같이 나누기', desc: '12개를 3명에게', idea: '하나씩 차례로 나눠 주면 똑같아져요.', target: 7, gen: () => { const b = rnd(2, 4), q = rnd(2, 5); return { op: '÷', a: b * q, b: b, ans: q, form: 'share' }; } },
+  GD2: { name: '몇 묶음일까?', desc: '12개를 4개씩 묶으면', idea: '정해진 수씩 묶어서 묶음 수를 세요.', target: 7, gen: () => { const b = rnd(2, 5), q = rnd(2, 5); return { op: '÷', a: b * q, b: b, ans: q, form: 'group' }; } },
+  GD3: { name: '곱셈으로 나누기', desc: '□ × 3 = 12', idea: '나눗셈은 곱셈을 거꾸로 생각하는 것이에요.', target: 6, gen: () => { const b = rnd(2, 5), q = rnd(2, 9); return { op: '÷', a: b * q, b: b, ans: q, form: 'mulmiss' }; } },
+  GD4: { name: '나눗셈 드릴', desc: '곱셈구구 범위', idea: '"□ × 나누는 수 = 나뉠 수"를 떠올려요.', target: 5, gen: () => { const b = rnd(2, 9), q = rnd(2, 9); return { op: '÷', a: b * q, b: b, ans: q, form: 'std' }; } }
+};
+Object.keys(GL).forEach(code => {
+  const t = TRACK_OF[code].track;
+  SKILLS[code] = { dom: 'G', name: t.name + ' · ' + GL[code].name, icon: t.op, desc: GL[code].desc, start: () => openLevel(code) };
+});
+ORDER.G = Object.keys(GL);
+DOM_NAME.G = '연산';
+
+Object.assign(ERR, {
+  CARRY_MISS: { name: '받아올림 빠뜨림 (8+5=3)', lack: '일의 자리 합이 10을 넘으면 십이 하나 생긴다는 원리', parent: '바둑돌 10개가 모이면 컵 하나(십)로 바꾸는 놀이', kid: '10이 넘으면 십이 하나 생겨요. 10칸 상자를 꽉 채우고 남은 걸 세요.', kidSay: '10이 넘으면 십이 하나 생겨요. 10칸 상자를 꽉 채우고 남은 걸 세요!' },
+  CARRY_EXTRA: { name: '받아올림이 없는데 십을 더함', lack: '일의 자리 합이 10보다 작으면 받아올림이 없다는 것', parent: '일 모형을 직접 세어 10개가 되는지 확인하기', kid: '일 모형이 10개가 안 되면 십 모형으로 바꾸지 않아요.', kidSay: '일 모형이 10개가 안 되면 십 모형으로 바꾸지 않아요.' },
+  BORROW_MISS: { name: '받아내림 뒤 십을 안 줄임 (32−5=37)', lack: '십 모형 하나를 풀면 십의 자리가 하나 줄어든다는 것', parent: '10원짜리 하나를 1원짜리 10개로 바꿔 주고 계산하기', kid: '십 모형 하나를 일 모형으로 바꿨으면 십 모형은 하나 줄어요.', kidSay: '십 모형 하나를 일 모형으로 바꿨으면 십 모형은 하나 줄어요.' },
+  BORROW_FLIP: { name: '거꾸로 빼기 (32−5=33)', lack: '위의 수가 작으면 십을 풀어서 빼는 받아내림', parent: '"2에서 5를 뺄 수 있을까?" 먼저 묻고 십 모형 풀기', kid: '빼는 수가 더 크면 거꾸로 빼면 안 돼요. 십 하나를 풀어서 빼요.', kidSay: '빼는 수가 더 크면 거꾸로 빼면 안 돼요. 십 하나를 풀어서 빼요!' },
+  MUL_ADD: { name: '곱셈을 덧셈으로 함 (3×4=7)', lack: '곱셈은 같은 수를 여러 번 더하는 것(몇씩 몇 묶음)', parent: '과자를 3개씩 4접시에 놓고 모두 세기', kid: '곱하기는 "몇씩 몇 묶음"이에요. 3×4는 3씩 4묶음!', kidSay: '곱하기는 몇씩 몇 묶음이에요. 3 곱하기 4는 3씩 4묶음!' },
+  TABLE_NEIGHBOR: { name: '곱셈구구 옆 칸과 헷갈림 (6×7=48)', lack: '곱셈구구의 정확한 기억', parent: '아는 단에서 한 묶음을 더하거나 빼서 확인하기 (6×7 = 6×6 + 6)', kid: '한 줄 더 많거나 적게 셌어요. 줄을 하나씩 세어 봐요.', kidSay: '한 줄 더 많거나 적게 셌어요. 줄을 하나씩 세어 봐요.' },
+  DIV_SUB: { name: '나눗셈을 뺄셈으로 함 (12÷3=9)', lack: '나눗셈은 똑같이 나누거나 묶음 수를 세는 것', parent: '사탕을 접시 여러 개에 하나씩 나눠 담기', kid: '나누기는 똑같이 나누는 거예요. 접시에 하나씩 나눠 담아 봐요.', kidSay: '나누기는 똑같이 나누는 거예요. 접시에 하나씩 나눠 담아 봐요.' },
+  DIV_NEIGHBOR: { name: '나눗셈 몫이 하나 차이', lack: '곱셈구구를 거꾸로 떠올리기', parent: '"□ × 3 = 12" 곱셈으로 바꿔 묻기', kid: '□ × 나누는 수가 딱 맞는지 곱셈으로 확인해요.', kidSay: '네모 곱하기 나누는 수가 딱 맞는지 곱셈으로 확인해요.' }
+});
+
+/* ---------- 문제 표시 · 오류 분석 ---------- */
+function eqHTML(p, box, cls) {
+  const B = '<span class="box ' + (cls || '') + '">' + box + '</span>';
+  if (p.form === 'miss10') return p.a + ' + ' + B + ' = 10';
+  if (p.form === 'mulmiss') return B + ' × ' + p.b + ' = ' + p.a;
+  return p.a + ' ' + p.op + ' ' + p.b + ' = ' + B;
+}
+function probText(p) {
+  if (p.form === 'skip') return p.a + '씩 ' + p.b + '번 뛰어 세면?';
+  if (p.form === 'share') return '🍪 ' + p.a + '개를 ' + p.b + '명에게 똑같이 나누면 한 명에 몇 개?';
+  if (p.form === 'group') return '🍪 ' + p.a + '개를 ' + p.b + '개씩 묶으면 몇 묶음?';
+  if (p.form === 'array') return '몇씩 몇 줄인지 보고 곱해요';
+  return '';
+}
+function probSay(p) {
+  const opName = { '+': '더하기', '−': '빼기', '×': '곱하기', '÷': '나누기' }[p.op];
+  if (p.form === 'miss10') return sinoNum(p.a) + ' 더하기 몇은 십일까요?';
+  if (p.form === 'mulmiss') return '몇 곱하기 ' + sinoNum(p.b) + '는 ' + sinoNum(p.a) + '일까요?';
+  if (p.form === 'skip') return p.a + '씩 ' + p.b + '번 뛰어 세면 얼마일까요?';
+  if (p.form === 'share') return stripTags(probText(p)).replace('🍪 ', '');
+  if (p.form === 'group') return stripTags(probText(p)).replace('🍪 ', '');
+  return sinoNum(p.a) + ' ' + opName + ' ' + sinoNum(p.b) + '는?';
+}
+function gymErr(p, v) {
+  const ans = p.ans;
+  if (p.op === '+') {
+    if (p.form === 'miss10') return v === 10 + p.a ? 'ADD_INSTEAD' : (Math.abs(v - ans) === 1 ? 'OFF1' : 'M_OTHER');
+    if (ans >= 10 && v === ans - 10 && (p.a % 10) + (p.b % 10) >= 10) return 'CARRY_MISS';
+    if (v === ans + 10) return 'CARRY_EXTRA';
+    if (v === Math.abs(p.a - p.b)) return 'SUB_INSTEAD';
+    return Math.abs(v - ans) === 1 ? 'OFF1' : 'M_OTHER';
+  }
+  if (p.op === '−') {
+    const ao = p.a % 10, bo = p.b % 10, at = Math.floor(p.a / 10), bt = Math.floor(p.b / 10);
+    if (p.a > 10 && ao < bo) {
+      if (v === (at - bt) * 10 + (bo - ao)) return 'BORROW_FLIP';
+      if (v === ans + 10) return 'BORROW_MISS';
+    }
+    if (v === p.a + p.b) return 'ADD_INSTEAD';
+    return Math.abs(v - ans) === 1 ? 'OFF1' : 'M_OTHER';
+  }
+  if (p.op === '×') {
+    if (v === p.a + p.b) return 'MUL_ADD';
+    if ([p.a * (p.b + 1), p.a * (p.b - 1), (p.a + 1) * p.b, (p.a - 1) * p.b].indexOf(v) >= 0) return 'TABLE_NEIGHBOR';
+    return Math.abs(v - ans) === 1 ? 'OFF1' : 'M_OTHER';
+  }
+  if (v === p.a - p.b) return 'DIV_SUB';
+  if (Math.abs(v - ans) === 1) return 'DIV_NEIGHBOR';
+  return 'M_OTHER';
+}
+
+/* =========================================================
+   그림으로 원리 보기 (시각화)
+   VZ.build(p) → { html, play() }
+   ========================================================= */
+function vzStepper() {
+  return {
+    alive: () => !!$('#viz'),
+    async step(text, say) {
+      if (!$('#viz')) return false;
+      const el = $('#vz-step'); if (el) el.innerHTML = text;
+      const before = Voice.token;
+      await Voice.say(say || stripTags(text));
+      return !!$('#viz') && Voice.token === before + 1;
+    },
+    chain(t) { const el = $('#vz-chain'); if (el) el.innerHTML = t; },
+    async pause(ms) { await sleep(ms); return !!$('#viz'); }
+  };
+}
+const setHTML = (id, h) => { const el = $('#' + id); if (el) el.innerHTML = h; return !!el; };
+/** 자리값 모형: 십 모형(막대) 색 배열 + 일 모형 색 배열 */
+function pvC(tens, ones, cross) {
+  cross = cross || 0;
+  let h = '<div class="pv-group">';
+  tens.forEach(c => { h += '<div class="bar10">' + ('<i style="background:' + c + '"></i>').repeat(10) + '</div>'; });
+  h += '<div class="ones">' + ones.map((c, i) => '<span class="one" style="background:' + (i >= ones.length - cross ? '#C9D3DE' : c) + (i >= ones.length - cross ? ';opacity:.6' : '') + '"></span>').join('') + '</div>';
+  return h + '</div>';
+}
+const rep = (n, c) => Array.from({ length: Math.max(0, n) }, () => c);
+function boardHTML(cols, rows, filled, clickFn) {
+  let h = '<div class="board">';
+  for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
+    const on = r < rows && c < cols;
+    const fill = on && r < (filled || 0);
+    h += '<span class="' + (fill ? 'fill' : (on ? 'on' : '')) + '"' + (clickFn ? ' ' + onc(clickFn, r, c) : '') + '></span>';
+  }
+  return h + '</div>';
+}
+const dotH = (c, op) => '<span class="dot" style="background:' + c + (op ? ';opacity:' + op : '') + '"></span>';
+
+const VZ = {
+  shell(inner) { return '<div class="viz" id="viz"><div class="viz-row" id="vz-main">' + inner + '</div><div class="viz-step" id="vz-step"></div><div class="viz-chain" id="vz-chain"></div></div>'; },
+  build(p, opt) {
+    return p.op === '+' ? VZ.add(p) : p.op === '−' ? VZ.sub(p) : p.op === '×' ? VZ.mul(p, opt || {}) : VZ.div(p);
+  },
+
+  add(p) {
+    const a = p.a, b = p.b, ans = p.ans, st = vzStepper();
+    if (p.form === 'miss10') {
+      return {
+        html: VZ.shell('<div id="vz-a">' + tenFrame([{ n: a, color: OR }]) + '</div>'),
+        async play() {
+          if (!await st.step('10칸 상자에 ' + a + '개가 있어요. 빈 칸을 세어 봐요.')) return;
+          for (let j = 1; j <= ans; j++) {
+            if (!setHTML('vz-a', tenFrame([{ n: a, color: OR }, { n: j, color: PURPLE }]))) return;
+            Sfx.tick(); const bf = Voice.token; await Voice.say(NATIVE[j]); if (Voice.token !== bf + 1) return;
+          }
+          st.chain(a + ' + ' + ans + ' = 10');
+          await st.step('빈 칸이 ' + ans + '개! ' + a + joN(a, '과', '와') + ' ' + ans + joN(ans, '은', '는') + ' 10 짝꿍이에요.');
+        }
+      };
+    }
+    if (a < 10 && b < 10 && ans <= 10) {
+      const big = Math.max(a, b), small = Math.min(a, b);
+      return {
+        html: VZ.shell('<div id="vz-a">' + tenFrame([{ n: big, color: OR }, { n: small, color: BL, op: 0.2 }]) + '</div>'),
+        async play() {
+          if (!await st.step('큰 수 ' + big + joN(big, '을', '를') + ' 머리에 쏙! 그다음부터 이어 세요.')) return;
+          const bf0 = Voice.token; await Voice.say(NATIVE[big] + '!'); if (Voice.token !== bf0 + 1) return;
+          for (let j = 1; j <= small; j++) {
+            if (!setHTML('vz-a', tenFrame([{ n: big, color: OR }, { n: j, color: BL }, { n: small - j, color: BL, op: 0.2 }]))) return;
+            Sfx.tick(); const bf = Voice.token; await Voice.say(NATIVE[big + j]); if (Voice.token !== bf + 1) return;
+          }
+          st.chain(a + ' + ' + b + ' = ' + ans);
+          await st.step('모두 ' + ans + '개예요.');
+        }
+      };
+    }
+    if (a < 10 && b < 10) {
+      const need = 10 - a, rest = b - need;
+      return {
+        html: VZ.shell('<div id="vz-a">' + tenFrame([{ n: a, color: OR }]) + '</div><span class="op">+</span><div id="vz-b">' + tenFrame([{ n: b, color: BL }]) + '</div>'),
+        async play() {
+          setHTML('vz-a', tenFrame([{ n: a, color: OR }, { n: need, color: GR, q: true }]));
+          if (!await st.step(a + '에 몇을 더하면 10이 될까요? <b>' + need + '</b>개가 더 필요해요.')) return;
+          setHTML('vz-b', tenFrame([{ n: need, color: PURPLE }, { n: rest, color: BL }]));
+          st.chain(b + ' = ' + need + ' + ' + rest);
+          if (!await st.step(b + joN(b, '을', '를') + ' ' + need + joN(need, '과', '와') + ' ' + rest + joN(rest, '으로', '로') + ' 갈라요.')) return;
+          for (let j = 1; j <= need; j++) {
+            if (!setHTML('vz-a', tenFrame([{ n: a, color: OR }, { n: j, color: PURPLE }, { n: need - j, color: GR, q: true }]))) return;
+            setHTML('vz-b', tenFrame([{ n: need - j, color: PURPLE }, { n: rest, color: BL }]));
+            Sfx.tick(); if (!await st.pause(380)) return;
+          }
+          st.chain(a + ' + ' + b + ' = ' + a + ' + ' + need + ' + ' + rest + ' = 10 + ' + rest + ' = <b>' + ans + '</b>');
+          await st.step('10이 꽉 찼어요! 10과 ' + rest + joN(rest, '을', '를') + ' 모으면 ' + ans + '.');
+        }
+      };
+    }
+    const at = Math.floor(a / 10), ao = a % 10, bt = Math.floor(b / 10), bo = b % 10;
+    const T = at + bt, O = ao + bo;
+    return {
+      html: VZ.shell('<div id="vz-a">' + pvC(rep(at, OR), rep(ao, OR)) + '</div><span class="op" id="vz-op">+</span><div id="vz-b">' + pvC(rep(bt, BL), rep(bo, BL)) + '</div>'),
+      async play() {
+        if (!await st.step('막대는 <b>십 모형</b>(10), 작은 네모는 <b>일 모형</b>(1)이에요.')) return;
+        if (!await st.step('십 모형은 십 모형끼리, 일 모형은 일 모형끼리 모아요.')) return;
+        setHTML('vz-b', ''); setHTML('vz-op', '');
+        setHTML('vz-a', pvC(rep(at, OR).concat(rep(bt, BL)), rep(ao, OR).concat(rep(bo, BL))));
+        st.chain('십 ' + at + ' + ' + bt + ' = ' + T + ' · 일 ' + ao + ' + ' + bo + ' = ' + O);
+        if (!await st.step('십 모형 ' + T + '개, 일 모형 ' + O + '개.')) return;
+        if (O >= 10) {
+          if (!await st.step('일 모형이 10개가 넘었어요! 일 모형 10개를 십 모형 1개로 바꿔요.')) return;
+          setHTML('vz-a', pvC(rep(at, OR).concat(rep(bt, BL), [PURPLE]), rep(O - 10, BL)));
+          Sfx.tick();
+          st.chain('일 ' + O + ' = 10 + ' + (O - 10) + ' → 십 ' + (T + 1) + ' · 일 ' + (O - 10));
+          if (!await st.pause(500)) return;
+        }
+        st.chain(a + ' + ' + b + ' = <b>' + ans + '</b>');
+        await st.step('십 모형 ' + Math.floor(ans / 10) + '개, 일 모형 ' + (ans % 10) + '개. 그래서 ' + ans + '!');
+      }
+    };
+  },
+
+  sub(p) {
+    const a = p.a, b = p.b, ans = p.ans, st = vzStepper();
+    if (a <= 10) {
+      const cells = k => range(0, 9).map(i => i < a ? { color: OR, x: i >= a - k, op: i >= a - k ? 0.35 : 1 } : null);
+      return {
+        html: VZ.shell('<div id="vz-a">' + tenFrameCells(cells(0)) + '</div>'),
+        async play() {
+          if (!await st.step(a + '개에서 ' + b + '개를 덜어내요.')) return;
+          for (let j = 1; j <= b; j++) {
+            if (!setHTML('vz-a', tenFrameCells(cells(j)))) return;
+            Sfx.tick(); const bf = Voice.token; await Voice.say(NATIVE[j]); if (Voice.token !== bf + 1) return;
+          }
+          st.chain(a + ' − ' + b + ' = <b>' + ans + '</b>');
+          await st.step('남은 것은 ' + ans + '개예요.');
+        }
+      };
+    }
+    const ao = a % 10, at = Math.floor(a / 10);
+    if (a < 20 && ao < b) {
+      const f1 = k => tenFrameCells(range(0, 9).map(i => ({ color: OR, x: i >= 10 - k, op: i >= 10 - k ? 0.35 : 1 })));
+      return {
+        html: VZ.shell('<div id="vz-a">' + f1(0) + '</div><span class="op">+</span><div id="vz-b">' + tenFrame([{ n: ao, color: OR }]) + '</div>'),
+        async play() {
+          st.chain(a + ' = 10 + ' + ao);
+          if (!await st.step(a + joN(a, '은', '는') + ' 10과 ' + ao + '예요.')) return;
+          if (!await st.step(ao + '에서 ' + b + joN(b, '을', '를') + ' 뺄 수 없으니, <b>10에서</b> ' + b + joN(b, '을', '를') + ' 빼요.')) return;
+          for (let j = 1; j <= b; j++) {
+            if (!setHTML('vz-a', f1(j))) return;
+            Sfx.tick(); if (!await st.pause(330)) return;
+          }
+          st.chain(a + ' − ' + b + ' = (10 − ' + b + ') + ' + ao + ' = ' + (10 - b) + ' + ' + ao + ' = <b>' + ans + '</b>');
+          await st.step('남은 ' + (10 - b) + joN(10 - b, '과', '와') + ' ' + ao + joN(ao, '을', '를') + ' 모으면 ' + ans + '!');
+        }
+      };
+    }
+    const bo = b % 10;
+    return {
+      html: VZ.shell('<div id="vz-a">' + pvC(rep(at, OR), rep(ao, OR)) + '</div>'),
+      async play() {
+        if (!await st.step(a + joN(a, '은', '는') + ' 십 모형 ' + at + '개, 일 모형 ' + ao + '개예요.')) return;
+        let T = at, ones = rep(ao, OR);
+        if (ao < bo) {
+          if (!await st.step('일 모형이 ' + ao + '개라서 ' + bo + '개를 뺄 수 없어요. 십 모형 하나를 일 모형 10개로 바꿔요!')) return;
+          T = at - 1; ones = rep(ao, OR).concat(rep(10, PURPLE));
+          setHTML('vz-a', pvC(rep(T, OR), ones));
+          st.chain('십 ' + at + ' → ' + T + ' · 일 ' + ao + ' → ' + (ao + 10));
+          Sfx.tick();
+          if (!await st.pause(600)) return;
+        }
+        if (!await st.step('일 모형 ' + bo + '개를 덜어내요.')) return;
+        for (let j = 1; j <= bo; j++) { if (!setHTML('vz-a', pvC(rep(T, OR), ones, j))) return; Sfx.tick(); if (!await st.pause(300)) return; }
+        st.chain(a + ' − ' + b + ' = <b>' + ans + '</b>');
+        await st.step('십 모형 ' + Math.floor(ans / 10) + '개, 일 모형 ' + (ans % 10) + '개. 그래서 ' + ans + '!');
+      }
+    };
+  },
+
+  mul(p, opt) {
+    const a = p.a, b = p.b, ans = p.ans, st = vzStepper();
+    if (p.form === 'skip' && ans <= 50) {
+      const strip = k => '<div class="hops">' + range(0, ans).map(i => '<span class="' + (i > 0 && i % a === 0 && i / a <= k ? 'on' : '') + '">' + i + '</span>').join('') + '</div>';
+      return {
+        html: VZ.shell('<div id="vz-a" style="max-width:760px">' + strip(0) + '</div>'),
+        async play() {
+          if (!await st.step('0에서 시작해서 ' + a + '씩 ' + b + '번 뛰어요.')) return;
+          for (let k = 1; k <= b; k++) {
+            if (!setHTML('vz-a', strip(k))) return;
+            Sfx.tick(); const bf = Voice.token; await Voice.say(sinoNum(a * k)); if (Voice.token !== bf + 1) return;
+          }
+          st.chain(rep(b, a).join(' + ') + ' = ' + a + ' × ' + b + ' = <b>' + ans + '</b>');
+          await st.step(a + '씩 ' + b + '번은 ' + a + ' 곱하기 ' + b + '! 답은 ' + ans + '.');
+        }
+      };
+    }
+    return {
+      html: VZ.shell('<div id="vz-a">' + boardHTML(a, b, 0, opt.interactive ? 'gymBoard' : null) + '</div>'),
+      async play() {
+        if (!await st.step('한 줄에 ' + a + '칸씩, ' + b + '줄이에요.')) return;
+        for (let r = 1; r <= b; r++) {
+          if (!setHTML('vz-a', boardHTML(a, b, r, opt.interactive ? 'gymBoard' : null))) return;
+          Sfx.tick(); const bf = Voice.token; await Voice.say(sinoNum(a * r)); if (Voice.token !== bf + 1) return;
+        }
+        st.chain(a + ' × ' + b + ' = <b>' + ans + '</b>');
+        await st.step(a + '씩 ' + b + '줄, 모두 ' + ans + '칸! 직사각형의 넓이와 같아요.');
+      }
+    };
+  },
+
+  div(p) {
+    const a = p.a, b = p.b, q = p.ans, st = vzStepper();
+    if (p.form === 'share') {
+      const plates = range(0, b - 1).map(i => '<div class="plate" id="vz-p' + i + '"></div>').join('');
+      return {
+        html: VZ.shell('<div style="display:flex;flex-direction:column;gap:16px;align-items:center"><div class="pile" id="vz-pile">' + rep(a, dotH(OR)).join('') + '</div><div class="plates">' + plates + '</div></div>'),
+        async play() {
+          if (!await st.step(a + '개를 ' + b + '명에게 하나씩 차례로 나눠 줘요.')) return;
+          for (let i = 0; i < a; i++) {
+            const pile = $('#vz-pile'), plate = $('#vz-p' + (i % b));
+            if (!pile || !plate) return;
+            if (pile.lastChild) pile.removeChild(pile.lastChild);
+            plate.insertAdjacentHTML('beforeend', dotH(OR));
+            Sfx.tick(); if (!await st.pause(260)) return;
+          }
+          st.chain(a + ' ÷ ' + b + ' = <b>' + q + '</b>');
+          await st.step('한 명에 ' + q + '개씩! 똑같이 나눴어요.');
+        }
+      };
+    }
+    if (p.form === 'group' || a <= 30) {
+      const groups = range(0, q - 1).map(i => '<div class="grp" id="vz-g' + i + '">' + rep(b, dotH(OR)).join('') + '</div>').join('');
+      return {
+        html: VZ.shell('<div class="groups">' + groups + '</div>'),
+        async play() {
+          if (!await st.step(a + '개를 ' + b + '개씩 묶어 볼까요?')) return;
+          for (let i = 0; i < q; i++) {
+            const g = $('#vz-g' + i); if (!g) return;
+            g.classList.add('on');
+            Sfx.tick(); const bf = Voice.token; await Voice.say((COUNTER[i + 1] || sinoNum(i + 1)) + ' 묶음'); if (Voice.token !== bf + 1) return;
+          }
+          st.chain((p.form === 'mulmiss' ? q + ' × ' + b + ' = ' + a + ' → ' : '') + a + ' ÷ ' + b + ' = <b>' + q + '</b>');
+          await st.step(b + '개씩 ' + q + '묶음! ' + (p.form === 'mulmiss' || p.form === 'std' ? '곱셈을 거꾸로 하면 나눗셈이에요.' : ''));
+        }
+      };
+    }
+    return {
+      html: VZ.shell('<div id="vz-a">' + boardHTML(b, q, 0) + '</div>'),
+      async play() {
+        if (!await st.step(a + joN(a, '을', '를') + ' 한 줄에 ' + b + '개씩 놓으면 몇 줄이 될까요?')) return;
+        for (let r = 1; r <= q; r++) {
+          if (!setHTML('vz-a', boardHTML(b, q, r))) return;
+          Sfx.tick(); const bf = Voice.token; await Voice.say(sinoNum(b * r)); if (Voice.token !== bf + 1) return;
+        }
+        st.chain(q + ' × ' + b + ' = ' + a + ' → ' + a + ' ÷ ' + b + ' = <b>' + q + '</b>');
+        await st.step(b + '씩 ' + q + '줄이 ' + a + '! 그래서 답은 ' + q + '.');
+      }
+    };
+  }
+};
+
+/* =========================================================
+   화면: 훈련장 → 단계 → 원리 보기 / 드릴
+   ========================================================= */
+const starKey = code => 'bm_star_' + App.name + '_' + code;
+const starsOf = code => store.get(starKey(code), 0);
+const unlocked = code => {
+  const t = TRACK_OF[code];
+  if (t.idx === 0) return true;
+  const prev = t.track.levels[t.idx - 1];
+  return starsOf(prev) >= 2 || skillState(prev).level >= 2;
+};
+function gymPick() {
+  for (const t of GYM_TRACKS) for (const c of t.levels) if (unlocked(c) && starsOf(c) < 3) return c;
+  return 'GA1';
+}
+const starStr = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+
+function renderGym() {
+  stopAll(); setTheme('G');
+  app.innerHTML = bar(homeBtn(), '연산 훈련장') +
+    '<p class="lead center" style="margin-bottom:18px">그림으로 원리를 보고, 드릴로 빠르고 정확하게! 별 2개면 다음 단계가 열려요.</p>' +
+    '<div class="tracks">' + GYM_TRACKS.map(t => '<div class="track-card"><h3><span class="op-ic">' + t.op + '</span>' + t.name + '</h3><p class="muted" style="font-size:15px;margin:-4px 0 12px">' + t.idea + '</p><div class="lvls">' +
+      t.levels.map((c, i) => {
+        const open = unlocked(c);
+        return '<button class="lvl ' + (open ? '' : 'locked') + '" ' + (open ? onc('openLevel', c) : 'onclick="toast(\'앞 단계에서 별 2개를 받으면 열려요\')"') + '><span class="n">' + (i + 1) + '</span><span class="grow"><b>' + GL[c].name + '</b><div class="s">' + GL[c].desc + '</div></span><span class="st">' + (open ? starStr(starsOf(c)) : '🔒') + '</span></button>';
+      }).join('') + '</div></div>').join('') + '</div>';
+  Voice.say('연산 훈련장이에요. 단계를 골라요.');
+}
+
+function openLevel(code) {
+  stopAll(); setTheme('G');
+  const L = GL[code], t = TRACK_OF[code].track, s = skillState(code);
+  app.innerHTML = bar('<button class="icon-btn" aria-label="훈련장" onclick="renderGym()">' + ICON.back + '</button>', t.name + ' ' + (TRACK_OF[code].idx + 1) + '단계') +
+    '<div class="panel"><h2>' + L.name + '</h2><p class="lead">' + L.idea + '</p><div class="eq small" style="margin-top:16px">' + eqHTML(L.gen(), '?') + '</div>' +
+    '<p class="muted" style="margin-top:10px">' + starStr(starsOf(code)) + (s.n ? ' · 최근 정답률 ' + s.acc + '%' : '') + ' · 목표: 9개 이상 맞히고 한 문제 ' + L.target + '초 안에</p></div>' +
+    '<div class="row2"><button class="key big" ' + onc('renderGymViz', code) + '>👀 그림으로 원리 보기</button><button class="key primary big" ' + onc('startDrill', code) + '>⚡ 드릴 10문제</button></div>';
+  Voice.say(L.name + '. ' + L.idea);
+}
+
+/* ---------- 원리 놀이터 ---------- */
+function renderGymViz(code, p) {
+  stopAll(); setTheme('G');
+  p = p || GL[code].gen();
+  App._viz = { code: code, p: p };
+  const inter = p.op === '×' && p.form !== 'skip';
+  const vz = VZ.build(p, { interactive: inter });
+  App._vzPlay = vz.play;
+  app.innerHTML = bar('<button class="icon-btn" aria-label="단계로" ' + onc('openLevel', code) + '>' + ICON.back + '</button>', '그림으로 원리 보기') +
+    '<div class="panel">' + (probText(p) ? '<p class="lead" style="margin-bottom:6px">' + probText(p) + '</p>' : '') +
+    '<div class="eq small" id="vz-eq">' + eqHTML(p, '?') + '</div>' + vz.html +
+    (inter ? '<p class="muted" style="font-size:15px">바둑판을 눌러서 다른 곱셈을 만들어 봐요.</p>' : '') + '</div>' +
+    '<div class="foot"><button class="key primary big" onclick="gymVizPlay()">▶ 원리 보기</button><button class="key big" ' + onc('renderGymViz', code) + '>다른 문제</button><button class="key big" ' + onc('startDrill', code) + '>⚡ 드릴</button></div>';
+  setTimeout(gymVizPlay, 400);
+}
+async function gymVizPlay() {
+  const v = App._viz; if (!v) return;
+  Voice.stop();
+  const fresh = VZ.build(v.p, { interactive: v.p.op === '×' && v.p.form !== 'skip' });
+  const box = $('#viz'); if (!box) return;
+  box.outerHTML = fresh.html;
+  setHTML('vz-eq', eqHTML(v.p, '?'));
+  await fresh.play();
+  if ($('#vz-eq') && App._viz === v) setHTML('vz-eq', eqHTML(v.p, v.p.ans, 'ok'));
+}
+function gymBoard(r, c) {
+  const v = App._viz; if (!v) return;
+  const a = c + 1, b = r + 1;
+  v.p = { op: '×', a: a, b: b, ans: a * b, form: 'array' };
+  setHTML('vz-eq', eqHTML(v.p, v.p.ans, 'ok'));
+  setHTML('vz-main', '<div id="vz-a">' + boardHTML(a, b, b, 'gymBoard') + '</div>');
+  setHTML('vz-step', a + '씩 ' + b + '줄 = ' + a * b + '칸');
+  Voice.say(sinoNum(a) + ' 곱하기 ' + sinoNum(b) + '는 ' + sinoNum(a * b));
+}
+
+/* ---------- 드릴 ---------- */
+function startDrill(code) {
+  stopAll(); setTheme('G');
+  const L = GL[code], list = [], seen = new Set();
+  let g = 0;
+  while (list.length < 10 && g++ < 300) {
+    const p = L.gen(), k = JSON.stringify(p);
+    if (seen.has(k) && g < 200) continue;
+    seen.add(k); list.push(p);
+  }
+  S = newSession({ mode: 'drill', skill: code, dom: 'G', n: 10, list: list, input: '', combo: 0, bestCombo: 0, times: [], wrongs: [] });
+  nextDrill();
+}
+function nextDrill() {
+  if (!S || S.mode !== 'drill') return;
+  if (S.i >= S.n) return finishDrill();
+  S.p = S.list[S.i]; S.input = ''; S.busy = false; S.t0 = Date.now();
+  renderDrill();
+}
+function drillVisual(p) {
+  if (p.form === 'array') return boardHTML(p.a, p.b, 0);
+  if (p.form === 'share') return '<div class="pile" style="max-width:360px">' + rep(p.a, dotH(OR)).join('') + '</div><div style="font-size:40px">' + '🧒'.repeat(p.b) + '</div>';
+  if (p.form === 'group') return '<div class="pile" style="max-width:360px">' + rep(p.a, dotH(OR)).join('') + '</div>';
+  return '';
+}
+function renderDrill(cls) {
+  const p = S.p;
+  const box = S.input === '' ? '?' : S.input;
+  app.innerHTML = bar('<button class="icon-btn" aria-label="그만하기" onclick="quitDrill()">' + ICON.close + '</button>',
+    '<div class="dots">' + range(0, S.n - 1).map(i => '<i class="' + (i < S.i ? 'done' : (i === S.i ? 'now' : '')) + '"></i>').join('') + '</div>',
+    '<span class="combo">🔥 ' + S.combo + '</span>') +
+    '<div class="drill"><div class="stage" id="drillStage"><span class="lv">' + SKILLS[S.skill].icon + ' ' + GL[S.skill].name + '</span>' +
+      (probText(p) ? '<div class="prompt" style="font-size:26px">' + probText(p) + '</div>' : '') + drillVisual(p) +
+      '<div class="eq" id="drillEq">' + eqHTML(p, box, cls || '') + '</div>' +
+      '<button class="key quiet" onclick="Voice.say(probSay(S.p))">🔊 문제 듣기</button></div>' +
+    '<div class="keypad">' + [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => '<button class="kp" ' + onc('kp', String(n)) + '>' + n + '</button>').join('') +
+      '<button class="kp del" onclick="kpDel()">⌫</button><button class="kp" onclick="kp(\'0\')">0</button><button class="kp go" onclick="drillSubmit()">확인</button></div></div>';
+}
+function kp(d) { if (!S || S.busy || S.input.length >= 3) return; S.input = (S.input === '0' ? '' : S.input) + d; setHTML('drillEq', eqHTML(S.p, S.input)); Sfx.tick(); }
+function kpDel() { if (!S || S.busy) return; S.input = S.input.slice(0, -1); setHTML('drillEq', eqHTML(S.p, S.input === '' ? '?' : S.input)); }
+document.addEventListener('keydown', e => {
+  if (!S || S.mode !== 'drill' || S.busy) return;
+  if (/^[0-9]$/.test(e.key)) kp(e.key);
+  else if (e.key === 'Backspace') kpDel();
+  else if (e.key === 'Enter') drillSubmit();
+});
+async function drillSubmit() {
+  if (!S || S.busy || S.input === '') return;
+  S.busy = true;
+  const p = S.p, v = Number(S.input), ok = v === p.ans;
+  const sec = Math.round((Date.now() - S.t0) / 100) / 10;
+  const err = ok ? '' : gymErr(p, v);
+  S.times.push(sec);
+  S.attempts.push({ dom: 'G', skill: S.skill, tier: 1, id: S.skill + '|' + JSON.stringify(p), ok: ok, err: err, resp: String(v), ans: String(p.ans), sec: Math.round(sec), focus: '' });
+  skillState(S.skill).hist.push({ t: 1, ok: ok ? 1 : 0 });
+  if (ok) {
+    S.correct++; S.combo++; S.bestCombo = Math.max(S.bestCombo, S.combo);
+    setHTML('drillEq', eqHTML(p, v, 'ok')); Sfx.ok();
+    if (S.combo > 0 && S.combo % 5 === 0) { toast(S.combo + '연속 정답!'); Voice.say(S.combo + '연속! 대단해!'); }
+    await sleep(450);
+  } else {
+    S.combo = 0; S.wrongs.push({ p: p, v: v, err: err });
+    setHTML('drillEq', eqHTML(p, v, 'no')); Sfx.no();
+    const st = $('#drillStage'); if (st) st.classList.add('shake');
+    await sleep(650);
+    setHTML('drillEq', eqHTML(p, p.ans, 'ok'));
+    await sleep(900);
+  }
+  S.i++;
+  nextDrill();
+}
+async function quitDrill() {
+  stopAll();
+  const s = S; S = null;
+  renderGym();
+  if (s && s.attempts.length) await saveSession({ name: App.name, mode: 'learn', attempts: s.attempts, stickers: 0 });
+}
+async function finishDrill() {
+  const s = S, code = s.skill, L = GL[code];
+  const times = s.times.slice().sort((x, y) => x - y);
+  const med = times.length ? times[Math.floor(times.length / 2)] : 0;
+  const stars = s.correct >= 9 && med <= L.target ? 3 : (s.correct >= 8 ? 2 : (s.correct >= 5 ? 1 : 0));
+  const before = starsOf(code);
+  if (stars > before) store.set(starKey(code), stars);
+  const t = TRACK_OF[code], nextCode = t.track.levels[t.idx + 1];
+  const opened = nextCode && stars >= 2 && before < 2;
+  const cnt = {}; s.wrongs.forEach(w => { cnt[w.err] = (cnt[w.err] || 0) + 1; });
+  const top = Object.keys(cnt).sort((x, y) => cnt[y] - cnt[x]).filter(k => k !== 'M_OTHER').slice(0, 2);
+  App._wrongs = s.wrongs;
+  Sfx.win();
+  app.innerHTML = bar('<button class="icon-btn" aria-label="훈련장" onclick="renderGym()">' + ICON.back + '</button>', L.name + ' 드릴 결과') +
+    '<div class="panel"><div class="result-title">' + s.correct + ' / ' + s.n + '</div>' +
+    '<div class="score">' + [1, 2, 3].map(i => '<i class="' + (i <= stars ? 'on' : '') + '">★</i>').join('') + '</div>' +
+    '<p class="lead">한 문제에 보통 <b>' + med + '초</b> · 최고 연속 <b>' + s.bestCombo + '개</b>' + (stars < 3 && s.correct >= 9 ? '<br>정확해요! 이제 ' + L.target + '초 안에 풀면 별 3개!' : '') + '</p>' +
+    (opened ? '<p class="lead" style="color:var(--acc-d)"><b>다음 단계 「' + GL[nextCode].name + '」가 열렸어요!</b></p>' : '') +
+    '<p class="muted" id="saveMsg" style="margin-top:8px">기록하는 중…</p></div>' +
+    (s.wrongs.length ? '<div class="section" style="margin-top:18px"><h3>틀린 문제, 그림으로 다시 보기</h3>' +
+      top.map(k => '<div class="err-card"><div class="h"><span>' + errInfo(k).name + '</span><span class="badge b1">' + cnt[k] + '번</span></div>' + errInfo(k).kid + '</div>').join('') +
+      '<div class="voices" style="margin-top:12px">' + s.wrongs.map((w, i) => '<button class="key" ' + onc('showWrongViz', i) + '>' + stripTags(eqHTML(w.p, w.p.ans)).replace(/\s+/g, ' ') + '</button>').join('') + '</div></div>' : '') +
+    '<div class="foot"><button class="key primary big" ' + onc('startDrill', code) + '>다시 하기</button>' +
+    (nextCode && unlocked(nextCode) ? '<button class="key big" ' + onc('openLevel', nextCode) + '>다음 단계</button>' : '') +
+    '<button class="key big" onclick="renderGym()">훈련장으로</button></div>';
+  Voice.say(stars === 3 ? '별 세 개! 빠르고 정확해!' : (stars === 2 ? '잘했어! 조금만 더 연습하면 별 세 개!' : '틀린 문제를 그림으로 다시 볼까?'));
+  const ok = await saveSession({ name: App.name, mode: 'learn', attempts: s.attempts, stickers: 1 + (stars === 3 ? 1 : 0) });
+  const m = $('#saveMsg'); if (m) m.textContent = ok ? '기록했어요' : '인터넷이 연결되면 기록할게요';
+}
+function showWrongViz(i) {
+  const w = App._wrongs[i]; if (!w) return;
+  Voice.stop();
+  const vz = VZ.build(w.p);
+  showModal('<span class="flag">' + errInfo(w.err).name + '</span><p class="lead" style="margin-top:0">내 답: <b style="color:var(--no)">' + w.v + '</b> → 정답: <b style="color:var(--ok)">' + w.p.ans + '</b></p>' +
+    '<div class="eq small">' + eqHTML(w.p, w.p.ans, 'ok') + '</div>' + vz.html +
+    '<div class="foot"><button class="key big" onclick="Voice.stop();closeModal()">닫기</button></div>');
+  vz.play();
+}
+</script>

@@ -13,6 +13,8 @@
 ## 2. 파일 구조 (역할별)
 ```
 index.html            학생용 앱 (모든 화면 sheet)
+learn.html            배움 숲 (빌드 결과물 — 직접 고치지 말고 learn/src 수정 후 tools/build-learn.py)
+learn/src/*.html      배움 숲 원본 (가정용 '배움마을' Apps Script에서 가져온 Core·Literacy·Gym·Think·Life)
 teacher.html          교사 현황판 (반 코드 + 교사 PIN)
 setup.html            다른 선생님용 Firebase 설정 안내 + 반 만들기
 css/style.css         디자인 시스템 + 화면 스타일
@@ -27,6 +29,8 @@ js/quiz/knowledge.js  과학·역사·사회·상식 문제은행 (4구간: 유�
 js/quiz/index.js      과목별 문제 뽑기 통합 + 정답 검사
 js/mons.js            몽몽이 100종 (30계열×3단계 + 전설 10), 뽑기 풀, 옛 id 이전표
 js/games.js           미니게임 3종 (별사탕 받기·짝 맞추기·몽몽 잡기)
+js/learn-bridge.js    배움 숲 서버 대역: google.script.run → 학습 기록 저장/상태 계산/부모 리포트, 보상은 postMessage로 섬에 전달
+js/three/village.js   몽몽 마을 3D: 땅 12칸, 집 5종, 꾸미기 물건 20종, 끌기·핀치 카메라
 js/three/monster.js   몽몽이 3D 절차 생성 (툰 + 외곽선, 무늬·목도리·날개·후광) + 카드 썸네일 렌더
 js/three/decor.js     섬 꾸미기 (하늘 돔, 해·달, 무지개, 풍차, 등대, 열기구, 나비, 밤 모드)
 js/three/scene.js     렌더러, 섬(홈), 뽑기 기계(물리), 진화 연출, 대결 무대
@@ -62,6 +66,8 @@ boot → (반 코드 기억?) ─아니오→ 반 코드 입력
      → home(3D 섬)
 home → 공부(과목→문제 10개) → 별사탕 획득 → home
      → 뽑기(별사탕 10개) → 기계 손잡이 → 캡슐 굴러 나옴 → 탭해서 열기 → 카드 공개 → home
+     → 공부 › 🌳 배움 숲(iframe): 진단 → 오늘의 학습 → 오류 원인별 맞춤 연습 → 별사탕(하루 40) → 섬으로
+     → 마을: 빈 땅 사기 → 집 짓기(5종) → 마당 꾸미기(놓기·돌리기·치우기 환불) / 집 색 바꾸기 / 친구 마을 구경
      → 놀이(미니게임 30~60초) → 별사탕 (한 판 최대 8, 하루 40)
      → 도감(100종) → 카드 → 합체 강화 / 별가루 강화 / 진화(연출) / 덱 넣기
      → 대결 → 덱 3장 고르기 → [컴퓨터 | 방 만들기 | 방 참가]
@@ -80,6 +86,8 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - 뽑기 풀: 1단계 30종 + 전설 10종 (보통 14 / 희귀 12 / 영웅 4 / 전설 10)
 - 미니게임: 한 판 최대 8, 하루 40 (daily.game)
 - 대결 승리 별사탕 +5 (하루 3회까지), 패배 +1
+- 배움 숲: 맞힌 문제 1 (연산 0.5, 진단 1) + 끝까지 마치면 3 → 하루 40 (daily.learn)
+- 마을: 땅 30·50·70…(가진 땅 수 × 20 + 30), 집 40~150, 색 바꾸기 3, 물건 2~30 (치우면 전액 환불), 땅 하나에 물건 40개
 
 ## 6. 대결 규칙 (battle.js)
 - 덱 3장. 라운드마다 각자 남은 카드 1장 선택 → 각자 자기 단계 문제 1개
@@ -94,7 +102,10 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 /classes/{classCode}/students/{no}
    {name, pinHash, level, candy, dust, dex:{monId:{n,lv}}, seen:{monId:1}, deck:[id,id,id],
     stats:{math|eng|kor|sci|hist|soc|gen:{c,w}}, daily:{d:'YYYY-MM-DD',과목키..., win, game},
-    wins, losses, last}
+    wins, losses, last,
+    town:{plots:{칸번호:{h, wall, roof, items:[[물건,x,z,방향]]}}},
+    learn:{stickers, logs:[{t,m,dom,skill,tier,id,ok,err,…}] (최근 400), diag:[…]}}   ← learn은 배움 숲만 씀
+- 학생 저장은 update()로: 섬 앱이 모르는 learn 칸을 덮어쓰지 않게
 /rooms/{4자리}  {state:'wait'|'play'|'end', created, host:{uid,name,deck,left},
                  guest:{...}, picks:{host:{1:{card,ok}},guest:{...}}}
 ```
@@ -125,6 +136,10 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - [x] 도감 100장 썸네일 → 한 프레임에 4장씩 나눠 렌더 (fillThumbs)
 - [x] 미니게임 중 3D 렌더 일시정지, 중간에 나가면 보상 없음
 - [x] 밤(19~6시) → 하늘·조명 바뀌고 별·등불, 낮 → 무지개·나비
+- [x] 배움 숲 iframe은 같은 출처만 메시지 받기(origin 검사), 부모 리포트 비밀번호 = 학생 PIN
+- [x] 집 자리(뒤 가운데 3×2칸)에는 물건 금지, 집을 바꾸면 그 칸 물건 정리
+- [x] 3D를 못 켜는 기기 → 마을 버튼 안내만
+- [x] 친구 마을은 읽기 전용
 
 ## 10. 작업 규칙
 - 코드는 항상 파일 전체로 수정, 상수는 levels.js에만

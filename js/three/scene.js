@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { buildMonster, animateMonster, part, toon, disposeGroup } from './monster.js';
 import { RARITY } from '../levels.js';
 import { decorate, machineBulbs, isNight } from './decor.js';
+import { createVillage } from './village.js';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -356,6 +357,9 @@ export async function initScene(canvas) {
     mode = 'home';
   }
 
+  // ---------- 몽몽 마을 ----------
+  const village = createVillage({ camera, canvas });
+
   // ---------- 입력 ----------
   let onEvent = null;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -391,6 +395,11 @@ export async function initScene(canvas) {
     if (!running) return;
     requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
+    if (mode === 'village') {
+      village.update(dt, clock.elapsedTime); updateBursts(dt);
+      renderer.render(village.scene, camera);
+      return;
+    }
     if (mode === 'battle') {
       for (const k of ['L', 'R']) if (fighters[k]) animateMonster(fighters[k], dt);
       updateBursts(dt);
@@ -426,6 +435,9 @@ export async function initScene(canvas) {
     physics: !!world,
     setResidents,
     gachaPull, gachaEnd, openCapsule, evolve, evolveEnd, night: isNight(),
+    village,
+    villageEnter() { mode = 'village'; village.setActive(true); camera.fov = 40; resize(); },
+    villageExit() { village.setActive(false); mode = 'home'; camera.position.copy(camHome.pos); camLook.copy(camHome.look); resize(); },
     battleStart() { mode = 'battle'; },
     battleSetup, battleClash,
     battleEnd() { mode = 'home'; battleSetup(null, null); camera.position.copy(camHome.pos); camLook.copy(camHome.look); },

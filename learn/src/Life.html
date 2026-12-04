@@ -1,0 +1,507 @@
+<script>
+/* =========================================================
+   생활 배움터 — 시계 보기 · 시간의 흐름 · 요일 · 달력 · 돈
+   핵심: 진짜 시계처럼 "긴 바늘을 돌리면 짧은 바늘이 따라 움직이는" 시계를 직접 돌려 보며 익히기
+   ========================================================= */
+Object.assign(SKILLS, {
+  T1: { dom: 'T', name: '몇 시', icon: '🕒', desc: '긴 바늘이 12 → 짧은 바늘을 읽어요' },
+  T2: { dom: 'T', name: '몇 시 30분', icon: '🕞', desc: '긴 바늘이 6 → 30분' },
+  T3: { dom: 'T', name: '5분 단위', icon: '🕓', desc: '숫자 하나에 5분씩 뛰어 세기' },
+  T4: { dom: 'T', name: '몇 시 몇 분', icon: '⏰', desc: '작은 눈금 1분까지 읽기' },
+  T5: { dom: 'T', name: '시계 맞추기', icon: '🖐️', desc: '바늘을 돌려 시각 만들기' },
+  T6: { dom: 'T', name: '시간의 흐름', icon: '⏳', desc: '1시간 뒤, 30분 전은 몇 시?' },
+  T7: { dom: 'T', name: '요일', icon: '📆', desc: '요일 순서 · 어제 · 오늘 · 내일' },
+  T8: { dom: 'T', name: '달력 읽기', icon: '🗓️', desc: '며칠은 무슨 요일? 일주일 뒤는?' },
+  T9: { dom: 'T', name: '동전 알기', icon: '🪙', desc: '10원 · 50원 · 100원 · 500원 · 1000원' },
+  T10: { dom: 'T', name: '돈 세기', icon: '💰', desc: '동전을 모아 얼마인지 세기' }
+});
+ORDER.T = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10'];
+DOM_NAME.T = '생활';
+
+Object.assign(ERR, {
+  HAND_SWAP: { name: '시침·분침 바꿔 읽음', lack: '짧은 바늘은 "시", 긴 바늘은 "분"이라는 구별', parent: '집 시계 앞에서 "짧은 바늘 어디 있어?"부터 묻기', kid: '짧은 바늘이 "시", 긴 바늘이 "분"이에요. 짧은 건 시, 긴 건 분!', kidSay: '짧은 바늘이 시, 긴 바늘이 분이에요. 짧은 건 시! 긴 건 분!' },
+  HOUR_NEXT: { name: '다음 시로 읽음 (4시 50분 → 5시 50분)', lack: '짧은 바늘이 두 숫자 사이면 지나온 숫자를 읽는다는 것', parent: '30분·50분일 때 짧은 바늘 위치를 함께 짚어 보기', kid: '짧은 바늘이 두 숫자 사이에 있으면, 이미 지나온 작은 숫자를 읽어요.', kidSay: '짧은 바늘이 두 숫자 사이에 있으면, 이미 지나온 작은 숫자를 읽어요.' },
+  MIN_AS_NUM: { name: '숫자를 그대로 분으로 읽음 (6 → 6분)', lack: '긴 바늘은 숫자 하나에 5분 (5씩 뛰어 세기)', parent: '시계 숫자 옆에 5, 10, 15… 스티커 붙이고 5씩 세기', kid: '긴 바늘은 숫자 하나에 5분! 1은 5분, 2는 10분, 6은 30분이에요.', kidSay: '긴 바늘은 숫자 하나에 5분! 1은 5분, 2는 10분, 6은 30분이에요.' },
+  MIN_IGNORE: { name: '정각과 30분 헷갈림', lack: '긴 바늘이 12면 정각, 6이면 30분', parent: '"긴 바늘이 맨 위야, 맨 아래야?" 묻기', kid: '긴 바늘이 12(맨 위)에 있으면 정각, 6(맨 아래)에 있으면 30분이에요.', kidSay: '긴 바늘이 맨 위 12에 있으면 정각, 맨 아래 6에 있으면 30분이에요.' },
+  MIN_OFF5: { name: '분을 5분 차이로 읽음', lack: '12부터 5씩 정확히 뛰어 세기', parent: '손가락으로 12부터 5, 10, 15 짚어 세기', kid: '12부터 긴 바늘까지 5, 10, 15… 손가락으로 짚으며 세요.', kidSay: '12부터 긴 바늘까지 5, 10, 15. 손가락으로 짚으며 세요.' },
+  MIN_OFF1: { name: '작은 눈금(1분) 세기 실수', lack: '큰 눈금은 5분, 작은 눈금은 1분', parent: '가까운 큰 숫자까지 5씩 센 뒤 작은 눈금 하나씩 세기', kid: '가까운 큰 숫자까지 5분씩 세고, 작은 눈금은 1분씩 더 세요.', kidSay: '가까운 큰 숫자까지 5분씩 세고, 작은 눈금은 1분씩 더 세요.' },
+  HOUR_SET: { name: '짧은 바늘 맞추기 실수', lack: '짧은 바늘로 "시"를 나타내기', parent: '모형 시계로 "3시 만들어 볼래?" 놀이', kid: '짧은 바늘을 "몇 시" 숫자에 맞춰요. 30분이면 그 숫자와 다음 숫자 사이에 와요.', kidSay: '짧은 바늘을 몇 시 숫자에 맞춰요. 30분이면 그 숫자와 다음 숫자 사이에 와요.' },
+  MIN_SET: { name: '긴 바늘 맞추기 실수', lack: '분을 긴 바늘 위치로 나타내기', parent: '"15분은 숫자 몇?" 거꾸로 묻기', kid: '긴 바늘을 5분씩 세며 돌려요. 15분은 3, 30분은 6, 45분은 9!', kidSay: '긴 바늘을 5분씩 세며 돌려요. 15분은 3, 30분은 6, 45분은 9!' },
+  TIME_DIR: { name: '"전"과 "뒤" 헷갈림', lack: '"뒤·후"는 시간이 흐른 다음, "전"은 그 이전', parent: '"밥 먹기 30분 전엔 뭐 해?" 생활 속 대화', kid: '"뒤"는 바늘이 도는 쪽으로 앞으로! "전"은 거꾸로 돌려요.', kidSay: '뒤는 바늘이 도는 쪽으로 앞으로! 전은 거꾸로 돌려요.' },
+  TIME_OFF: { name: '시간 계산 실수', lack: '1시간 = 60분 = 긴 바늘 한 바퀴', parent: '타이머 켜 두고 긴 바늘이 한 바퀴 도는 것 보기', kid: '긴 바늘이 한 바퀴 돌면 1시간, 반 바퀴면 30분이에요.', kidSay: '긴 바늘이 한 바퀴 돌면 1시간, 반 바퀴면 30분이에요.' },
+  DAY_ORDER: { name: '요일 순서', lack: '일·월·화·수·목·금·토 순서', parent: '요일 노래, 달력에 매일 스티커 붙이기', kid: '일, 월, 화, 수, 목, 금, 토! 노래로 불러요.', kidSay: '일, 월, 화, 수, 목, 금, 토! 노래로 불러요.' },
+  CAL_COL: { name: '달력 — 요일 칸 잘못 봄', lack: '같은 세로줄은 같은 요일', parent: '달력에서 날짜 찾고 손가락으로 위로 쭉 올라가기', kid: '날짜에서 손가락으로 위로 쭉 올라가면 요일이 있어요.', kidSay: '날짜에서 손가락으로 위로 쭉 올라가면 요일이 있어요.' },
+  CAL_ROW: { name: '달력 — 일주일(7일) 계산', lack: '한 줄 아래 = 7일 뒤', parent: '"다음 주 같은 요일은 며칠?" 달력에서 찾기', kid: '달력은 한 줄 아래로 내려가면 7일 뒤예요.', kidSay: '달력은 한 줄 아래로 내려가면 7일 뒤예요.' },
+  COIN_VALUE: { name: '동전 값 헷갈림', lack: '동전에 적힌 숫자가 그 돈의 값', parent: '진짜 동전으로 가게 놀이', kid: '동전에 적힌 숫자가 그 돈의 값이에요. 크기보다 숫자를 봐요.', kidSay: '동전에 적힌 숫자가 그 돈의 값이에요. 크기보다 숫자를 봐요.' },
+  COIN_COUNT: { name: '동전 개수를 값으로 셈', lack: '동전 개수와 금액은 다르다는 것', parent: '"100원 2개는 얼마?" 개수와 금액 구별하기', kid: '동전 개수가 아니라 적힌 값을 더해요. 100원 2개는 200원!', kidSay: '동전 개수가 아니라 적힌 값을 더해요. 100원 2개는 200원!' },
+  MONEY_OFF: { name: '돈 세기 실수', lack: '큰 돈부터 차례로 더하기', parent: '큰 동전부터 줄 세우고 세기', kid: '큰 돈부터 세요. 100, 200, 그다음 10씩 210, 220…', kidSay: '큰 돈부터 세요. 백, 이백, 그다음 십씩 이백십, 이백이십.' }
+});
+
+/* ---------- 시각 도구 ---------- */
+const HOUR_KO = ['열두', '한', '두', '세', '네', '다섯', '여섯', '일곱', '여덟', '아홉', '열', '열한', '열두'];
+const normH = h => ((h - 1) % 12 + 12) % 12 + 1;
+const timeText = (h, m) => h + '시' + (m ? ' ' + m + '분' : '');
+const timeSay = (h, m) => HOUR_KO[h] + ' 시' + (m ? ' ' + sinoNum(m) + ' 분' : '');
+const tKey = (h, m) => h + ':' + m;
+const tParse = v => { const a = String(v).split(':'); return { h: +a[0], m: +a[1] }; };
+function addMin(h, m, d) {
+  let t = ((h % 12) * 60 + m + d) % 720; if (t < 0) t += 720;
+  return { h: Math.floor(t / 60) || 12, m: t % 60 };
+}
+
+/** 시계 SVG: 짧은 바늘(시침)은 주황, 긴 바늘(분침)은 남색. labels5 = 바깥에 5분 숫자 */
+function clockSVG(h, m, o) {
+  o = o || {};
+  const S = o.size || 280, c = S / 2;
+  const R = o.labels5 ? S / 2 - S * 0.11 : S / 2 - 6;
+  const pt = (deg, r) => ({ x: c + r * Math.sin(deg * Math.PI / 180), y: c - r * Math.cos(deg * Math.PI / 180) });
+  let s = '<svg viewBox="0 0 ' + S + ' ' + S + '" width="' + S + '" height="' + S + '" style="max-width:100%;height:auto;display:block;margin:0 auto">';
+  s += '<circle cx="' + c + '" cy="' + c + '" r="' + R + '" fill="#fff" stroke="#1C2B3A" stroke-width="' + (S * 0.022) + '"/>';
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0, a = pt(i * 6, R * 0.97), b = pt(i * 6, R * (big ? 0.86 : 0.92));
+    s += '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + (big ? '#1C2B3A' : '#9AA8B6') + '" stroke-width="' + (big ? S * 0.012 : S * 0.006) + '" stroke-linecap="round"/>';
+  }
+  for (let n = 1; n <= 12; n++) {
+    const p = pt(n * 30, R * 0.72);
+    s += '<text x="' + p.x + '" y="' + p.y + '" text-anchor="middle" dominant-baseline="central" font-size="' + (S * 0.1) + '" font-weight="800" fill="#1C2B3A" font-family="Pretendard Variable, Pretendard, -apple-system, sans-serif">' + n + '</text>';
+  }
+  if (o.labels5) {
+    for (let n = 1; n <= 12; n++) {
+      const p = pt(n * 30, R + S * 0.065);
+      s += '<text x="' + p.x + '" y="' + p.y + '" text-anchor="middle" dominant-baseline="central" font-size="' + (S * 0.052) + '" font-weight="800" fill="#2F6FED" font-family="Pretendard Variable, Pretendard, sans-serif">' + (n * 5 === 60 ? '0' : n * 5) + '</text>';
+    }
+  }
+  const ha = (h % 12) * 30 + m * 0.5, ma = m * 6;
+  const hp = pt(ha, R * 0.5), mp = pt(ma, R * 0.8);
+  s += '<line x1="' + c + '" y1="' + c + '" x2="' + mp.x + '" y2="' + mp.y + '" stroke="#1C4FB8" stroke-width="' + (S * 0.024) + '" stroke-linecap="round"/>';
+  s += '<line x1="' + c + '" y1="' + c + '" x2="' + hp.x + '" y2="' + hp.y + '" stroke="#E5671E" stroke-width="' + (S * 0.042) + '" stroke-linecap="round"/>';
+  if (o.handles) {
+    s += '<circle cx="' + mp.x + '" cy="' + mp.y + '" r="' + (S * 0.04) + '" fill="#1C4FB8" opacity=".9"/>';
+    s += '<circle cx="' + hp.x + '" cy="' + hp.y + '" r="' + (S * 0.045) + '" fill="#E5671E" opacity=".9"/>';
+  }
+  s += '<circle cx="' + c + '" cy="' + c + '" r="' + (S * 0.03) + '" fill="#1C2B3A"/></svg>';
+  return s;
+}
+
+/**
+ * 돌리는 시계: 긴 바늘을 돌리면 짧은 바늘이 함께 움직임(진짜 시계처럼).
+ * 가운데 쪽을 잡고 돌리면 짧은 바늘만 움직임.
+ */
+const Dial = {
+  st: null,
+  mount(id, state, opt) {
+    const box = $('#' + id); if (!box) return;
+    this.st = { id: id, h: state.h, m: state.m, step: opt.step || 5, size: opt.size || 300, labels5: !!opt.labels5, onChange: opt.onChange, onEnd: opt.onEnd, mode: null, lastM: state.m };
+    this.draw();
+    const angleOf = e => {
+      const r = box.getBoundingClientRect(), x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+      let a = Math.atan2(x, -y) * 180 / Math.PI; if (a < 0) a += 360;
+      return { a: a, d: Math.hypot(x, y) / (r.width / 2) };
+    };
+    box.style.touchAction = 'none';
+    box.onpointerdown = e => {
+      e.preventDefault(); box.setPointerCapture && box.setPointerCapture(e.pointerId);
+      const g = angleOf(e);
+      this.st.mode = g.d < 0.5 ? 'hour' : 'minute';
+      this.move(g.a);
+    };
+    box.onpointermove = e => { if (!this.st || !this.st.mode) return; e.preventDefault(); this.move(angleOf(e).a); };
+    box.onpointerup = box.onpointercancel = () => { if (!this.st || !this.st.mode) return; this.st.mode = null; if (this.st.onEnd) this.st.onEnd(this.st.h, this.st.m); };
+  },
+  move(a) {
+    const s = this.st;
+    if (s.mode === 'minute') {
+      let m = Math.round(a / 6 / s.step) * s.step % 60;
+      if (s.lastM >= 45 && m <= 15) s.h = normH(s.h + 1);
+      else if (s.lastM <= 15 && m >= 45) s.h = normH(s.h - 1);
+      s.m = m; s.lastM = m;
+    } else {
+      s.h = normH(Math.round((a - s.m * 0.5) / 30) || 12);
+    }
+    this.draw();
+    if (s.onChange) s.onChange(s.h, s.m);
+  },
+  set(h, m) { if (!this.st) return; this.st.h = h; this.st.m = m; this.st.lastM = m; this.draw(); },
+  draw() { const s = this.st, box = $('#' + s.id); if (box) box.innerHTML = clockSVG(s.h, s.m, { size: s.size, labels5: s.labels5, handles: true }); }
+};
+
+/* ---------- 시각 읽기 문제 (T1~T4) ---------- */
+function clockHint(h, m, err) {
+  const e = errInfo(err);
+  const minPart = m ? '긴 바늘은 ' + (m % 5 === 0 ? '숫자 ' + (m / 5 || 12) + ' → ' + m + '분' : m + '분') : '긴 바늘이 12 → 정각';
+  return {
+    html: clockSVG(h, m, { size: 240, labels5: true }) + '<p class="lead">짧은 바늘은 <b>' + h + '</b>' + (m ? '과 ' + (normH(h + 1)) + ' 사이 → ' + h + '시' : ' → ' + h + '시') + ' · ' + minPart + '</p><p class="lead">' + e.kid + '</p>',
+    say: '짧은 바늘은 ' + HOUR_KO[h] + ' 시. ' + (m ? '긴 바늘은 ' + sinoNum(m) + ' 분.' : '긴 바늘이 12에 있으니 정각.') + ' ' + timeSay(h, m) + '이에요. ' + e.kidSay
+  };
+}
+/** 오답 후보: 각 오류유형에 해당하는 "틀린 시각" */
+function clockWrongs(h, m) {
+  const next = normH(h + 1), w = [];
+  if (m === 0) {
+    if (h !== 12) w.push({ v: tKey(12, h * 5 % 60), err: 'HAND_SWAP' });
+    w.push({ v: tKey(h, 30), err: 'MIN_IGNORE' });
+    w.push({ v: tKey(normH(h + pick([1, -1])), 0), err: 'TIME_OFF' });
+    w.push({ v: tKey(next, 0), err: 'TIME_OFF' });
+  } else {
+    w.push({ v: tKey(next, m), err: 'HOUR_NEXT' });
+    if (m % 5 === 0 && m / 5 !== m) w.push({ v: tKey(h, m / 5), err: 'MIN_AS_NUM' });
+    if (m === 30) w.push({ v: tKey(h, 0), err: 'MIN_IGNORE' });
+    if (m % 5 === 0) w.push({ v: tKey(m / 5 || 12, (h * 5) % 60), err: 'HAND_SWAP' });
+    if (m % 5 === 0 && m !== 30) w.push({ v: tKey(h, (m + pick([5, 55])) % 60), err: 'MIN_OFF5' });
+    if (m % 5 !== 0) { w.push({ v: tKey(h, m + pick([1, -1])), err: 'MIN_OFF1' }); w.push({ v: tKey(h, (m + 5) % 60), err: 'MIN_OFF5' }); }
+  }
+  return w.filter(x => { const t = tParse(x.v); return t.h >= 1 && t.h <= 12 && t.m >= 0 && t.m < 60 && x.v !== tKey(h, m); });
+}
+function clockReadQ(p, prompts) {
+  const h = p.h, m = p.m, ans = tKey(h, m);
+  const wr = shuffle(clockWrongs(h, m));
+  const order = ['HOUR_NEXT', 'MIN_AS_NUM', 'HAND_SWAP', 'MIN_IGNORE', 'MIN_OFF5', 'MIN_OFF1', 'TIME_OFF'];
+  wr.sort((a, b) => order.indexOf(a.err) - order.indexOf(b.err));
+  const ch = buildChoices(ans, wr, () => { const t = addMin(h, m, pick([-60, 60, 120])); return { v: tKey(t.h, t.m), err: 'TIME_OFF' }; });
+  const labels5 = p.t === 1;
+  if (p.f === 'pick') {
+    return {
+      prompt: '<b>' + timeText(h, m) + '</b>' + (m ? '을' : '를') + ' 나타내는 시계는?', say: timeSay(h, m) + '를 나타내는 시계를 찾아요.',
+      choices: ch, answer: ans,
+      label: v => { const t = tParse(v); return clockSVG(t.h, t.m, { size: 150 }); },
+      hint: c => clockHint(h, m, c.err)
+    };
+  }
+  return {
+    prompt: '몇 시' + (m ? ' 몇 분' : '') + '일까요?', say: prompts || ('시계를 보고 몇 시' + (m ? ' 몇 분' : '') + '인지 골라요.'),
+    visual: clockSVG(h, m, { size: 280, labels5: labels5 }),
+    choices: ch, answer: ans,
+    label: v => { const t = tParse(v); return '<span class="word">' + timeText(t.h, t.m) + '</span>'; },
+    hint: c => clockHint(h, m, c.err)
+  };
+}
+GEN.T1 = { rand(t) { return { t: t, h: rnd(1, 12), m: 0, f: t >= 2 && Math.random() < 0.4 ? 'pick' : 'read' }; }, make: p => clockReadQ(p) };
+GEN.T2 = { rand(t) { const half = t === 1 ? true : Math.random() < 0.7; return { t: t, h: rnd(1, 12), m: half ? 30 : 0, f: t >= 2 && Math.random() < 0.4 ? 'pick' : 'read' }; }, make: p => clockReadQ(p) };
+GEN.T3 = {
+  rand(t, f) {
+    const opts = t === 1 ? [15, 45, 20, 40, 10, 50] : [5, 10, 15, 20, 25, 35, 40, 45, 50, 55];
+    let m = pick(opts);
+    if (f === 'HOUR_NEXT') m = pick([40, 45, 50, 55]);
+    return { t: t, h: rnd(1, 12), m: m, f: t >= 2 && Math.random() < 0.35 ? 'pick' : 'read' };
+  },
+  make: p => clockReadQ(p)
+};
+GEN.T4 = {
+  rand(t) {
+    let m;
+    if (t === 1) m = pick([5, 10, 20, 25, 35, 40, 50, 55]) + pick([1, -1, 2]);
+    else m = rnd(1, 59);
+    if (m % 5 === 0) m += 1;
+    return { t: t, h: rnd(1, 12), m: Math.min(59, Math.max(1, m)), f: t >= 3 && Math.random() < 0.35 ? 'pick' : 'read' };
+  },
+  make: p => { const q = clockReadQ(p); if (p.t <= 2 && p.f !== 'pick') q.visual = clockSVG(p.h, p.m, { size: 300, labels5: true }); return q; }
+};
+
+/* ---------- 시계 맞추기 (T5) ---------- */
+GEN.T5 = {
+  rand(t) {
+    const m = t === 1 ? 0 : (t === 2 ? pick([0, 30, 30]) : pick([5, 10, 15, 20, 25, 35, 40, 45, 50, 55]));
+    let h = rnd(1, 12); if (h === 12 && m === 0) h = rnd(1, 11);
+    return { t: t, h: h, m: m };
+  },
+  make(p) {
+    const th = p.h, tm = p.m;
+    const q = {
+      type: 'custom', full: true, prompt: '<b>' + timeText(th, tm) + '</b>' + (tm ? '을' : '를') + ' 만들어요',
+      say: timeSay(th, tm) + '를 만들어 봐요. 긴 바늘을 돌리면 짧은 바늘이 따라와요.',
+      errs: ['HOUR_SET', 'MIN_SET', 'HAND_SWAP'], answer: tKey(th, tm),
+      body: () => '<div id="setDial" style="width:320px;max-width:100%;margin:0 auto;cursor:grab"></div>' +
+        '<div class="prompt" id="setRead" style="margin-top:6px">12시</div>' +
+        '<p class="muted" style="font-size:15px">바깥쪽을 잡고 돌리면 긴 바늘, 가운데 가까이를 잡으면 짧은 바늘이 움직여요.</p>' +
+        '<div class="foot" style="margin-top:6px"><button class="key ok big" onclick="setClockDone()">다 맞췄어요</button></div>',
+      mount: () => {
+        Dial.mount('setDial', { h: 12, m: 0 }, {
+          step: 5, size: 320, labels5: p.t <= 2,
+          onChange: (h, m) => setHTML('setRead', timeText(h, m)),
+          onEnd: (h, m) => { if (S && S.mode !== 'diag') Voice.say(timeSay(h, m)); }
+        });
+      },
+      reset: () => { },
+      reveal: () => showModal('<span class="flag">이렇게 만들어요</span>' + clockSVG(th, tm, { size: 260, labels5: true })),
+      hint: c => clockHint(th, tm, c.err)
+    };
+    return q;
+  }
+};
+function setClockDone() {
+  const q = S.q, s = Dial.st, t = tParse(q.answer);
+  if (!s) return;
+  const okH = s.h === t.h, okM = s.m === t.m;
+  let err = null;
+  if (!(okH && okM)) {
+    if (okM) err = 'HOUR_SET';
+    else if (okH) err = 'MIN_SET';
+    else if (s.h === (t.m / 5 || 12) && s.m === (t.h * 5) % 60) err = 'HAND_SWAP';
+    else err = 'MIN_SET';
+  }
+  handleAnswer(okH && okM, err, timeText(s.h, s.m), -1);
+}
+
+/* ---------- 시간의 흐름 (T6) ---------- */
+const durText = d => { const a = Math.abs(d), hh = Math.floor(a / 60), mm = a % 60; return (hh ? hh + '시간' : '') + (hh && mm ? ' ' : '') + (mm ? mm + '분' : ''); };
+const durSay = d => { const a = Math.abs(d), hh = Math.floor(a / 60), mm = a % 60; return (hh ? HOUR_KO[hh] + ' 시간' : '') + (hh && mm ? ' ' : '') + (mm ? sinoNum(mm) + ' 분' : ''); };
+GEN.T6 = {
+  rand(t, f) {
+    const d = t === 1 ? pick([60, 60, 120]) : (t === 2 ? pick([30, -60, 60, 30, -30]) : pick([90, 150, -90, 120, -120]));
+    const m = t === 1 ? 0 : pick([0, 30]);
+    return { t: t, h: rnd(1, 12), m: m, d: f === 'TIME_DIR' ? -Math.abs(d) : d };
+  },
+  make(p) {
+    const now = { h: p.h, m: p.m }, res = addMin(p.h, p.m, p.d), opp = addMin(p.h, p.m, -p.d);
+    const off1 = addMin(res.h, res.m, 60), off2 = addMin(res.h, res.m, -30);
+    const word = p.d > 0 ? '뒤' : '전';
+    const cands = [{ v: tKey(opp.h, opp.m), err: 'TIME_DIR' }, { v: tKey(off1.h, off1.m), err: 'TIME_OFF' }, { v: tKey(off2.h, off2.m), err: 'TIME_OFF' }];
+    return {
+      prompt: '지금은 <b>' + timeText(now.h, now.m) + '</b>. <b>' + durText(p.d) + ' ' + word + '</b>는 몇 시일까요?',
+      say: '지금은 ' + timeSay(now.h, now.m) + '예요. ' + durSay(p.d) + ' ' + word + '는 몇 시일까요?',
+      visual: clockSVG(now.h, now.m, { size: 230 }),
+      choices: buildChoices(tKey(res.h, res.m), cands, null), answer: tKey(res.h, res.m),
+      label: v => { const t = tParse(v); return '<span class="word">' + timeText(t.h, t.m) + '</span>'; },
+      hint: c => {
+        const e = errInfo(c.err);
+        return {
+          html: '<div style="display:flex;gap:16px;align-items:center;justify-content:center;flex-wrap:wrap"><div>' + clockSVG(now.h, now.m, { size: 170 }) + '<p class="muted">지금</p></div><span class="op">' + (p.d > 0 ? '→' : '←') + '</span><div>' + clockSVG(res.h, res.m, { size: 170 }) + '<p class="muted">' + durText(p.d) + ' ' + word + '</p></div></div><p class="lead">' + e.kid + '</p>',
+          say: timeSay(now.h, now.m) + '에서 ' + durSay(p.d) + ' ' + word + '는 ' + timeSay(res.h, res.m) + '. ' + e.kidSay
+        };
+      }
+    };
+  }
+};
+
+/* ---------- 요일 (T7) ---------- */
+const DAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const dayName = i => DAYS[((i % 7) + 7) % 7] + '요일';
+const weekStrip = hl => '<div class="week">' + DAYS.map((d, i) => '<span class="' + (hl && hl[i] ? hl[i] : '') + (i === 0 ? ' sun' : '') + (i === 6 ? ' sat' : '') + '">' + d + '</span>').join('') + '</div>';
+GEN.T7 = {
+  rand(t, f) {
+    const k = t === 1 ? 'next' : (t === 2 ? pick(['prev', 'tomorrow', 'yesterday']) : pick(['moreo', 'jeoggeje', 'tomorrow', 'yesterday']));
+    return { t: t, d: rnd(0, 6), k: f === 'TIME_DIR' ? pick(['yesterday', 'tomorrow']) : k };
+  },
+  make(p) {
+    const K = {
+      next: { off: 1, q: dayName(p.d) + ' 다음은 무슨 요일일까요?' },
+      prev: { off: -1, q: dayName(p.d) + ' 바로 전은 무슨 요일일까요?' },
+      tomorrow: { off: 1, q: '오늘이 ' + dayName(p.d) + '이면 내일은?' },
+      yesterday: { off: -1, q: '오늘이 ' + dayName(p.d) + '이면 어제는?' },
+      moreo: { off: 2, q: '오늘이 ' + dayName(p.d) + '이면 모레(내일의 다음 날)는?' },
+      jeoggeje: { off: -2, q: '오늘이 ' + dayName(p.d) + '이면 그저께(어제의 전날)는?' }
+    }[p.k];
+    const ans = dayName(p.d + K.off);
+    const cands = [{ v: dayName(p.d - K.off), err: 'TIME_DIR' }, { v: dayName(p.d + K.off + 1), err: 'DAY_ORDER' }, { v: dayName(p.d + K.off - 1), err: 'DAY_ORDER' }, { v: dayName(p.d), err: 'DAY_ORDER' }];
+    const hl = {}; hl[p.d] = 'on';
+    return {
+      prompt: K.q, say: K.q.replace('(내일의 다음 날)', '').replace('(어제의 전날)', ''),
+      visual: p.t === 1 ? weekStrip(hl) : '<div class="bigpic">📆</div>',
+      choices: buildChoices(ans, cands, null), answer: ans, label: L.word,
+      hint: c => {
+        const e = errInfo(c.err), h2 = {}; h2[p.d] = 'on'; h2[((p.d + K.off) % 7 + 7) % 7] = 'ans';
+        return { html: weekStrip(h2) + '<p class="lead">' + dayName(p.d) + '에서 ' + (K.off > 0 ? '오른쪽으로 ' : '왼쪽으로 ') + Math.abs(K.off) + '칸 → <b>' + ans + '</b></p><p class="lead">' + e.kid + '</p>', say: dayName(p.d) + '에서 ' + Math.abs(K.off) + '칸 가면 ' + ans + '. ' + e.kidSay };
+      }
+    };
+  }
+};
+
+/* ---------- 달력 (T8) ---------- */
+const MONTH_DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+function calHTML(mon, start, marks) {
+  marks = marks || {};
+  const n = MONTH_DAYS[mon - 1];
+  let h = '<div class="cal"><div class="cal-title">' + mon + '월</div><div class="cal-grid">' + DAYS.map((d, i) => '<b class="' + (i === 0 ? 'sun' : '') + (i === 6 ? 'sat' : '') + (marks.col === i ? ' on' : '') + '">' + d + '</b>').join('');
+  for (let i = 0; i < start; i++) h += '<span></span>';
+  for (let d = 1; d <= n; d++) {
+    const col = (start + d - 1) % 7;
+    h += '<span class="' + (col === 0 ? 'sun' : '') + (col === 6 ? ' sat' : '') + (marks[d] ? ' ' + marks[d] : '') + '">' + d + '</span>';
+  }
+  return h + '</div></div>';
+}
+const ORD_KO = ['', '첫째', '둘째', '셋째', '넷째'];
+GEN.T8 = {
+  rand(t) {
+    const mon = rnd(1, 12), start = rnd(0, 6), n = MONTH_DAYS[mon - 1];
+    if (t === 1) return { t: t, k: 'dow', mon: mon, s: start, d: rnd(1, n) };
+    if (t === 2) return { t: t, k: 'nth', mon: mon, s: start, w: rnd(0, 6), nth: rnd(1, 3) };
+    return { t: t, k: 'week', mon: mon, s: start, d: rnd(1, n - 7) };
+  },
+  make(p) {
+    const colOf = d => (p.s + d - 1) % 7;
+    if (p.k === 'dow') {
+      const col = colOf(p.d), ans = dayName(col), mk = {}; mk[p.d] = 'on';
+      return {
+        prompt: '<b>' + p.mon + '월 ' + p.d + '일</b>은 무슨 요일일까요?', say: p.mon + '월 ' + sinoNum(p.d) + '일은 무슨 요일일까요?',
+        visual: calHTML(p.mon, p.s, mk),
+        choices: buildChoices(ans, [{ v: dayName(col + 1), err: 'CAL_COL' }, { v: dayName(col - 1), err: 'CAL_COL' }, { v: dayName(col + 3), err: 'DAY_ORDER' }], null), answer: ans, label: L.word,
+        hint: c => { const m2 = { col: col }; m2[p.d] = 'ans'; return { html: calHTML(p.mon, p.s, m2) + '<p class="lead">' + p.d + '일에서 위로 쭉 → <b>' + ans + '</b></p><p class="lead">' + errInfo(c.err).kid + '</p>', say: sinoNum(p.d) + '일에서 위로 쭉 올라가면 ' + ans + '. ' + errInfo(c.err).kidSay }; }
+      };
+    }
+    if (p.k === 'nth') {
+      const first = ((p.w - p.s + 7) % 7) + 1, ans = first + (p.nth - 1) * 7;
+      const cands = [{ v: ans + 7, err: 'CAL_ROW' }, { v: ans - 7, err: 'CAL_ROW' }, { v: ans + 1, err: 'CAL_COL' }, { v: ans - 1, err: 'CAL_COL' }].filter(c => c.v >= 1 && c.v <= MONTH_DAYS[p.mon - 1]);
+      return {
+        prompt: p.mon + '월의 <b>' + ORD_KO[p.nth] + ' ' + dayName(p.w) + '</b>은 며칠일까요?', say: p.mon + '월의 ' + ORD_KO[p.nth] + ' ' + dayName(p.w) + '은 며칠일까요?',
+        visual: calHTML(p.mon, p.s, {}),
+        choices: buildChoices(ans, cands, () => ({ v: rnd(1, 28), err: 'CAL_COL' })), answer: ans, label: v => '<span class="num">' + v + '</span><span class="cap">일</span>',
+        hint: c => { const m2 = { col: p.w }; m2[ans] = 'ans'; return { html: calHTML(p.mon, p.s, m2) + '<p class="lead">' + dayName(p.w) + ' 줄을 위에서부터 ' + ORD_KO[p.nth] + ' → <b>' + ans + '일</b></p><p class="lead">' + errInfo(c.err).kid + '</p>', say: dayName(p.w) + ' 줄을 위에서부터 세면 ' + ORD_KO[p.nth] + '는 ' + sinoNum(ans) + '일. ' + errInfo(c.err).kidSay }; }
+      };
+    }
+    const ans = p.d + 7, mk = {}; mk[p.d] = 'on';
+    const cands = [{ v: p.d + 1, err: 'CAL_ROW' }, { v: p.d + 6, err: 'CAL_COL' }, { v: p.d + 8, err: 'CAL_COL' }, { v: p.d - 7, err: 'TIME_DIR' }].filter(c => c.v >= 1);
+    return {
+      prompt: '<b>' + p.mon + '월 ' + p.d + '일</b>부터 일주일 뒤는 며칠일까요?', say: p.mon + '월 ' + sinoNum(p.d) + '일부터 일주일 뒤는 며칠일까요?',
+      visual: calHTML(p.mon, p.s, mk),
+      choices: buildChoices(ans, cands, null), answer: ans, label: v => '<span class="num">' + v + '</span><span class="cap">일</span>',
+      hint: c => { const m2 = {}; m2[p.d] = 'on'; m2[ans] = 'ans'; return { html: calHTML(p.mon, p.s, m2) + '<p class="lead">일주일은 7일, 한 줄 아래! ' + p.d + ' + 7 = <b>' + ans + '</b></p><p class="lead">' + errInfo(c.err).kid + '</p>', say: '일주일은 7일, 한 줄 아래예요. ' + sinoNum(p.d) + '일에서 일주일 뒤는 ' + sinoNum(ans) + '일. ' + errInfo(c.err).kidSay }; }
+    };
+  }
+};
+
+/* ---------- 돈 (T9, T10) ---------- */
+const MONEY = [10, 50, 100, 500, 1000, 5000];
+function coinHTML(v, sz) {
+  sz = sz || 1;
+  if (v >= 1000) {
+    const col = v === 1000 ? '#8EC1EE' : '#F6C08A';
+    return '<span class="bill" style="background:' + col + ';transform:scale(' + sz + ')">' + v + '원</span>';
+  }
+  const d = { 10: 54, 50: 58, 100: 64, 500: 74 }[v] * sz;
+  const bg = v === 10 ? 'radial-gradient(circle at 35% 30%,#F3C79A,#C98A55)' : 'radial-gradient(circle at 35% 30%,#F4F6F8,#AAB4BF)';
+  return '<span class="coin" style="width:' + d + 'px;height:' + d + 'px;background:' + bg + ';font-size:' + Math.round(d * 0.3) + 'px">' + v + '</span>';
+}
+const moneyRow = list => '<div class="money">' + list.map(v => coinHTML(v)).join('') + '</div>';
+const wonSay = n => sinoNum1000(n) + ' 원';
+function sinoNum1000(n) {
+  if (n === 0) return '영';
+  const th = Math.floor(n / 1000), hu = Math.floor(n % 1000 / 100), rest = n % 100;
+  return (th ? (th > 1 ? SINO[th] : '') + '천' : '') + (hu ? (hu > 1 ? SINO[hu] : '') + '백' : '') + (rest ? sinoNum(rest) : '');
+}
+GEN.T9 = {
+  rand(t) {
+    if (t === 1) return { t: t, k: 'find', v: pick([10, 50, 100, 500]) };
+    if (t === 2) return { t: t, k: 'more', a: pick([100, 500]), n: rnd(3, 6) };
+    return { t: t, k: 'howmany', big: pick([100, 500, 1000]), small: 0 };
+  },
+  make(p) {
+    if (p.k === 'find') {
+      const others = [10, 50, 100, 500].filter(x => x !== p.v).map(x => ({ v: x, err: 'COIN_VALUE' }));
+      return {
+        prompt: '<b>' + p.v + '원</b>짜리 동전은 어느 것일까요?', say: wonSay(p.v) + '짜리 동전을 찾아요.',
+        choices: buildChoices(p.v, others, null), answer: p.v, label: v => coinHTML(v, 1.2),
+        hint: c => ({ html: '<div class="money">' + [10, 50, 100, 500].map(v => '<div style="text-align:center">' + coinHTML(v, 1.1) + '<p class="muted">' + v + '원</p></div>').join('') + '</div><p class="lead">' + errInfo('COIN_VALUE').kid + '</p>', say: errInfo('COIN_VALUE').kidSay })
+      };
+    }
+    if (p.k === 'more') {
+      // 개수는 많지만 값은 작은 쪽 vs 개수는 적지만 값이 큰 쪽
+      const small = p.a === 100 ? 10 : 100, many = p.n, A = { v: p.a, n: 1 }, B = { v: small, n: many };
+      const ans = A.v * A.n >= B.v * B.n ? 'A' : 'B';
+      const sideHTML = s => moneyRow(rep(s.n, s.v));
+      return {
+        layout: 'two', prompt: '어느 쪽이 <b>더 많은 돈</b>일까요?', say: '어느 쪽이 더 많은 돈일까요? 동전 개수가 아니라 값을 봐요.',
+        choices: [{ v: 'A', err: ans === 'A' ? null : 'COIN_COUNT' }, { v: 'B', err: ans === 'B' ? null : 'COIN_COUNT' }], answer: ans,
+        label: v => sideHTML(v === 'A' ? A : B),
+        hint: () => ({ html: '<p class="lead">' + A.v + '원 ' + A.n + '개 = <b>' + A.v * A.n + '원</b><br>' + B.v + '원 ' + B.n + '개 = <b>' + B.v * B.n + '원</b></p><p class="lead">' + errInfo('COIN_COUNT').kid + '</p>', say: errInfo('COIN_COUNT').kidSay })
+      };
+    }
+    const unit = p.big === 100 ? 10 : 100, ans = p.big / unit;
+    return {
+      prompt: '<b>' + p.big + '원</b>은 ' + unit + '원짜리 몇 개와 같을까요?', say: wonSay(p.big) + '은 ' + wonSay(unit) + '짜리 몇 개와 같을까요?',
+      visual: '<div class="money">' + coinHTML(p.big, 1.3) + '<span class="op">=</span>' + coinHTML(unit) + '<span class="op">× ?</span></div>',
+      choices: buildChoices(ans, [{ v: p.big, err: 'COIN_VALUE' }, { v: ans * 10, err: 'COIN_VALUE' }, { v: ans + 1, err: 'MONEY_OFF' }, { v: ans - 1, err: 'MONEY_OFF' }].filter(c => c.v > 0), null), answer: ans,
+      label: v => '<span class="num">' + v + '</span><span class="cap">개</span>',
+      hint: c => ({ html: '<p class="lead">' + unit + '원씩 세어요: ' + range(1, Math.min(ans, 10)).map(i => i * unit).join(', ') + ' → <b>' + ans + '개</b></p><p class="lead">' + errInfo(c.err).kid + '</p>', say: sinoNum1000(unit) + '씩 ' + sinoNum(ans) + '번 세면 ' + wonSay(p.big) + '. ' + errInfo(c.err).kidSay })
+    };
+  }
+};
+GEN.T10 = {
+  rand(t) {
+    if (t === 1) return { t: t, c: { 10: rnd(2, 9) } };
+    if (t === 2) return { t: t, c: { 100: rnd(1, 4), 10: rnd(1, 6) } };
+    return { t: t, c: { 500: rnd(0, 1), 100: rnd(1, 3), 50: rnd(0, 1), 10: rnd(1, 4) } };
+  },
+  make(p) {
+    const list = [];
+    [500, 100, 50, 10].forEach(v => { for (let i = 0; i < (p.c[v] || 0); i++) list.push(v); });
+    const total = list.reduce((a, b) => a + b, 0), count = list.length;
+    const asSmall = list.reduce((a, v) => a + (v === 500 ? 100 : v === 50 ? 10 : v), 0);
+    const cands = [{ v: count, err: 'COIN_COUNT' }, { v: total + 10, err: 'MONEY_OFF' }, { v: total - 10, err: 'MONEY_OFF' }, { v: total + 100, err: 'MONEY_OFF' }];
+    if (asSmall !== total) cands.unshift({ v: asSmall, err: 'COIN_VALUE' });
+    const running = []; let acc = 0; list.forEach(v => { acc += v; running.push(acc); });
+    return {
+      prompt: '모두 얼마일까요?', say: '동전을 모두 세면 얼마일까요?',
+      visual: moneyRow(list),
+      choices: buildChoices(total, cands.filter(c => c.v > 0), () => ({ v: total + pick([-20, 20, 50]), err: 'MONEY_OFF' })), answer: total,
+      label: v => '<span class="num" style="font-size:52px">' + v + '</span><span class="cap">원</span>',
+      hint: c => ({ html: moneyRow(list) + '<p class="lead">큰 돈부터: ' + running.join(' → ') + ' → <b>' + total + '원</b></p><p class="lead">' + errInfo(c.err).kid + '</p>', say: '큰 돈부터 세요. ' + running.map(sinoNum1000).join(', ') + '. 모두 ' + wonSay(total) + '. ' + errInfo(c.err).kidSay })
+    };
+  }
+};
+
+/* ---------- 원리 카드 ---------- */
+const CLOCK_U = {
+  title: '긴 바늘을 돌리면 짧은 바늘이 따라와요',
+  say: '짧은 바늘은 몇 시, 긴 바늘은 몇 분. 긴 바늘이 한 바퀴 돌면 짧은 바늘은 한 칸 가요. 직접 돌려 봐요!',
+  html: () => '<p class="lead"><b style="color:#E5671E">짧은 바늘 = 시</b>, <b style="color:#1C4FB8">긴 바늘 = 분</b>. 긴 바늘은 숫자 하나에 <b>5분</b>! 한 바퀴(60분)를 돌면 짧은 바늘은 한 칸(1시간) 가요.</p>' +
+    '<div id="uDial" style="width:330px;max-width:100%;margin:12px auto 0;cursor:grab"></div><div class="prompt" id="uRead">3시</div>' +
+    '<div class="foot"><button class="key" onclick="U.clk(-60)">− 1시간</button><button class="key" onclick="U.clk(-5)">− 5분</button><button class="key primary" onclick="U.clk(5)">+ 5분</button><button class="key" onclick="U.clk(60)">+ 1시간</button></div>',
+  init: () => {
+    Dial.mount('uDial', { h: 3, m: 0 }, { step: 1, size: 330, labels5: true, onChange: (h, m) => setHTML('uRead', timeText(h, m)), onEnd: (h, m) => Voice.say(timeSay(h, m)) });
+  }
+};
+U.clk = async function (d) {
+  if (!Dial.st || U._clkBusy) return;
+  U._clkBusy = true;
+  const steps = Math.abs(d) >= 60 ? 12 : Math.abs(d), per = d / steps;
+  for (let i = 0; i < steps; i++) {
+    if (!$('#uDial')) break;
+    const t = addMin(Dial.st.h, Dial.st.m, per);
+    Dial.set(t.h, t.m); setHTML('uRead', timeText(t.h, t.m));
+    await sleep(Math.abs(d) >= 60 ? 60 : 90);
+  }
+  U._clkBusy = false;
+  if (Dial.st) Voice.say(timeSay(Dial.st.h, Dial.st.m));
+};
+Object.assign(UNDER, {
+  T1: Object.assign({}, CLOCK_U, { title: '긴 바늘이 12에 있으면 "몇 시"', say: '긴 바늘이 맨 위 12에 있으면 정각이에요. 짧은 바늘이 가리키는 숫자가 몇 시예요. 1시간씩 돌려 봐요.' }),
+  T2: Object.assign({}, CLOCK_U, { title: '긴 바늘이 6에 있으면 "30분"', say: '긴 바늘이 맨 아래 6에 있으면 30분이에요. 이때 짧은 바늘은 두 숫자 사이 한가운데 있어요. 지나온 숫자를 읽어요.' }),
+  T3: Object.assign({}, CLOCK_U, { title: '숫자 하나에 5분씩', say: '긴 바늘은 숫자 하나에 5분이에요. 5, 10, 15, 20. 5분씩 돌려 봐요.' }),
+  T4: Object.assign({}, CLOCK_U, { title: '큰 눈금 5분, 작은 눈금 1분', say: '큰 눈금까지 5분씩 세고, 작은 눈금은 1분씩 더 세요.' }),
+  T5: CLOCK_U,
+  T6: Object.assign({}, CLOCK_U, { title: '시간이 흐르면 바늘이 앞으로', say: '1시간 뒤는 긴 바늘이 한 바퀴 앞으로, 30분 뒤는 반 바퀴 앞으로. 전은 거꾸로 돌려요. 버튼을 눌러 봐요.' }),
+  T7: { title: '일주일은 7일, 요일은 돌고 돌아요', say: '일, 월, 화, 수, 목, 금, 토. 토요일 다음은 다시 일요일이에요. 오늘을 눌러 봐요.',
+    html: () => '<p class="lead">요일을 눌러 <b>오늘</b>로 정하면, 어제와 내일을 보여 줘요.</p><div id="uWeek" style="margin-top:14px"></div><div class="prompt" id="uWeekT" style="margin-top:10px"></div>',
+    init: () => U.week(1, false) },
+  T8: { title: '달력: 세로줄은 같은 요일, 한 줄 아래는 7일 뒤', say: '달력에서 같은 세로줄은 같은 요일이에요. 한 줄 아래로 내려가면 7일 뒤예요. 날짜를 눌러 봐요.',
+    html: () => '<div id="uCal" style="margin-top:8px"></div><div class="prompt" id="uCalT" style="margin-top:10px"></div>',
+    init: () => U.cal(10, false) },
+  T9: { title: '동전에 적힌 숫자가 값이에요', say: '동전을 눌러 지갑에 넣어 봐요. 모두 얼마인지 알려 줄게요.',
+    html: () => '<div class="money" style="margin-top:8px">' + MONEY.map(v => '<button class="coin-btn" ' + onc('U.coin', v) + '>' + coinHTML(v) + '</button>').join('') + '</div><div class="purse" id="uPurse"></div><div class="prompt" id="uPurseT">0원</div><div class="foot"><button class="key" onclick="U.coinReset()">지갑 비우기</button></div>',
+    init: () => U.coinReset() }
+});
+UNDER.T10 = UNDER.T9;
+U.week = function (d, sp) {
+  const hl = {}; hl[d] = 'on'; hl[(d + 6) % 7] = 'prev'; hl[(d + 1) % 7] = 'ans';
+  setHTML('uWeek', '<div class="week">' + DAYS.map((x, i) => '<span class="' + (hl[i] || '') + (i === 0 ? ' sun' : '') + (i === 6 ? ' sat' : '') + '" ' + onc('U.week', i, true) + ' style="cursor:pointer">' + x + '</span>').join('') + '</div>');
+  setHTML('uWeekT', '어제 ' + dayName(d - 1) + ' · <b>오늘 ' + dayName(d) + '</b> · 내일 ' + dayName(d + 1));
+  if (sp) Voice.say('오늘이 ' + dayName(d) + '이면, 어제는 ' + dayName(d - 1) + ', 내일은 ' + dayName(d + 1) + '.');
+};
+U.cal = function (d, sp) {
+  const mon = 3, start = 0, col = (start + d - 1) % 7, mk = { col: col };
+  mk[d] = 'on'; if (d + 7 <= 31) mk[d + 7] = 'ans';
+  setHTML('uCal', calHTML(mon, start, mk).replace(/<span class="([^"]*)">(\d+)<\/span>/g, (all, cls, n) => '<span class="' + cls + '" ' + onc('U.cal', +n, true) + ' style="cursor:pointer">' + n + '</span>'));
+  setHTML('uCalT', d + '일은 <b>' + dayName(col) + '</b>' + (d + 7 <= 31 ? ' · 일주일 뒤는 <b>' + (d + 7) + '일</b>' : ''));
+  if (sp) Voice.say(sinoNum(d) + '일은 ' + dayName(col) + (d + 7 <= 31 ? '. 일주일 뒤는 ' + sinoNum(d + 7) + '일.' : '.'));
+};
+U.coin = function (v) {
+  U._purse = U._purse || [];
+  if (U._purse.length >= 14) return;
+  U._purse.push(v); U._purse.sort((a, b) => b - a);
+  const total = U._purse.reduce((a, b) => a + b, 0);
+  setHTML('uPurse', U._purse.map(x => coinHTML(x, 0.8)).join(''));
+  setHTML('uPurseT', total + '원');
+  Sfx.tick(); Voice.say(wonSay(v) + '. 모두 ' + wonSay(total));
+};
+U.coinReset = function () { U._purse = []; setHTML('uPurse', ''); setHTML('uPurseT', '0원'); };
+</script>

@@ -1,0 +1,514 @@
+<script>
+/* =========================================================
+   생각 도구 — 수 놀이터 M8 ~ M12
+   계산을 빨리 하는 훈련이 아니라 "문제를 쉽게 바꿔 보는 눈"을 기르는 단계
+   ① 수학은 말이다      M8  식을 말로 · = 은 "같아요"
+   ② 쉬운 수로 바꾸기   M9  9는 10에서 1 모자란 수 (기준수)
+   ③ 빼기 = 차이·변화   M10 몇 칸 변했나? 10을 징검다리로
+   ④ 가운데로 모으기     M11 6 + 8 은 7 + 7 (평균·차이의 씨앗)
+   ⑤ 무시하는 힘        M12 물어본 것만 남기고 지우기
+   + 원리 카드마다 "내 말로 설명하기" 미션 (자기 언어화)
+   ※ Gym.html의 sinoNum · joN 을 씀 → Gym 다음에 include
+   ========================================================= */
+Object.assign(SKILLS, {
+  M8: { dom: 'M', name: '식을 말로', icon: '💬', desc: '+ − = 을 문장으로 읽기 · =은 "같아요"' },
+  M9: { dom: 'M', name: '쉬운 수로 바꾸기', icon: '🎯', desc: '9는 10에서 1 모자란 수' },
+  M10: { dom: 'M', name: '차이 보기', icon: '🐸', desc: '빼기는 얼마나 변했는지 보기' },
+  M11: { dom: 'M', name: '가운데로 모으기', icon: '🧱', desc: '6 + 8은 7 + 7' },
+  M12: { dom: 'M', name: '필요한 것만 보기', icon: '🔍', desc: '물어본 것만 남기고 지우기' }
+});
+ORDER.M.push('M8', 'M9', 'M10', 'M11', 'M12');
+
+Object.assign(ERR, {
+  SIGN_MIX: { name: '+ − 기호의 뜻 헷갈림', lack: '기호를 "더하면 · 빼면" 문장으로 읽는 습관', parent: '식을 볼 때마다 "3에 4를 더하면 7과 같아" 하고 문장으로 같이 읽기', kid: '+는 "더하면", −는 "빼면"이에요. 식을 문장으로 읽어 봐요.', kidSay: '더하기는 더하면, 빼기는 빼면! 식을 문장으로 읽어 봐요.' },
+  EQ_MEAN: { name: '= 의 뜻 헷갈림', lack: '= 은 "양쪽이 같아요"라는 약속', parent: '양팔 저울(옷걸이+컵)로 양쪽 개수를 같게 맞추기 놀이', kid: '=은 "같아요"예요. 크다, 작다가 아니라 양쪽이 똑같다는 뜻!', kidSay: '같다 기호는 같아요라는 뜻이에요. 양쪽이 똑같아요!' },
+  EQ_RESULT: { name: '= 을 "답은"으로만 읽음', lack: '= 은 계산 결과 칸이 아니라 "양쪽이 같다"는 뜻', parent: '"4 + 3 = □ + 5" 같은 식을 저울 그림으로 같이 그려 보기', kid: '= 은 "답은"이 아니라 "같아요"! 왼쪽과 오른쪽이 똑같아야 해요.', kidSay: '같다 기호는 답은이 아니라 같아요! 왼쪽과 오른쪽이 똑같아야 해요.' },
+  ANCHOR_FORGET: { name: '쉬운 수로 바꾼 뒤 되돌리기를 잊음', lack: '빌려 온 만큼 다시 돌려주기 (9 + 5 = 10 + 5 − 1)', parent: '"9는 10에서 몇 모자라?"를 먼저 묻고, 10으로 계산한 뒤 "빌린 거 돌려줘야지!" 하기', kid: '9를 10으로 바꿀 때 1을 빌렸어요. 계산한 뒤에 빌린 1을 꼭 돌려줘요!', kidSay: '구를 십으로 바꿀 때 일을 빌렸어요. 계산한 다음에 빌린 일을 꼭 돌려줘요!' },
+  ANCHOR_WRONG: { name: '모자란 수를 반대로 처리함', lack: '10보다 모자라면 마지막에 빼고, 넘치면 더한다는 방향', parent: '구슬 9개에 1개를 "빌려" 10을 만들고, 끝나면 그 1개를 돌려주는 놀이', kid: '빌린 만큼 한 번만 돌려줘요. 두 번 빼면 너무 작아져요.', kidSay: '빌린 만큼 한 번만 돌려줘요!' },
+  DIFF_ADD: { name: '차이를 구할 때 더하기', lack: '"몇 개 더 많아?"는 두 수의 차이(빼기)라는 것', parent: '양말 짝 맞추기: 짝을 짓고 남는 개수가 차이', kid: '몇 개 더 많은지는 짝을 짓고 남는 것만 세요. 다 모으면 안 돼요!', kidSay: '몇 개 더 많은지는 짝을 짓고 남는 것만 세요!' },
+  DIFF_BIG: { name: '차이 대신 큰 수를 답함', lack: '"몇 개 더"는 전체가 아니라 남는 부분', parent: '두 줄로 세우고 "짝 없는 건 몇 개?" 묻기', kid: '전체 개수가 아니라, 짝이 없는 것만 세요.', kidSay: '전체 개수가 아니라, 짝이 없는 것만 세요!' },
+  DIFF_ENDS: { name: '뛴 칸이 아니라 점을 셈 (하나 더 많음)', lack: '출발점은 세지 않고 "뛴 횟수"를 세기', parent: '계단에서 "몇 번 올라갔어?" — 서 있던 칸은 세지 않기', kid: '출발한 자리는 세지 않아요. 깡충! 뛴 횟수만 세요.', kidSay: '출발한 자리는 세지 않아요. 깡충 뛴 횟수만 세요!' },
+  DIFF_FLIP: { name: '일의 자리를 거꾸로 뺌 (13 − 9 → 9 − 3)', lack: '빼기를 "얼마나 변했나"로 보면 거꾸로 뺄 일이 없음', parent: '"9에서 13까지 몇 칸?" 수 줄 위 손가락 점프', kid: '13 − 9는 "9에서 13까지 몇 칸?"이에요. 10까지 1칸, 13까지 3칸, 모두 4칸!', kidSay: '십삼 빼기 구는 구에서 십삼까지 몇 칸인지 보면 돼요. 십까지 한 칸, 십삼까지 세 칸, 모두 네 칸!' },
+  AVG_SUM: { name: '가운데 수 대신 합을 답함', lack: '똑같이 맞추면 한 탑의 높이는 합의 절반', parent: '블록 두 탑을 직접 옮겨 높이 맞추기', kid: '두 탑을 똑같이 맞추면 한 탑은 전체의 반이에요.', kidSay: '두 탑을 똑같이 맞추면 한 탑은 전체의 반이에요!' },
+  AVG_EDGE: { name: '한쪽 높이만 봄', lack: '큰 쪽에서 작은 쪽으로 옮겨 "가운데"를 만드는 생각', parent: '"높은 탑에서 몇 개 옮기면 같아질까?" 묻기', kid: '높은 탑에서 낮은 탑으로 하나씩 옮기면 가운데에서 만나요.', kidSay: '높은 탑에서 낮은 탑으로 하나씩 옮기면 가운데에서 만나요!' },
+  AVG_HALF: { name: '똑같이 나눈 뒤 차이를 잊음', lack: '반으로 나눈 다음 차이의 반만큼 옮기기', parent: '사탕 10개를 5·5로 나눈 뒤 "한쪽이 2개 더 많게" 옮겨 보기', kid: '먼저 반씩 나누고, 차이가 나게 하나를 옮겨요.', kidSay: '먼저 반씩 나누고, 차이가 나게 하나를 옮겨요!' },
+  AVG_OVER: { name: '차이만큼 통째로 옮김', lack: '하나를 옮기면 차이는 2가 된다는 것', parent: '5·5에서 하나 옮기면 6·4 → 차이가 2인 것 확인하기', kid: '하나를 옮기면 한쪽은 1 커지고 한쪽은 1 작아져서 차이는 2가 돼요.', kidSay: '하나를 옮기면 한쪽은 커지고 한쪽은 작아져서 차이는 둘이 돼요!' },
+  AVG_SMALL: { name: '작은 탑을 답함', lack: '무엇을 물었는지(큰 탑) 다시 확인하기', parent: '문제를 다시 읽고 "누구를 물어봤지?" 짚기', kid: '큰 탑을 물어봤어요. 문제를 다시 읽어 봐요.', kidSay: '큰 탑을 물어봤어요. 문제를 다시 읽어 봐요!' },
+  IGNORE_FAIL: { name: '필요 없는 수까지 계산함', lack: '물어본 것과 상관없는 정보를 지우는 힘(무시하는 힘)', parent: '문제를 읽고 "물어본 게 뭐야?"에 동그라미, 상관없는 건 손으로 가리기', kid: '물어본 것만 봐요! 상관없는 수는 손으로 가리고 지워요.', kidSay: '물어본 것만 봐요! 상관없는 수는 손으로 가리고 지워요.' },
+  PICK_WRONG: { name: '물어본 것과 다른 수를 고름', lack: '질문이 무엇을 묻는지 끝까지 읽기', parent: '질문 문장에 밑줄 긋고 "누구 이야기?" 묻기', kid: '질문을 끝까지 읽고, 그 이야기에 나온 수만 골라요.', kidSay: '질문을 끝까지 읽고, 그 이야기에 나온 수만 골라요!' }
+});
+Object.assign(FOCUS_W, {
+  SIGN_MIX: 'M8', EQ_MEAN: 'M8', EQ_RESULT: 'M8', ANCHOR_FORGET: 'M9', ANCHOR_WRONG: 'M9',
+  DIFF_ADD: 'M10', DIFF_BIG: 'M10', DIFF_ENDS: 'M10', DIFF_FLIP: 'M10',
+  AVG_SUM: 'M11', AVG_EDGE: 'M11', AVG_HALF: 'M11', AVG_OVER: 'M11', AVG_SMALL: 'M11',
+  IGNORE_FAIL: 'M12', PICK_WRONG: 'M12'
+});
+
+/* ---------- 말 도우미 ---------- */
+const sn = n => sinoNum(n);                                                         // 13 → 십삼
+const kn = n => n <= 10 ? COUNTER[n] : (n < 20 ? '열' + COUNTER[n - 10] : (n === 20 ? '스무' : sinoNum(n)));   // 13 → 열세 (개수)
+const jn = (n, a, b) => joN(n, a, b);
+const jw = (w, a, b) => hasBatchim(w) ? a : b;
+const OPS = { '+': '+', '-': '−' };
+const sentOf = (op, a, b, r, tail) => op === '+'
+  ? a + '에 ' + b + jn(b, '을', '를') + ' 더하면 ' + r + (tail || jn(r, '과', '와') + ' 같아요')
+  : a + '에서 ' + b + jn(b, '을', '를') + ' 빼면 ' + r + (tail || jn(r, '과', '와') + ' 같아요');
+const sentSay = (op, a, b, r) => op === '+'
+  ? sn(a) + '에 ' + sn(b) + jn(b, '을', '를') + ' 더하면 ' + sn(r) + jn(r, '과', '와') + ' 같아요'
+  : sn(a) + '에서 ' + sn(b) + jn(b, '을', '를') + ' 빼면 ' + sn(r) + jn(r, '과', '와') + ' 같아요';
+const exprSay = (op, a, b) => sn(a) + (op === '+' ? ' 더하기 ' : ' 빼기 ') + sn(b);
+
+/* ---------- 그림 도구 ---------- */
+const tkDot = (c, cls) => '<span class="tk-dot ' + (cls || '') + '" style="background:' + c + '"></span>';
+const tkDots = (n, c, cls) => range(1, n).map(() => tkDot(c, cls)).join('');
+/** 양팔 저울: 양쪽 무게(개수)가 같아야 = */
+function balanceHTML(left, right, tilt) {
+  const side = arr => arr.map(g => g.q ? '<span class="tk-q">?</span>' : tkDots(g.n, g.c)).join('<span class="tk-plus">+</span>');
+  return '<div class="tk-bal' + (tilt ? ' tilt-' + tilt : '') + '"><div class="tk-beam"><div class="tk-pan">' + side(left) + '</div><div class="tk-eq">=</div><div class="tk-pan">' + side(right) + '</div></div><div class="tk-post"></div></div>';
+}
+/** 10칸 틀 여러 개: cells = [{c:색, k:'ghost'|'gone'|''}] */
+function tkFrames(cells) {
+  const frames = [];
+  for (let i = 0; i < cells.length; i += 10) frames.push(cells.slice(i, i + 10));
+  return '<div class="tk-frames">' + frames.map(f => '<div class="tf">' + range(0, 9).map(j => {
+    const c = f[j];
+    if (!c) return '<div class="c"></div>';
+    return '<div class="c"><div class="dot ' + (c.k || '') + '" style="background:' + c.c + '">' + (c.k === 'ghost' ? '+' : (c.k === 'gone' ? '✕' : '')) + '</div></div>';
+  }).join('') + '</div>').join('') + '</div>';
+}
+/** 기준수: a를 10(또는 20)으로 채운 모습. step 0 = 그대로, 1 = 빌려 와서 채움, 2 = 빌린 것 돌려줌 */
+function anchorCells(a, b, step) {
+  const anc = a < 10 ? 10 : 20, gap = anc - a, cells = [];
+  for (let i = 0; i < a; i++) cells.push({ c: OR });
+  if (step >= 1) for (let i = 0; i < gap; i++) cells.push({ c: '#FFD84D', k: step === 2 ? 'gone' : 'ghost' });
+  while (cells.length % 10) cells.push(null);
+  for (let i = 0; i < b; i++) cells.push({ c: BL });
+  return tkFrames(cells);
+}
+/** 수 줄 0~20 위 개구리 점프. hops = true 면 10을 징검다리로 두 번 뛰기 */
+function hopSVG(from, to, o) {
+  o = o || {};
+  const max = Math.max(20, to), W = 40 * max + 40, x = i => 20 + i * 40, Y = 118;
+  let s = '<svg class="tk-hop" viewBox="0 0 ' + W + ' 160" preserveAspectRatio="xMidYMid meet">';
+  s += '<line x1="10" y1="' + Y + '" x2="' + (W - 10) + '" y2="' + Y + '" stroke="#24352B" stroke-width="3"/>';
+  for (let i = 0; i <= max; i++) {
+    const big = i % 10 === 0, on = i === from || i === to;
+    s += '<line x1="' + x(i) + '" y1="' + (Y - (big ? 12 : 7)) + '" x2="' + x(i) + '" y2="' + (Y + (big ? 12 : 7)) + '" stroke="#24352B" stroke-width="' + (big ? 3 : 2) + '"/>';
+    s += '<text x="' + x(i) + '" y="' + (Y + 36) + '" text-anchor="middle" font-size="' + (on ? 24 : 18) + '" font-weight="' + (on || big ? 900 : 600) + '" fill="' + (i === from ? OR : (i === to ? BL : '#24352B')) + '">' + i + '</text>';
+  }
+  const arc = (a, b, lab, col) => {
+    const mx = (x(a) + x(b)) / 2, h = Math.min(84, 46 + (b - a) * 6);
+    return '<path d="M' + x(a) + ' ' + (Y - 4) + ' Q' + mx + ' ' + (Y - 4 - h * 2) + ' ' + x(b) + ' ' + (Y - 4) + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-dasharray="2 0"/>' +
+      '<rect x="' + (mx - 26) + '" y="' + (Y - h - 32) + '" width="52" height="30" rx="15" fill="#fff" stroke="' + col + '" stroke-width="3"/>' +
+      '<text x="' + mx + '" y="' + (Y - h - 10) + '" text-anchor="middle" font-size="20" font-weight="900" fill="' + col + '">' + lab + '</text>';
+  };
+  if (o.hops) {
+    if (from < 10 && to > 10) s += arc(from, 10, '+' + (10 - from), '#E2457A') + arc(10, to, '+' + (to - 10), '#2F8F83');
+    else s += arc(from, to, '+' + (to - from), '#2F8F83');
+  }
+  s += '<circle cx="' + x(from) + '" cy="' + Y + '" r="9" fill="' + OR + '"/><circle cx="' + x(to) + '" cy="' + Y + '" r="9" fill="' + BL + '"/>';
+  s += '<text x="' + x(from) + '" y="' + (Y - 18) + '" text-anchor="middle" font-size="30">🐸</text>';
+  return s + '</svg>';
+}
+/** 블록 탑 두 개. moved = 큰 탑에서 옮긴 블록 수(노랑으로 표시) */
+function towersHTML(a, b, o) {
+  o = o || {};
+  const col = (n, c, mv, lab) => '<div class="tk-tower"><div class="tk-stack">' +
+    range(1, n).map(i => '<i style="background:' + (i > n - (mv || 0) ? '#FFD84D' : c) + '"></i>').join('') + '</div><b>' + (lab !== undefined ? lab : n) + '</b></div>';
+  return '<div class="tk-towers">' + col(a, OR, o.mvA, o.labA) + col(b, BL, o.mvB, o.labB) + '</div>';
+}
+/** 물건 줄: 위아래로 짝지어 비교 */
+function rowsHTML(rows) {
+  return '<div class="tk-rows">' + rows.map(r => '<div class="tk-row' + (r.dim ? ' dim' : '') + '"><span class="tk-rl">' + r.label + '</span><span class="tk-items">' +
+    range(1, r.n).map(i => '<span class="' + (r.extraFrom && i > r.extraFrom ? 'extra' : '') + '">' + r.e + '</span>').join('') + '</span>' + (r.tag ? '<span class="tk-tag">' + r.tag + '</span>' : '') + '</div>').join('') + '</div>';
+}
+/** 두루 쓰는 오류(OFF1 · M_OTHER)일 땐 이 단계에 맞는 말로 바꿔 줌 */
+const GENERIC_ERR = ['OFF1', 'M_OTHER', 'DONT_KNOW'];
+const kidOf = (err, d) => GENERIC_ERR.indexOf(err) >= 0 && d ? d : errInfo(err);
+const lblSent = v => '<span class="sent">' + esc(v) + '</span>';
+const lblExpr = v => '<span class="num" style="font-size:38px">' + esc(v) + '</span>';
+const story = h => '<div class="tk-story">' + h + '</div>';
+
+const DK = {
+  M8: { kid: '+는 "더하면", =는 "같아요". 식을 문장으로 천천히 읽어 봐요.', kidSay: '식을 문장으로 천천히 읽어 봐요.' },
+  M9: { kid: '쉬운 수(10)로 바꿔 계산하고, 빌린 만큼 돌려줘요.', kidSay: '쉬운 수 십으로 바꿔 계산하고, 빌린 만큼 돌려줘요.' },
+  M10: { kid: '손가락으로 한 칸씩 짚으며 뛴 횟수를 세요. 10을 징검다리로!', kidSay: '손가락으로 한 칸씩 짚으며 뛴 횟수를 세요. 십을 징검다리로!' },
+  M11: { kid: '높은 쪽에서 낮은 쪽으로 옮기면 가운데에서 만나요.', kidSay: '높은 쪽에서 낮은 쪽으로 옮기면 가운데에서 만나요.' },
+  M12: { kid: '물어본 것만 남기고 나머지는 지운 다음 계산해요.', kidSay: '물어본 것만 남기고 나머지는 지운 다음 계산해요.' }
+};
+
+/* =========================================================
+   M8 식을 말로 (수학은 언어다)
+   ========================================================= */
+const M8_OBJ = [['🍬', '사탕', 1], ['🍎', '사과', 1], ['🍓', '딸기', 1], ['🔵', '구슬', 0], ['🍪', '쿠키', 1], ['⭐', '별 스티커', 0]];
+GEN.M8 = {
+  rand(t, f) {
+    let k = t === 1 ? 'read' : (t === 2 ? 'story' : 'equal');
+    if (f === 'EQ_RESULT') k = 'equal';
+    else if (f === 'EQ_MEAN') k = 'read';
+    else if (f === 'SIGN_MIX' && k === 'equal') k = 'story';
+    if (k === 'equal') { const c = rnd(1, 5), ans = rnd(1, 5), s = ans + c, a = rnd(1, s - 1); return { t: t, k: k, a: a, b: s - a, c: c }; }
+    const op = pick(['+', '-']), o = k === 'story' ? rnd(0, M8_OBJ.length - 1) : 0;
+    if (op === '+') { const a = rnd(1, 7); return { t: t, k: k, op: op, a: a, b: rnd(1, 9 - a), o: o }; }
+    const a = rnd(3, 9); return { t: t, k: k, op: op, a: a, b: rnd(1, a - 1), o: o };
+  },
+  make(p) {
+    if (p.k === 'equal') {
+      const a = p.a, b = p.b, c = p.c, s = a + b, ans = s - c;
+      const cands = [{ v: s, err: 'EQ_RESULT' }, { v: s + c, err: 'EQ_RESULT' }, { v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }].filter(x => x.v >= 0);
+      const bal = q => balanceHTML([{ n: a, c: OR }, { n: b, c: BL }], [q ? { n: ans, c: '#2F8F83' } : { q: 1 }, { n: c, c: PURPLE }]);
+      return {
+        prompt: '<span class="num" style="font-size:58px">' + a + ' + ' + b + ' = □ + ' + c + '</span>',
+        say: exprSay('+', a, b) + jn(s, '은', '는') + ' 네모 더하기 ' + sn(c) + jn(c, '과', '와') + ' 같아요. 네모는 얼마일까요?',
+        visual: bal(false), hideInDiag: true,
+        choices: buildChoices(ans, cands, () => ({ v: rnd(0, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: x => ({
+          html: bal(true) + '<p class="lead">= 은 <b>"양쪽이 같아요"</b>. 왼쪽은 ' + a + ' + ' + b + ' = <b>' + s + '</b>.<br>오른쪽도 ' + s + jn(s, '이', '가') + ' 되려면 <b>' + ans + '</b> + ' + c + ' = ' + s + '</p><p class="lead">' + kidOf(x.err, DK.M8).kid + '</p>',
+          say: kidOf(x.err, DK.M8).kidSay + ' 왼쪽은 ' + sn(s) + '. 오른쪽도 ' + sn(s) + jn(s, '이', '가') + ' 되려면 네모는 ' + sn(ans) + '.'
+        })
+      };
+    }
+    const op = p.op, a = p.a, b = p.b, ans = op === '+' ? a + b : a - b, other = op === '+' ? '-' : '+';
+    if (p.k === 'read') {
+      const right = sentOf(op, a, b, ans);
+      const cands = [
+        { v: sentOf(other, a, b, ans), err: 'SIGN_MIX' },
+        { v: sentOf(op, a, b, ans, '보다 커요'), err: 'EQ_MEAN' },
+        op === '-' ? { v: sentOf('-', b, a, ans), err: 'SIGN_MIX' } : { v: sentOf('+', a, ans, b), err: 'SIGN_MIX' }
+      ];
+      const expr = a + ' ' + OPS[op] + ' ' + b + ' = ' + ans;
+      return {
+        prompt: '<span class="num" style="font-size:64px">' + expr + '</span><div class="tk-sub">이 식을 말로 읽으면?</div>',
+        say: '이 식을 말로 읽으면 어떻게 될까요? 문장을 읽고 골라 봐요.',
+        choices: buildChoices(right, cands, () => null, 4), answer: right, label: lblSent, full: true,
+        hint: x => ({
+          html: eqReadHTML(op, a, b, ans) + '<p class="lead"><b>' + esc(right) + '</b></p><p class="lead">' + kidOf(x.err, DK.M8).kid + '</p>',
+          say: kidOf(x.err, DK.M8).kidSay + ' ' + sentSay(op, a, b, ans) + '.'
+        })
+      };
+    }
+    // story → 식
+    const ob = M8_OBJ[p.o], food = ob[2];
+    const txt = op === '+'
+      ? ob[0] + ' ' + ob[1] + ' ' + a + '개가 있었어요. ' + b + '개를 더 받았어요.'
+      : ob[0] + ' ' + ob[1] + ' ' + a + '개가 있었어요. ' + b + '개를 ' + (food ? '먹었어요.' : '친구에게 줬어요.');
+    const txtSay = op === '+'
+      ? ob[1] + ' ' + kn(a) + ' 개가 있었어요. ' + kn(b) + ' 개를 더 받았어요.'
+      : ob[1] + ' ' + kn(a) + ' 개가 있었어요. ' + kn(b) + ' 개를 ' + (food ? '먹었어요.' : '친구에게 줬어요.');
+    const E = (o2, x, y) => x + ' ' + OPS[o2] + ' ' + y + ' = ' + (o2 === '+' ? x + y : x - y);
+    const right = E(op, a, b);
+    const cands = [
+      op === '+' ? { v: E('-', Math.max(a, b), Math.min(a, b)), err: 'SIGN_MIX' } : { v: E('+', a, b), err: 'SIGN_MIX' },
+      { v: a + ' ' + OPS[op] + ' ' + b + ' = ' + (ans + 1), err: 'OFF1' },
+      op === '-' ? (b + 1 < a ? { v: E('-', a, b + 1), err: 'PICK_WRONG' } : null) : { v: E('+', a, b + 1), err: 'PICK_WRONG' }
+    ];
+    const pic = op === '+'
+      ? '<div class="tk-pic">' + ob[0].repeat(a) + ' <b>+</b> ' + ob[0].repeat(b) + '</div>'
+      : '<div class="tk-pic">' + ob[0].repeat(ans) + '<span class="gone">' + ob[0].repeat(b) + '</span></div>';
+    return {
+      prompt: story(esc(txt)) + '<div class="tk-sub">알맞은 식은?</div>',
+      say: txtSay + ' 알맞은 식은 무엇일까요?',
+      choices: buildChoices(right, cands, () => null, 4), answer: right, label: lblExpr, full: true,
+      hint: x => ({
+        html: pic + '<p class="lead">' + (op === '+' ? '더 받았으니 <b>더하기</b>' : (food ? '먹었으니' : '줬으니') + ' <b>빼기</b>') + ' → <b>' + right + '</b></p><p class="lead">' + kidOf(x.err, DK.M8).kid + '</p>',
+        say: kidOf(x.err, DK.M8).kidSay + ' ' + (op === '+' ? '더 받았으니까 더하기.' : '없어졌으니까 빼기.') + ' ' + sentSay(op, a, b, ans) + '.'
+      })
+    };
+  }
+};
+/** 기호 아래에 말 붙이기: 3 + 4 = 7 → 3에 / 4를 더하면 / 7과 같아요 */
+function eqReadHTML(op, a, b, r) {
+  const cell = (top, bot, cls) => '<span class="tk-er ' + (cls || '') + '"><b>' + top + '</b><small>' + bot + '</small></span>';
+  return '<div class="tk-eqread">' + cell(a, a + (op === '+' ? '에' : '에서')) + cell(OPS[op], op === '+' ? '더하면' : '빼면', 'sym') +
+    cell(b, b + jn(b, '을', '를')) + cell('=', '같아요', 'sym') + cell(r, r + jn(r, '과', '와')) + '</div>';
+}
+
+/* =========================================================
+   M9 쉬운 수로 바꾸기 (기준수 10 · 20)
+   ========================================================= */
+GEN.M9 = {
+  rand(t, f) {
+    if (t === 1) return { t: t, a: 9, b: rnd(2, 8), sw: 0 };
+    if (t === 2) return { t: t, a: pick([8, 9]), b: rnd(3, 9), sw: rnd(0, 1) };
+    return { t: t, a: pick([18, 19]), b: rnd(2, 9), sw: rnd(0, 1) };
+  },
+  make(p) {
+    const a = p.a, b = p.b, ans = a + b, anc = a < 10 ? 10 : 20, gap = anc - a;
+    const x = p.sw ? b : a, y = p.sw ? a : b;
+    const cands = [{ v: anc + b, err: 'ANCHOR_FORGET' }, { v: ans - gap, err: 'ANCHOR_WRONG' }, { v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }];
+    const scaf = p.t === 1 ? '<div class="tk-sub">' + a + jn(a, '은', '는') + ' 10에서 ' + gap + ' 모자란 수</div>' : '';
+    return {
+      prompt: '<span class="num" style="font-size:64px">' + x + ' + ' + y + ' = ?</span>' + scaf,
+      say: exprSay('+', x, y) + jn(ans, '은', '는') + ' 얼마일까요?' + (p.t === 1 ? ' 구는 십에서 일 모자란 수예요.' : ''),
+      visual: p.t < 3 ? anchorCells(a, b, 0) : '', hideInDiag: true,
+      choices: buildChoices(ans, cands, () => ({ v: rnd(anc - 5, anc + 9), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => ({
+        html: anchorCells(a, b, 2) +
+          '<div class="tk-steps"><span>' + a + ' → <b>' + anc + '</b> <small>(' + gap + ' 빌려 오기)</small></span><span>' + anc + ' + ' + b + ' = <b>' + (anc + b) + '</b></span><span>빌린 ' + gap + ' 돌려주기 → <b>' + ans + '</b></span></div>' +
+          '<p class="lead">' + kidOf(c.err, DK.M9).kid + '</p>',
+        say: kidOf(c.err, DK.M9).kidSay + ' ' + sn(a) + jn(a, '을', '를') + ' ' + sn(anc) + '으로 바꾸면 ' + sn(anc) + ' 더하기 ' + sn(b) + jn(anc + b, '은', '는') + ' ' + sn(anc + b) + '. 빌린 ' + sn(gap) + jn(gap, '을', '를') + ' 돌려주면 ' + sn(ans) + '.'
+      })
+    };
+  }
+};
+
+/* =========================================================
+   M10 차이 보기 (빼기 = 차이 = 변화)
+   ========================================================= */
+const M10_PAIR = [['🍓', '딸기', '🍌', '바나나', '개'], ['🐶', '강아지', '🦴', '뼈다귀', '개'], ['🐰', '토끼', '🥕', '당근', '개'], ['🐝', '벌', '🌼', '꽃', '개'], ['⚽', '공', '🧒', '친구', '명']];
+GEN.M10 = {
+  rand(t, f) {
+    let k = t === 1 ? 'cmp' : (t === 2 ? 'hop' : 'sub');
+    if (f === 'DIFF_ADD' || f === 'DIFF_BIG') k = t === 3 ? 'sub' : 'cmp';
+    if (f === 'DIFF_ENDS' && k === 'cmp') k = 'hop';
+    if (k === 'cmp') { const b = rnd(2, 7); return { t: t, k: k, a: b + rnd(1, 3), b: b, o: rnd(0, M10_PAIR.length - 1) }; }
+    if (k === 'hop') { const a = rnd(5, 9); return { t: t, k: k, a: a, b: rnd(11, Math.min(15, a + 9)) }; }
+    const a = rnd(11, 18); return { t: t, k: k, a: a, b: rnd(Math.max(a - 9, a % 10 + 1), 9) };
+  },
+  make(p) {
+    if (p.k === 'cmp') {
+      const pr = M10_PAIR[p.o], a = p.a, b = p.b, ans = a - b, u = pr[4];
+      const rows = ex => rowsHTML([{ label: pr[1], e: pr[0], n: a, extraFrom: ex ? b : 0, tag: ex ? ans + u + ' 더' : '' }, { label: pr[3], e: pr[2], n: b }]);
+      return {
+        prompt: pr[1] + jw(pr[1], '이', '가') + ' ' + pr[3] + '보다 몇 ' + u + ' 더 많을까요?',
+        say: pr[1] + jw(pr[1], '이', '가') + ' ' + pr[3] + '보다 몇 ' + u + ' 더 많을까요? 짝을 지어 봐요.',
+        visual: rows(false), full: true,
+        choices: buildChoices(ans, [{ v: a + b, err: 'DIFF_ADD' }, { v: a, err: 'DIFF_BIG' }, { v: ans + 1, err: 'OFF1' }], () => ({ v: rnd(1, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: c => ({
+          html: rows(true) + '<p class="lead">짝을 지으면 ' + pr[1] + ' <b>' + ans + u + '</b>가 남아요. ' + a + ' − ' + b + ' = ' + ans + '</p><p class="lead">' + kidOf(c.err, DK.M10).kid + '</p>',
+          say: kidOf(c.err, DK.M10).kidSay + ' 짝을 지으면 ' + pr[1] + ' ' + kn(ans) + ' ' + u + '가 남아요.'
+        })
+      };
+    }
+    if (p.k === 'hop') {
+      const a = p.a, b = p.b, ans = b - a;
+      return {
+        prompt: '🐸 개구리가 <b>' + a + '</b>에서 <b>' + b + '</b>까지 한 칸씩 뛰어요.<br>몇 칸 뛸까요?',
+        say: '개구리가 ' + sn(a) + '에서 ' + sn(b) + '까지 한 칸씩 뛰어요. 몇 칸 뛸까요?',
+        visual: hopSVG(a, b), full: true,
+        choices: buildChoices(ans, [{ v: ans + 1, err: 'DIFF_ENDS' }, { v: a + b, err: 'DIFF_ADD' }, { v: ans - 1, err: 'OFF1' }], () => ({ v: rnd(1, 12), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: c => ({
+          html: hopSVG(a, b, { hops: true }) + '<p class="lead">10을 징검다리로! ' + a + ' → 10은 <b>' + (10 - a) + '칸</b>, 10 → ' + b + '은 <b>' + (b - 10) + '칸</b>. 모두 <b>' + ans + '칸</b></p><p class="lead">' + kidOf(c.err === 'DIFF_ADD' ? 'OFF1' : c.err, DK.M10).kid + '</p>',
+          say: kidOf(c.err === 'DIFF_ADD' ? 'OFF1' : c.err, DK.M10).kidSay + ' 십까지 ' + kn(10 - a) + ' 칸, ' + sn(b) + '까지 ' + kn(b - 10) + ' 칸. 모두 ' + kn(ans) + ' 칸.'
+        })
+      };
+    }
+    const a = p.a, b = p.b, ans = a - b;
+    const flip = 10 + Math.abs(a % 10 - b);
+    return {
+      prompt: '<span class="num" style="font-size:64px">' + a + ' − ' + b + ' = ?</span><div class="tk-sub">' + b + '에서 ' + a + '까지 얼마나 변했을까?</div>',
+      say: exprSay('-', a, b) + jn(ans, '은', '는') + ' 얼마일까요? ' + sn(b) + '에서 ' + sn(a) + '까지 얼마나 변했는지 봐요.',
+      choices: buildChoices(ans, [{ v: flip, err: 'DIFF_FLIP' }, { v: ans + 1, err: 'DIFF_ENDS' }, { v: a + b, err: 'DIFF_ADD' }, { v: ans - 1, err: 'OFF1' }], () => ({ v: rnd(1, 18), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => ({
+        html: hopSVG(b, a, { hops: true }) + '<p class="lead">빼기는 <b>얼마나 변했나</b>! ' + b + ' → 10은 ' + (10 - b) + ', 10 → ' + a + '은 ' + (a - 10) + '. 모두 <b>' + ans + '</b></p><p class="lead">' + kidOf(c.err, DK.M10).kid + '</p>',
+        say: kidOf(c.err, DK.M10).kidSay + ' ' + sn(b) + '에서 십까지 ' + sn(10 - b) + ', 십에서 ' + sn(a) + '까지 ' + sn(a - 10) + '. 모두 ' + sn(ans) + '.'
+      })
+    };
+  }
+};
+
+/* =========================================================
+   M11 가운데로 모으기 (평균 · 평차의 씨앗)
+   ========================================================= */
+GEN.M11 = {
+  rand(t, f) {
+    let k = t === 1 ? 'level' : (t === 2 ? 'near' : 'sumdiff');
+    if (f === 'AVG_HALF' || f === 'AVG_OVER' || f === 'AVG_SMALL') k = 'sumdiff';
+    if (k === 'level') { const d = pick([2, 4]), a = rnd(1, 10 - d); return { t: t, k: k, a: a, d: d, sw: rnd(0, 1) }; }
+    if (k === 'near') { return { t: t, k: k, a: rnd(2, 8), sw: rnd(0, 1) }; }
+    const d = pick([2, 4]), h = rnd(Math.max(3, d / 2 + 1), 7); return { t: t, k: k, h: h, d: d };
+  },
+  make(p) {
+    if (p.k === 'level') {
+      const lo = p.a, hi = p.a + p.d, ans = lo + p.d / 2, mv = p.d / 2;
+      const x = p.sw ? hi : lo, y = p.sw ? lo : hi;
+      const pic = moved => moved
+        ? towersHTML(ans, ans, p.sw ? { mvB: mv, labA: ans, labB: ans } : { mvA: mv })
+        : towersHTML(x, y);
+      return {
+        prompt: '두 탑의 높이를 <b>똑같이</b> 맞추면 몇 층씩 될까요?',
+        say: '높은 탑에서 낮은 탑으로 블록을 옮겨서 두 탑을 똑같이 맞추면 몇 층씩 될까요?',
+        visual: pic(false),
+        choices: buildChoices(ans, [{ v: lo + hi, err: 'AVG_SUM' }, { v: hi, err: 'AVG_EDGE' }, { v: lo, err: 'AVG_EDGE' }, { v: ans + 1, err: 'OFF1' }], () => ({ v: rnd(1, 10), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: c => ({
+          html: towersHTML(ans, ans, p.sw ? { mvB: mv } : { mvA: mv }) + '<p class="lead">높은 탑에서 <b>' + mv + '개</b>만 옮기면 둘 다 <b>' + ans + '층</b>! 가운데에서 만나요.</p><p class="lead">' + kidOf(c.err, DK.M11).kid + '</p>',
+          say: kidOf(c.err, DK.M11).kidSay + ' 높은 탑에서 ' + kn(mv) + ' 개만 옮기면 둘 다 ' + sn(ans) + ' 층.'
+        })
+      };
+    }
+    if (p.k === 'near') {
+      const lo = p.a, hi = p.a + 2, mid = p.a + 1, ans = lo + hi;
+      const x = p.sw ? hi : lo, y = p.sw ? lo : hi;
+      return {
+        prompt: '<span class="num" style="font-size:64px">' + x + ' + ' + y + ' = ?</span><div class="tk-sub">하나를 옮겨 쌍둥이 수로!</div>',
+        say: exprSay('+', x, y) + jn(ans, '은', '는') + ' 얼마일까요? 하나를 옮겨서 쌍둥이 수로 만들어 봐요.',
+        visual: towersHTML(x, y), hideInDiag: true,
+        choices: buildChoices(ans, [{ v: lo * 2, err: 'AVG_EDGE' }, { v: hi * 2, err: 'AVG_EDGE' }, { v: ans + 1, err: 'OFF1' }, { v: ans - 1, err: 'OFF1' }], () => ({ v: rnd(4, 18), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: c => ({
+          html: towersHTML(mid, mid, p.sw ? { mvB: 1 } : { mvA: 1 }) + '<p class="lead">' + x + ' + ' + y + ' → <b>' + mid + ' + ' + mid + '</b> = <b>' + ans + '</b><br>큰 쪽에서 하나 옮기면 쌍둥이 수!</p><p class="lead">' + kidOf(c.err, DK.M11).kid + '</p>',
+          say: kidOf(c.err, DK.M11).kidSay + ' 하나를 옮기면 ' + sn(mid) + ' 더하기 ' + sn(mid) + '. 답은 ' + sn(ans) + '.'
+        })
+      };
+    }
+    const h = p.h, d = p.d, S2 = h * 2, ans = h + d / 2, small = h - d / 2;
+    return {
+      prompt: story('두 탑을 합치면 <b>' + S2 + '층</b>이에요.<br>큰 탑이 작은 탑보다 <b>' + d + '층</b> 더 높아요.<br>큰 탑은 몇 층일까요?'),
+      say: '두 탑을 합치면 ' + sn(S2) + ' 층이에요. 큰 탑이 작은 탑보다 ' + sn(d) + ' 층 더 높아요. 큰 탑은 몇 층일까요?',
+      choices: buildChoices(ans, [{ v: h, err: 'AVG_HALF' }, { v: h + d, err: 'AVG_OVER' }, { v: small, err: 'AVG_SMALL' }, { v: S2, err: 'AVG_SUM' }], () => ({ v: rnd(1, 14), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: c => ({
+        html: '<div class="tk-two">' + towersHTML(h, h) + '<span class="tk-arrow">→</span>' + towersHTML(small, ans, { mvB: d / 2 }) + '</div>' +
+          '<p class="lead">① 먼저 똑같이: ' + h + '층, ' + h + '층<br>② ' + (d / 2) + '개를 옮기면 차이가 ' + d + ' → 큰 탑 <b>' + ans + '층</b></p><p class="lead">' + kidOf(c.err, DK.M11).kid + '</p>',
+        say: kidOf(c.err, DK.M11).kidSay + ' 먼저 똑같이 나누면 ' + sn(h) + ' 층씩. ' + kn(d / 2) + ' 개를 옮기면 차이가 ' + sn(d) + '. 큰 탑은 ' + sn(ans) + ' 층.'
+      })
+    };
+  }
+};
+
+/* =========================================================
+   M12 필요한 것만 보기 (무시하는 힘)
+   ========================================================= */
+const M12_SET = [
+  { A: ['🍎', '빨간 사과'], B: ['🍏', '초록 사과'], X: ['🍌', '바나나', '개'], whole: '사과', u: '개' },
+  { A: ['🐶', '큰 강아지'], B: ['🐕', '작은 강아지'], X: ['🐱', '고양이', '마리'], whole: '강아지', u: '마리' },
+  { A: ['🚗', '빨간 자동차'], B: ['🚙', '파란 자동차'], X: ['🚲', '자전거', '대'], whole: '자동차', u: '대' },
+  { A: ['🌷', '튤립'], B: ['🌻', '해바라기'], X: ['🦋', '나비', '마리'], whole: '꽃', u: '송이' },
+  { A: ['🐠', '노란 물고기'], B: ['🐟', '파란 물고기'], X: ['🐢', '거북', '마리'], whole: '물고기', u: '마리' },
+  { A: ['🍪', '쿠키'], B: ['🍩', '도넛'], X: ['🥛', '우유', '잔'], whole: '간식', u: '개' }
+];
+const M12_NPC = ['곰곰이', '깡총이', '도리'];
+const M12_FOOD = [['🍬', '사탕'], ['🍪', '쿠키'], ['🍓', '딸기']];
+GEN.M12 = {
+  rand(t, f) {
+    if (t === 3) { const a = rnd(5, 10), b = rnd(1, a - 2); let c = rnd(2, 8); if (c === a || c === b || c === a - b) c = c === 8 ? 2 : c + 1; const i = rnd(0, 2); return { t: t, k: 'sub', a: a, b: b, c: c, n1: i, n2: (i + rnd(1, 2)) % 3, fd: rnd(0, 2) }; }
+    const mx = t === 1 ? 4 : 6, n1 = rnd(1, mx), n2 = rnd(1, mx);
+    let nx = rnd(2, t === 1 ? 5 : 7); if (nx === n1 || nx === n2) nx = Math.max(n1, n2) + 1;
+    return { t: t, k: 'add', s: rnd(0, M12_SET.length - 1), n1: n1, n2: n2, nx: nx };
+  },
+  make(p) {
+    if (p.k === 'sub') {
+      const me = M12_NPC[p.n1], fr = M12_NPC[p.n2], fd = M12_FOOD[p.fd], a = p.a, b = p.b, c = p.c, ans = a - b;
+      const html = me + jw(me, '은', '는') + ' ' + fd[1] + ' <b>' + a + '개</b>를 가지고 있었어요. 그중 <b>' + b + '개</b>를 먹었어요.<br>' +
+        fr + jw(fr, '은', '는') + ' ' + fd[1] + ' <b>' + c + '개</b>를 가지고 있어요.<br>' + me + '에게 남은 ' + fd[1] + jw(fd[1], '은', '는') + ' 몇 개일까요?';
+      const say = me + jw(me, '은', '는') + ' ' + fd[1] + ' ' + kn(a) + ' 개를 가지고 있었어요. 그중 ' + kn(b) + ' 개를 먹었어요. ' + fr + jw(fr, '은', '는') + ' ' + fd[1] + ' ' + kn(c) + ' 개를 가지고 있어요. ' + me + '에게 남은 ' + fd[1] + jw(fd[1], '은', '는') + ' 몇 개일까요?';
+      return {
+        prompt: story(html), say: say,
+        choices: buildChoices(ans, [{ v: ans + c, err: 'IGNORE_FAIL' }, { v: a + b, err: 'SIGN_MIX' }, { v: c, err: 'PICK_WRONG' }, { v: ans + 1, err: 'OFF1' }], () => ({ v: rnd(0, 15), err: 'M_OTHER' })), answer: ans, label: L.num,
+        hint: x => ({
+          html: '<div class="tk-pic">' + fd[0].repeat(ans) + '<span class="gone">' + fd[0].repeat(b) + '</span></div>' +
+            '<p class="lead">물어본 건 <b>' + me + '</b>의 ' + fd[1] + '! ' + fr + '의 ' + c + '개는 <s>지워요</s>.<br>' + a + ' − ' + b + ' = <b>' + ans + '</b></p><p class="lead">' + kidOf(x.err, DK.M12).kid + '</p>',
+          say: kidOf(x.err, DK.M12).kidSay + ' 물어본 건 ' + me + '의 ' + fd[1] + '. ' + fr + '의 ' + fd[1] + jw(fd[1], '은', '는') + ' 지워요. ' + exprSay('-', a, b) + jn(ans, '은', '는') + ' ' + sn(ans) + '.'
+        })
+      };
+    }
+    const s = M12_SET[p.s], n1 = p.n1, n2 = p.n2, nx = p.nx, ans = n1 + n2, u = s.u, ux = s.X[2];
+    const html = s.A[1] + ' <b>' + n1 + u + '</b>와 ' + s.B[1] + ' <b>' + n2 + u + '</b>가 있어요.<br>' + s.X[1] + jw(s.X[1], '은', '는') + ' <b>' + nx + ux + '</b> 있어요.<br>' +
+      s.whole + jw(s.whole, '은', '는') + ' 모두 몇 ' + u + '일까요?';
+    const say = s.A[1] + ' ' + kn(n1) + ' ' + u + '와 ' + s.B[1] + ' ' + kn(n2) + ' ' + u + '가 있어요. ' + s.X[1] + jw(s.X[1], '은', '는') + ' ' + kn(nx) + ' ' + ux + ' 있어요. ' + s.whole + jw(s.whole, '은', '는') + ' 모두 몇 ' + u + '일까요?';
+    const rows = dimX => rowsHTML([{ label: s.A[1], e: s.A[0], n: n1 }, { label: s.B[1], e: s.B[0], n: n2 }, { label: s.X[1], e: s.X[0], n: nx, dim: dimX, tag: dimX ? '물어보지 않았어요' : '' }]);
+    return {
+      prompt: story(html), say: say,
+      visual: p.t === 1 ? rows(false) : '', hideInDiag: true,
+      choices: buildChoices(ans, [{ v: ans + nx, err: 'IGNORE_FAIL' }, { v: n1 + nx, err: 'PICK_WRONG' }, { v: n2 + nx, err: 'PICK_WRONG' }, { v: ans + 1, err: 'OFF1' }], () => ({ v: rnd(1, 15), err: 'M_OTHER' })), answer: ans, label: L.num,
+      hint: x => ({
+        html: rows(true) + '<p class="lead">물어본 건 <b>' + s.whole + '</b>! ' + s.X[1] + jw(s.X[1], '은', '는') + ' 지워요.<br>' + n1 + ' + ' + n2 + ' = <b>' + ans + '</b></p><p class="lead">' + kidOf(x.err, DK.M12).kid + '</p>',
+        say: kidOf(x.err, DK.M12).kidSay + ' 물어본 건 ' + s.whole + '. ' + s.X[1] + jw(s.X[1], '은', '는') + ' 지워요. ' + exprSay('+', n1, n2) + jn(ans, '은', '는') + ' ' + sn(ans) + '.'
+      })
+    };
+  }
+};
+
+/* =========================================================
+   원리 카드 (만지고 · 듣고 · 내 말로 설명하기)
+   ========================================================= */
+const mission = t => '<p class="tk-mission">🗣️ <b>설명 미션</b> ' + t + '</p>';
+const TK = {
+  st: {},
+  /* M8: 식 ↔ 문장 ↔ 저울 */
+  m8new() { const op = TK.st.op || '+'; const a = op === '+' ? rnd(1, 6) : rnd(4, 9); const b = op === '+' ? rnd(1, 9 - a) : rnd(1, a - 1); TK.st = { op: op, a: a, b: b }; TK.m8draw(true); },
+  m8op() { TK.st.op = TK.st.op === '+' ? '-' : '+'; TK.m8new(); },
+  m8draw(sp) {
+    const s = TK.st, r = s.op === '+' ? s.a + s.b : s.a - s.b;
+    const bal = s.op === '+' ? balanceHTML([{ n: s.a, c: OR }, { n: s.b, c: BL }], [{ n: r, c: '#2F8F83' }]) : balanceHTML([{ n: s.a, c: OR }], [{ n: r, c: '#2F8F83' }, { n: s.b, c: BL }]);
+    setHTML('tk8', '<div class="prompt num" style="font-size:56px">' + s.a + ' ' + OPS[s.op] + ' ' + s.b + ' = ' + r + '</div>' + eqReadHTML(s.op, s.a, s.b, r) +
+      '<button class="tk-sentbtn" onclick="Voice.say(TK.say8)">🔊 ' + esc(sentOf(s.op, s.a, s.b, r)) + '</button>' + bal +
+      (s.op === '-' ? '<p class="lead" style="font-size:18px">빼기 식도 저울로 보면: ' + s.a + ' = ' + r + ' + ' + s.b + ' (덜어낸 것을 다시 넣으면 같아요)</p>' : ''));
+    TK.say8 = sentSay(s.op, s.a, s.b, r);
+    if (sp) Voice.say(TK.say8);
+  },
+  /* M9: 빌려 오고 돌려주기 */
+  m9set(k, v) { TK.st[k] = v; TK.st.step = 0; TK.m9draw(false); $$('.u9' + k).forEach(e => e.classList.toggle('sel', e.dataset.x === String(v))); },
+  m9a(v) { TK.m9set('a', v); }, m9b(v) { TK.m9set('b', v); },
+  m9step() { TK.st.step = (TK.st.step + 1) % 3; TK.m9draw(true); },
+  m9draw(sp) {
+    const a = TK.st.a, b = TK.st.b, st = TK.st.step, anc = a < 10 ? 10 : 20, gap = anc - a;
+    const g1 = jn(gap, '을', '를'), r1 = jn(anc + b, '은', '는');
+    const txt = [a + ' + ' + b + ' = ?', a + '에 ' + gap + g1 + ' 빌려 와서 <b>' + anc + '</b>! ' + anc + ' + ' + b + ' = ' + (anc + b), '빌린 ' + gap + g1 + ' 돌려주면 ' + (anc + b) + ' − ' + gap + ' = <b>' + (a + b) + '</b>'][st];
+    const say = [sn(a) + ' 더하기 ' + sn(b) + '. 버튼을 눌러 쉬운 수로 바꿔 봐요.', sn(a) + '에 ' + sn(gap) + g1 + ' 빌려 와서 ' + sn(anc) + '. ' + sn(anc) + ' 더하기 ' + sn(b) + r1 + ' ' + sn(anc + b) + '.', '빌린 ' + sn(gap) + g1 + ' 돌려주면 ' + sn(a + b) + '!'][st];
+    setHTML('tk9', anchorCells(a, b, st) + '<div class="prompt" style="margin-top:10px">' + txt + '</div>');
+    const bt = $('#tk9b'); if (bt) bt.textContent = ['① 쉬운 수로 바꾸기', '② 빌린 것 돌려주기', '처음부터'][st];
+    if (sp) Voice.say(say);
+  },
+  /* M10: 징검다리 점프 */
+  m10set(k, v) { TK.st[k] = v; TK.st.go = false; TK.m10draw(false); $$('.u10' + k).forEach(e => e.classList.toggle('sel', e.dataset.x === String(v))); },
+  m10f(v) { TK.m10set('f', v); }, m10t(v) { TK.m10set('t', v); },
+  m10go() { TK.st.go = true; TK.m10draw(true); },
+  m10draw(sp) {
+    const f = TK.st.f, t = TK.st.t, d = t - f;
+    setHTML('tk10', hopSVG(f, t, { hops: TK.st.go }) + '<div class="prompt" style="margin-top:6px">' + (TK.st.go ? f + ' → 10: ' + (10 - f) + '칸 · 10 → ' + t + ': ' + (t - 10) + '칸 → 모두 <b>' + d + '칸</b><br><span class="num">' + t + ' − ' + f + ' = ' + d + '</span>' : f + '에서 ' + t + '까지 몇 칸?') + '</div>');
+    if (sp) Voice.say(sn(f) + '에서 십까지 ' + kn(10 - f) + ' 칸, 십에서 ' + sn(t) + '까지 ' + kn(t - 10) + ' 칸. 모두 ' + kn(d) + ' 칸! 그래서 ' + sn(t) + ' 빼기 ' + sn(f) + jn(d, '은', '는') + ' ' + sn(d) + '.');
+  },
+  /* M11: 탑 옮기기 */
+  m11new() { const a = rnd(2, 5), d = pick([2, 4, 6]); TK.st = { a: a, b: a + d, mv: 0 }; TK.m11draw(false); },
+  m11move() {
+    const s = TK.st; if (s.a === s.b) return;
+    if (s.a > s.b) { s.a--; s.b++; } else { s.a++; s.b--; }
+    s.mv++; Sfx.tick(); TK.m11draw(s.a === s.b);
+  },
+  m11draw(sp) {
+    const s = TK.st;
+    setHTML('tk11', '<div onclick="TK.m11move()" style="cursor:pointer">' + towersHTML(s.a, s.b) + '</div><div class="prompt" style="margin-top:8px">' +
+      (s.a === s.b ? '똑같아졌어요! <span class="num">' + s.a + ' + ' + s.b + ' = ' + (s.a * 2) + '</span>' : '높은 탑을 눌러 블록을 하나씩 옮겨요') + '</div>');
+    if (sp) Voice.say('똑같아졌어! ' + sn(s.a) + ' 층 두 개, 모두 ' + sn(s.a * 2) + '. 합은 그대로야.');
+  },
+  /* M12: 지우개 */
+  m12new() { const s = M12_SET[rnd(0, M12_SET.length - 1)]; TK.st = { s: s, n1: rnd(1, 4), n2: rnd(1, 4), nx: rnd(2, 5), gone: {} }; TK.m12draw(); },
+  m12tap(k) {
+    const st = TK.st; st.gone[k] = !st.gone[k]; Sfx.tick();
+    TK.m12draw();
+    if (st.gone.X && !st.gone.A && !st.gone.B) Voice.say('맞아! ' + st.s.X[1] + jw(st.s.X[1], '은', '는') + ' 물어보지 않았어. ' + sn(st.n1) + ' 더하기 ' + sn(st.n2) + jn(st.n1 + st.n2, '은', '는') + ' ' + sn(st.n1 + st.n2) + '!');
+    else if (st.gone.A || st.gone.B) Voice.say('어? 그건 물어본 ' + st.s.whole + jw(st.s.whole, '이에요', '예요') + '. 다시 살려 줘요.');
+  },
+  m12draw() {
+    const st = TK.st, s = st.s;
+    const row = (k, e, n, lab) => '<button class="tk-erase' + (st.gone[k] ? ' gone' : '') + '" ' + onc('TK.m12tap', k) + '><span class="tk-rl">' + lab + '</span><span>' + e.repeat(n) + '</span></button>';
+    const ok = st.gone.X && !st.gone.A && !st.gone.B;
+    setHTML('tk12', '<p class="lead"><b>' + s.whole + jw(s.whole, '은', '는') + ' 모두 몇 ' + s.u + '?</b> 물어보지 않은 줄을 눌러 지워요.</p>' +
+      row('A', s.A[0], st.n1, s.A[1]) + row('B', s.B[0], st.n2, s.B[1]) + row('X', s.X[0], st.nx, s.X[1]) +
+      '<div class="prompt" style="margin-top:8px">' + (ok ? '남은 것만 세면 돼요: <span class="num">' + st.n1 + ' + ' + st.n2 + ' = ' + (st.n1 + st.n2) + '</span>' : '') + '</div>');
+  }
+};
+Object.assign(UNDER, {
+  M8: { title: '수학 기호는 말이에요', say: '수학 기호는 말이에요. 더하기는 더하면, 빼기는 빼면, 같다는 같아요! 문장을 눌러 들어 봐요.',
+    html: () => '<p class="lead"><b>+</b>는 "더하면", <b>−</b>는 "빼면", <b>=</b>는 "양쪽이 같아요". 식은 짧게 쓴 문장이에요.</p><div id="tk8" style="margin-top:10px"></div>' +
+      '<div class="foot"><button class="key" onclick="TK.m8op()">더하기 ↔ 빼기</button><button class="key primary" onclick="TK.m8new()">다른 식</button></div>' + mission('엄마·아빠에게 식을 보여 주고 문장으로 읽어 주기'),
+    init: () => { TK.st = { op: '+' }; TK.m8new(); } },
+  M9: { title: '어려운 수는 쉬운 수로 바꿔요', say: '구는 십에서 일 모자란 수예요. 일을 빌려 와서 십으로 계산하고, 빌린 일을 돌려줘요.',
+    html: () => '<p class="lead"><b>9</b>는 10에서 1 모자란 수. 1을 <b>빌려 와서</b> 10으로 계산하고, 끝나면 <b>돌려줘요</b>.</p>' +
+      '<div class="label">바꿀 수</div><div class="tiles">' + [9, 8, 19].map(n => smallT(n, 'TK.m9a', 'u9a')).join('') + '</div>' +
+      '<div class="label">더할 수</div><div class="tiles">' + range(2, 9).map(n => smallT(n, 'TK.m9b', 'u9b')).join('') + '</div>' +
+      '<div id="tk9" style="margin-top:12px"></div><div class="foot"><button class="key primary big" id="tk9b" onclick="TK.m9step()">① 쉬운 수로 바꾸기</button></div>' + mission('"9 + 5가 왜 14야?"를 10을 써서 설명하기'),
+    init: () => { TK.st = { a: 9, b: 5, step: 0 }; TK.m9set('a', 9); TK.m9set('b', 5); } },
+  M10: { title: '빼기는 "얼마나 변했나" 보기', say: '빼기는 얼마나 변했는지 보는 거예요. 십을 징검다리로 뛰어 봐요!',
+    html: () => '<p class="lead">13 − 9는 "9에서 13까지 몇 칸?" <b>10</b>을 징검다리로 뛰면 쉬워요. (11시부터 2시까지 몇 시간? 12시를 징검다리로!)</p>' +
+      '<div class="label">출발</div><div class="tiles">' + range(5, 9).map(n => smallT(n, 'TK.m10f', 'u10f')).join('') + '</div>' +
+      '<div class="label">도착</div><div class="tiles">' + range(11, 15).map(n => smallT(n, 'TK.m10t', 'u10t')).join('') + '</div>' +
+      '<div id="tk10" style="margin-top:10px"></div><div class="foot"><button class="key primary big" onclick="TK.m10go()">🐸 뛰어 보기</button></div>' + mission('계단에서 "몇 번 뛰었게?" 퀴즈 내 주기'),
+    init: () => { TK.st = { f: 9, t: 13, go: false }; TK.m10set('f', 9); TK.m10set('t', 13); } },
+  M11: { title: '가운데에서 만나요', say: '높은 탑에서 낮은 탑으로 블록을 옮기면 가운데에서 만나요. 합은 그대로예요!',
+    html: () => '<p class="lead">6 + 8은 하나를 옮기면 <b>7 + 7</b>. 옮겨도 <b>합은 그대로</b>예요.</p><div id="tk11" style="margin-top:10px"></div><div class="foot"><button class="key" onclick="TK.m11new()">다른 탑</button></div>' + mission('블록 두 탑을 쌓고 "왜 합이 그대로일까?" 설명하기'),
+    init: () => TK.m11new() },
+  M12: { title: '필요 없는 건 지워요', say: '문제에서 물어본 것만 남기고, 상관없는 건 지워요. 그러면 쉬워져요!',
+    html: () => '<p class="lead">수학 머리는 <b>무시하는 힘</b>! 물어보지 않은 건 과감히 지워요.</p><div id="tk12" style="margin-top:10px"></div><div class="foot"><button class="key" onclick="TK.m12new()">다른 문제</button></div>' + mission('그림책에서 "이건 필요 없어!" 찾기 놀이'),
+    init: () => TK.m12new() }
+});
+</script>

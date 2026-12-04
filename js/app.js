@@ -1,6 +1,6 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
 import * as store from './store.js';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, isYoung, today } from './levels.js';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, isHouseCell, isYoung, today } from './levels.js';
 import { MONS, MON, GACHA_POOL } from './mons.js';
 import { GAMES, play, rewardFor, stopGame } from './games.js';
 import { makeQuestion } from './quiz/index.js';
@@ -28,6 +28,7 @@ async function boot() {
     S.scene = await initScene($('world'));
     thumbFn = mon.monsterThumb;
     S.scene.on(onSceneEvent);
+    S.scene.village.onTap(onVillageTap);
   } catch (e) {
     console.warn('[app] 3D를 켤 수 없어 2D로 진행', e);
     $('world').hidden = true; $('world2d').hidden = false;
@@ -205,7 +206,7 @@ const anyBlocking = () => S.busy || document.querySelector('.sheet.open');
 document.querySelectorAll('#dock [data-go]').forEach(b => (b.onclick = () => {
   if (S.busy) return;
   sfx('tap');
-  ({ study: openStudy, games: openGames, gacha: goGacha, dex: openDex, battle: openBattleMenu, settings: openSettings })[b.dataset.go]();
+  ({ study: openStudy, games: openGames, gacha: goGacha, village: openVillage, dex: openDex, battle: openBattleMenu, settings: openSettings })[b.dataset.go]();
 }));
 $('hudMe').onclick = () => { if (!S.busy) openSettings(); };
 
@@ -860,6 +861,202 @@ $('btQuit').onclick = () => {
   B.cancelPick?.(); B.cancelQuiz?.();
   finishBattle('quit');
 };
+
+// ======================= 배움 숲 (iframe) =======================
+function openLearn() {
+  closeSheet('study');
+  S.busy = true; S.scene?.pause(true);
+  $('dock').hidden = $('hud').hidden = $('homeHint').hidden = true;
+  $('learnFrame').src = `learn.html?code=${encodeURIComponent(S.code)}&no=${S.no}`;
+  openSheet('learn');
+}
+function closeLearn() {
+  closeSheet('learn');
+  $('learnFrame').src = 'about:blank';
+  $('dock').hidden = $('hud').hidden = false; $('homeHint').hidden = !S.scene;
+  S.scene?.pause(false); S.busy = false;
+  refreshHud();
+}
+$('openLearn').onclick = () => { sfx('tap'); openLearn(); };
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.src !== 'mm-learn' || !S.stu) return;
+  if (e.data.type === 'close') closeLearn();
+  if (e.data.type === 'reward') {
+    freshDaily();
+    const got = Math.max(0, Math.min(Number(e.data.n) || 0, RULES.LEARN_DAILY - (S.stu.daily.learn || 0)));
+    S.stu.daily.learn = (S.stu.daily.learn || 0) + got;
+    S.stu.candy += got; save(true); refreshHud();
+    toast(got ? `🌳 배움 숲에서 별사탕 +${got}🍬` : '오늘 배움 숲 별사탕은 다 모았어요 🌳', 2200);
+  }
+});
+
+// ======================= 몽몽 마을 =======================
+const VG = { sel: null, tab: 'item', tool: 'place', item: 'flower_r', visiting: null, town: null };
+const PLOTS = VILLAGE.COLS * VILLAGE.ROWS;
+const myTown = () => S.stu.town || (S.stu.town = { plots: {} });
+const ownedPlots = t => Object.keys(t.plots).length;
+
+function openVillage() {
+  if (!S.scene) return toast('3D를 켤 수 없는 기기라서 마을에 갈 수 없어요');
+  if (S.busy) return;
+  S.busy = true;
+  closeSheet('settings');
+  $('dock').hidden = $('homeHint').hidden = true;
+  VG.visiting = null; VG.sel = null;
+  showTown(myTown(), ownedIds().map(id => MON[id]));
+  S.scene.villageEnter();
+  openSheet('village');
+  if (isYoung(S.stu.level)) speak('몽몽 마을이에요! 빈 땅을 눌러 봐요');
+}
+function showTown(town, mons) {
+  VG.town = town;
+  const V = S.scene.village;
+  V.setData(town); V.setWalkers(mons); V.select(null); V.overview();
+  $('vgTitle').textContent = VG.visiting ? `🏡 ${VG.visiting.name}의 마을` : '🏡 몽몽 마을';
+  $('vgMine').hidden = !VG.visiting; $('vgFriends').hidden = !!VG.visiting;
+  renderVPanel();
+}
+$('vgExit').onclick = () => {
+  sfx('tap'); closeSheet('village');
+  S.scene.villageExit(); save(true);
+  $('dock').hidden = false; $('homeHint').hidden = false; S.busy = false; refreshHud();
+};
+$('vgMine').onclick = () => { sfx('tap'); VG.visiting = null; VG.sel = null; showTown(myTown(), ownedIds().map(id => MON[id])); };
+$('vgFriends').onclick = async () => {
+  sfx('tap');
+  const all = await store.getAllStudents(S.code);
+  const list = $('frList'); list.innerHTML = '';
+  const rows = Object.entries(all).filter(([no]) => +no !== +S.no).sort((a, b) => a[0] - b[0]);
+  if (!rows.length) list.innerHTML = '<p class="small">아직 마을을 가진 친구가 없어요.</p>';
+  for (const [no, raw] of rows) {
+    const f = store.normalize(raw), n = ownedPlots(f.town);
+    const b = document.createElement('button');
+    b.innerHTML = `<span>${no}번 ${esc(f.name)}</span><small>땅 ${n}칸 · 집 ${Object.values(f.town.plots).filter(p => p.h).length}채</small>`;
+    b.onclick = () => {
+      sfx('pop'); closeSheet('friends');
+      VG.visiting = { no, name: f.name }; VG.sel = null;
+      const mons = Object.keys(f.dex).map(id => MON[id]).filter(Boolean);
+      showTown(f.town, mons);
+      toast(`${esc(f.name)}의 마을에 놀러 왔어요! 👋`);
+    };
+    list.appendChild(b);
+  }
+  openSheet('friends');
+};
+
+function onVillageTap(L) {
+  const V = S.scene.village;
+  if (!L) { if (VG.sel != null && !VG.visiting && VG.town.plots[VG.sel]?.h) return; VG.sel = null; V.select(null); renderVPanel(); return; } // 꾸미는 중엔 길을 눌러도 선택 유지
+  const P = VG.town.plots[L.plot];
+  if (VG.sel !== L.plot) {
+    VG.sel = L.plot; sfx('tap');
+    V.select(L.plot, !VG.visiting && !!P?.h && VG.tab === 'item'); V.focus(L.plot);
+    renderVPanel(); return;
+  }
+  if (VG.visiting || !P || !P.h || VG.tab !== 'item') return;
+  editCell(L.plot, L.cx, L.cz);
+}
+
+function editCell(i, cx, cz) {
+  const P = myTown().plots[i], s = S.stu, V = S.scene.village;
+  const at = P.items.findIndex(a => a[1] === cx && a[2] === cz);
+  if (VG.tool === 'remove') {
+    if (at < 0) return;
+    const [id] = P.items.splice(at, 1)[0];
+    s.candy += VILLAGE.ITEMS[id]?.price || 0; sfx('pop');
+  } else if (VG.tool === 'rotate') {
+    if (at < 0) return;
+    P.items[at][3] = (P.items[at][3] + 1) % 4; sfx('tap');
+  } else {
+    if (at >= 0) { P.items[at][3] = (P.items[at][3] + 1) % 4; sfx('tap'); } // 이미 있으면 돌리기
+    else {
+      const it = VILLAGE.ITEMS[VG.item];
+      if (isHouseCell(cx, cz)) return toast('집 자리에는 놓을 수 없어요');
+      if (P.items.length >= 40) return toast('한 땅에 40개까지 놓을 수 있어요');
+      if (s.candy < it.price) return toast(`별사탕이 ${it.price - s.candy}개 모자라요 🍬`);
+      s.candy -= it.price; P.items.push([VG.item, cx, cz, 0]); sfx('coin');
+    }
+  }
+  V.buildPlot(i); V.flashCell(i, cx, cz);
+  save(); refreshHud(); renderVPanel();
+}
+
+function renderVPanel() {
+  const el = $('vgPanel'), s = S.stu, i = VG.sel;
+  if (i == null) {
+    const n = ownedPlots(VG.town);
+    el.innerHTML = VG.visiting ? `<p class="lead">땅을 눌러 구경해요. 땅 ${n}칸 · 집 ${Object.values(VG.town.plots).filter(p => p.h).length}채</p>`
+      : `<p class="lead">땅을 눌러 보세요! 빈 땅을 사서 집을 짓고 꾸밀 수 있어요. <small>(끌어서 둘러보기 · 두 손가락으로 확대)</small></p><p class="small">내 땅 ${n}/${PLOTS}칸 · 별사탕 🍬${s.candy}</p>`;
+    return;
+  }
+  const P = VG.town.plots[i];
+  if (VG.visiting) { el.innerHTML = `<p class="lead">${P ? (P.h ? `${VILLAGE.HOUSES[P.h].icon} ${VILLAGE.HOUSES[P.h].name} · 꾸미기 ${P.items.length}개` : '집을 지을 땅이에요') : '빈 땅이에요'}</p>`; return; }
+  if (!P) {
+    const price = VILLAGE.PLOT_PRICE(ownedPlots(myTown()));
+    el.innerHTML = `<h3>🪧 빈 땅</h3><p class="lead">이 땅을 사면 집을 짓고 마당을 꾸밀 수 있어요.</p><div class="vg-row"><button class="btn primary" id="vgBuy">🍬${price} 땅 사기</button><span class="small">내 별사탕 🍬${s.candy}</span></div>`;
+    $('vgBuy').disabled = s.candy < price;
+    $('vgBuy').onclick = () => {
+      if (s.candy < price || myTown().plots[i]) return;
+      s.candy -= price; myTown().plots[i] = { h: '', wall: VILLAGE.WALLS[0], roof: VILLAGE.ROOFS[0], items: [] };
+      save(true); refreshHud(); sfx('win'); S.scene.village.buildPlot(i);
+      toast('🎉 내 땅이 생겼어요! 이제 집을 지어요'); renderVPanel();
+    };
+    return;
+  }
+  if (!P.h) {
+    el.innerHTML = `<h3>🏗️ 어떤 집을 지을까?</h3><div class="vg-items" id="vgHouses"></div>`;
+    for (const [k, h] of Object.entries(VILLAGE.HOUSES)) {
+      const b = document.createElement('button'); b.className = 'vg-item house';
+      b.innerHTML = `<i>${h.icon}</i>${h.name}<span>🍬${h.price}</span>`; b.disabled = s.candy < h.price;
+      b.onclick = () => buildHouseAt(i, k);
+      $('vgHouses').appendChild(b);
+    }
+    return;
+  }
+  const tabs = `<div class="vg-tabs"><button data-t="item" class="${VG.tab === 'item' ? 'on' : ''}">🌷 마당 꾸미기</button><button data-t="house" class="${VG.tab === 'house' ? 'on' : ''}">🏠 집 꾸미기</button></div>`;
+  if (VG.tab === 'house') {
+    el.innerHTML = tabs + `<p class="small">벽 색 (🍬${VILLAGE.RECOLOR})</p><div class="vg-row" id="vgWalls"></div><p class="small">지붕 색 (🍬${VILLAGE.RECOLOR})</p><div class="vg-row" id="vgRoofs"></div><p class="small">집 바꾸기</p><div class="vg-items" id="vgHouses"></div>`;
+    const sw = (box, arr, key) => arr.forEach(c => {
+      const b = document.createElement('button'); b.className = 'swatch' + (P[key] === c ? ' on' : ''); b.style.background = c;
+      b.onclick = () => {
+        if (P[key] === c) return;
+        if (s.candy < VILLAGE.RECOLOR) return toast('별사탕이 모자라요 🍬');
+        s.candy -= VILLAGE.RECOLOR; P[key] = c; sfx('pop'); save(); refreshHud(); S.scene.village.buildPlot(i); renderVPanel();
+      };
+      $(box).appendChild(b);
+    });
+    sw('vgWalls', VILLAGE.WALLS, 'wall'); sw('vgRoofs', VILLAGE.ROOFS, 'roof');
+    for (const [k, h] of Object.entries(VILLAGE.HOUSES)) {
+      if (k === P.h) continue;
+      const b = document.createElement('button'); b.className = 'vg-item house';
+      b.innerHTML = `<i>${h.icon}</i>${h.name}<span>🍬${h.price}</span>`; b.disabled = s.candy < h.price;
+      b.onclick = () => buildHouseAt(i, k);
+      $('vgHouses').appendChild(b);
+    }
+  } else {
+    el.innerHTML = tabs + `<div class="vg-row" style="margin-bottom:6px"><button class="btn mini ${VG.tool === 'place' ? 'primary' : ''}" data-tool="place">✋ 놓기</button><button class="btn mini ${VG.tool === 'rotate' ? 'primary' : ''}" data-tool="rotate">↻ 돌리기</button><button class="btn mini ${VG.tool === 'remove' ? 'primary' : ''}" data-tool="remove">🧹 치우기(환불)</button><span class="small">물건을 고르고 땅의 칸을 눌러요 · ${P.items.length}/40</span></div><div class="vg-items" id="vgItems"></div>`;
+    for (const [k, it] of Object.entries(VILLAGE.ITEMS)) {
+      const b = document.createElement('button'); b.className = 'vg-item' + (VG.item === k && VG.tool === 'place' ? ' on' : '');
+      b.innerHTML = `<i>${it.icon}</i>${it.name}<span>🍬${it.price}</span>`;
+      b.onclick = () => { VG.item = k; VG.tool = 'place'; sfx('tap'); renderVPanel(); };
+      $('vgItems').appendChild(b);
+    }
+    el.querySelectorAll('[data-tool]').forEach(b => (b.onclick = () => { VG.tool = b.dataset.tool; sfx('tap'); renderVPanel(); }));
+  }
+  el.querySelectorAll('[data-t]').forEach(b => (b.onclick = () => { VG.tab = b.dataset.t; sfx('tap'); S.scene.village.select(i, VG.tab === 'item'); renderVPanel(); }));
+}
+
+function buildHouseAt(i, k) {
+  const P = myTown().plots[i], h = VILLAGE.HOUSES[k], s = S.stu;
+  if (!P || s.candy < h.price) return toast('별사탕이 모자라요 🍬');
+  s.candy -= h.price; P.h = k;
+  P.items = P.items.filter(a => !isHouseCell(a[1], a[2]));
+  save(true); refreshHud(); sfx('win');
+  S.scene.village.buildPlot(i); S.scene.village.select(i, VG.tab === 'item');
+  toast(`${h.icon} ${h.name}을 지었어요! 마당도 꾸며 봐요`);
+  if (isYoung(s.level)) speak(`${h.name}을 지었어요!`);
+  renderVPanel();
+}
 
 // ======================= 설정 =======================
 function openSettings() {
