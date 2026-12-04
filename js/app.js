@@ -1,0 +1,739 @@
+// 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
+import * as store from './store.js';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, isYoung, today } from './levels.js';
+import { MONS, MON } from './mons.js';
+import { makeQuestion } from './quiz/index.js';
+import { renderVisual, fracHTML } from './quiz/visual.js';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js';
+import * as online from './online.js';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa } from './ui.js';
+
+const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false };
+let thumbFn = () => '';
+const thumb = m => thumbFn(m);
+
+// ======================= 부팅 =======================
+async function boot() {
+  const bar = p => ($('bootBar').style.width = p + '%');
+  bar(15);
+  await Promise.race([document.fonts?.ready, wait(2500)]);
+  bar(35);
+  const st = await store.initStore();
+  S.online = st.online;
+  bar(60);
+  $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
+  try {
+    const [{ initScene }, mon] = await Promise.all([import('./three/scene.js'), import('./three/monster.js')]);
+    S.scene = await initScene($('world'));
+    thumbFn = mon.monsterThumb;
+    S.scene.on(onSceneEvent);
+  } catch (e) {
+    console.warn('[app] 3D를 켤 수 없어 2D로 진행', e);
+    $('world').hidden = true; $('world2d').hidden = false;
+  }
+  bar(100);
+  try { setSound(store.remember.get('sound') !== false); } catch {}
+  $('boot').classList.add('done');
+  setTimeout(() => $('boot').remove(), 600);
+  showLogin();
+}
+
+// ======================= 로그인 =======================
+const lgSteps = ['lgClass', 'lgNum', 'lgNew', 'lgPin'];
+const lgShow = id => lgSteps.forEach(s => ($(s).hidden = s !== id));
+let LG = { roster: {}, no: null, name: '', level: 3, pin: '', pin1: '', mode: 'enter', fails: 0, lockUntil: 0 };
+
+function showLogin() {
+  $('hud').hidden = $('dock').hidden = $('homeHint').hidden = true;
+  openSheet('login');
+  $('lgCode').value = store.remember.get('code') || '';
+  $('lgModeNote').innerHTML = S.online ? '🌐 온라인 모드 — 기록이 서버에 저장돼요.' : '💾 로컬 모드 — 기록이 이 기기에만 저장돼요. (온라인 대결은 꺼짐)<br>반 코드는 아무거나 만들어 써도 돼요.';
+  lgShow('lgClass');
+  if ($('lgCode').value && store.remember.get('auto')) lgEnterClass();
+}
+
+async function lgEnterClass() {
+  const code = store.cleanCode($('lgCode').value);
+  $('lgCode').value = code;
+  if (code.length < 2) return toast('반 코드를 2글자 이상 넣어요');
+  $('lgCodeGo').disabled = true;
+  try {
+    if (!S.online) await store.ensureLocalClass(code);
+    const meta = await store.getClassMeta(code);
+    if (!meta) { toast('없는 반 코드예요.<br>선생님께 코드를 물어봐요!', 2600); return; }
+    S.code = code; store.remember.set('code', code);
+    $('lgClassName').textContent = meta.name || code;
+    LG.roster = await store.getRoster(code);
+    renderNumGrid();
+    lgShow('lgNum');
+  } catch (e) {
+    console.error(e); toast('연결이 잠깐 끊겼어요. 다시 눌러요');
+  } finally { $('lgCodeGo').disabled = false; }
+}
+
+function renderNumGrid() {
+  const nos = Object.keys(LG.roster).map(Number);
+  const max = Math.min(40, Math.max(30, ...nos.map(n => n + 3), 0));
+  const g = $('lgGrid'); g.innerHTML = '';
+  for (let n = 1; n <= max; n++) {
+    const r = LG.roster[n];
+    const b = document.createElement('button');
+    b.className = r ? 'has' : '';
+    b.innerHTML = `${n}${r ? `<small>${esc(r.name)}</small>` : ''}`;
+    b.onclick = () => { sfx('tap'); lgPickNo(n); };
+    g.appendChild(b);
+  }
+}
+
+function lgPickNo(n) {
+  LG.no = n;
+  if (LG.roster[n]) { LG.mode = 'enter'; startPin(`${n}번 ${esc(LG.roster[n].name)}, ` + (LG.roster[n].reset ? '<b>새</b> 비밀 숫자 4개를 정해요' : '비밀 숫자 4개')); }
+  else {
+    $('lgNewNo').textContent = n; $('lgName').value = ''; LG.level = 3;
+    renderLvGrid($('lgLevels'), LG.level, lv => (LG.level = lv));
+    lgShow('lgNew');
+  }
+}
+
+function renderLvGrid(el, cur, onPick) {
+  el.innerHTML = '';
+  for (const L of LEVELS) {
+    const b = document.createElement('button');
+    b.textContent = L.name; b.className = L.lv === cur ? 'on' : '';
+    b.onclick = () => { sfx('tap'); [...el.children].forEach(c => c.classList.remove('on')); b.classList.add('on'); onPick(L.lv); };
+    el.appendChild(b);
+  }
+}
+
+function startPin(lead) {
+  LG.pin = ''; $('lgPinLead').innerHTML = lead; drawPin(); lgShow('lgPin');
+}
+function drawPin() { [...$('lgPinDots').children].forEach((d, i) => d.classList.toggle('on', i < LG.pin.length)); }
+function pinShake() { const d = $('lgPinDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); sfx('no'); }
+
+numpad($('lgPad'), {
+  onKey: k => {
+    if (k === '지움') LG.pin = '';
+    else if (k === '←') LG.pin = LG.pin.slice(0, -1);
+    else if (LG.pin.length < 4) LG.pin += k;
+    drawPin();
+    if (LG.pin.length === 4) setTimeout(pinDone, 150);
+  },
+});
+
+async function pinDone() {
+  const pin = LG.pin;
+  if (LG.mode === 'create1') { LG.pin1 = pin; LG.mode = 'create2'; return startPin('한 번 더 똑같이 눌러요'); }
+  if (LG.mode === 'create2') {
+    if (pin !== LG.pin1) { pinShake(); LG.mode = 'create1'; return startPin('달라요! 비밀 숫자 4개를 다시 만들어요'); }
+    try {
+      const exist = await store.loadStudent(S.code, LG.no);
+      if (exist) { toast('방금 다른 친구가 이 번호를 썼어요'); LG.roster = await store.getRoster(S.code); renderNumGrid(); return lgShow('lgNum'); }
+      const stu = store.newStudent(LG.name, LG.level, await store.hash(`${S.code}|${LG.no}|${pin}`));
+      await store.saveStudent(S.code, LG.no, stu, true);
+      enterGame(LG.no, stu, true);
+    } catch (e) { console.error(e); toast('저장이 안 됐어요. 다시 해 봐요'); }
+    return;
+  }
+  // 로그인
+  if (Date.now() < LG.lockUntil) { LG.pin = ''; drawPin(); return toast('잠깐 쉬었다가 다시 해요 ⏳'); }
+  const stu = await store.loadStudent(S.code, LG.no);
+  if (!stu) { toast('기록을 찾을 수 없어요'); return lgShow('lgNum'); }
+  if (!stu.pinHash) { // 선생님이 비밀 숫자를 초기화함 → 지금 누른 숫자가 새 비밀 숫자
+    stu.pinHash = await store.hash(`${S.code}|${LG.no}|${pin}`);
+    await store.saveStudent(S.code, LG.no, stu, true);
+    toast('새 비밀 숫자가 저장됐어요 🔑', 2200);
+  } else if (stu.pinHash !== await store.hash(`${S.code}|${LG.no}|${pin}`)) {
+    LG.fails++; pinShake(); LG.pin = ''; drawPin();
+    if (LG.fails >= 5) { LG.lockUntil = Date.now() + 30000; LG.fails = 0; toast('5번 틀렸어요. 30초 뒤에 다시 해요.<br>잊었으면 선생님께!', 3000); }
+    return;
+  }
+  LG.fails = 0;
+  enterGame(LG.no, stu, false);
+}
+
+$('lgCodeGo').onclick = () => { sfx('tap'); lgEnterClass(); };
+$('lgCode').addEventListener('keydown', e => { if (e.key === 'Enter') lgEnterClass(); });
+$('lgBack1').onclick = () => lgShow('lgClass');
+document.querySelectorAll('[data-back]').forEach(b => (b.onclick = () => { sfx('tap'); lgShow(b.dataset.back); }));
+$('lgNewGo').onclick = () => {
+  const name = $('lgName').value.trim().replace(/[<>]/g, '').slice(0, 8);
+  if (!name) return toast('이름을 써 주세요');
+  LG.name = name; LG.mode = 'create1';
+  startPin('나만의 비밀 숫자 4개를 만들어요<br><small>(잊지 않게 부모님·선생님께 알려 두기)</small>');
+};
+
+// ======================= 게임 입장 =======================
+function enterGame(no, stu, isNew) {
+  S.no = no; S.stu = stu;
+  if (!Object.keys(stu.dex).length && stu.candy < RULES.GACHA_COST) { stu.candy = RULES.GACHA_COST; } // 카드가 하나도 없으면 첫 뽑기 보장
+  closeSheet('login');
+  $('hud').hidden = $('dock').hidden = false;
+  $('homeHint').hidden = !S.scene;
+  refreshHud(); refreshResidents();
+  sfx('pop');
+  if (isNew) toast(`${esc(stu.name)} 어서 와요! 🎁<br>별사탕 ${stu.candy}개로 첫 뽑기를 해 봐요`, 3200);
+  else toast(`${esc(stu.name)} 다시 왔구나! 👋`);
+  if (isYoung(stu.level)) speak(isNew ? `${stu.name} 어서 와요! 뽑기 기계를 눌러 봐요` : `${stu.name} 안녕!`);
+}
+
+function save(now = false) { if (S.stu) return store.saveStudent(S.code, S.no, S.stu, now); }
+function refreshHud() {
+  const s = S.stu; if (!s) return;
+  $('hudName').textContent = s.name;
+  $('hudLv').textContent = LEVELS[s.level].short;
+  $('hudCandy').textContent = s.candy;
+  $('hudDust').textContent = s.dust;
+}
+function ownedIds() { return MONS.filter(m => S.stu.dex[m.id]).map(m => m.id); }
+function refreshResidents() {
+  if (!S.scene) return;
+  const ids = ownedIds();
+  // 덱 카드 먼저, 그다음 희귀한 순
+  const sorted = [...new Set([...S.stu.deck, ...ids.sort((a, b) => MON[b].r - MON[a].r)])];
+  S.scene.setResidents(sorted.map(id => MON[id]));
+}
+
+function onSceneEvent(type, data) {
+  if (type === 'machine' && !anyBlocking()) { sfx('tap'); goGacha(); }
+  if (type === 'resident' && data) { sfx('pop'); toast(`${ELEMENTS[data.el].icon} <b>${esc(data.name)}</b><br><small>${esc(data.desc)}</small>`, 2400); if (isYoung(S.stu?.level)) speak(data.name); }
+  if (type === 'capsuleReady') { $('gachaHint').hidden = false; if (isYoung(S.stu?.level)) speak('캡슐을 눌러요!'); }
+}
+const anyBlocking = () => S.busy || document.querySelector('.sheet.open');
+
+document.querySelectorAll('#dock [data-go]').forEach(b => (b.onclick = () => {
+  if (S.busy) return;
+  sfx('tap');
+  ({ study: openStudy, gacha: goGacha, dex: openDex, battle: openBattleMenu, settings: openSettings })[b.dataset.go]();
+}));
+$('hudMe').onclick = () => { if (!S.busy) openSettings(); };
+
+// ======================= 공부 =======================
+function freshDaily() { if (S.stu.daily.d !== today()) S.stu.daily = { d: today(), math: 0, eng: 0, kor: 0, win: 0 }; }
+
+function openStudy() {
+  freshDaily();
+  $('capN').textContent = RULES.DAILY_CAP;
+  const list = $('subjList'); list.innerHTML = '';
+  for (const sj of SUBJECTS) {
+    const got = S.stu.daily[sj.key] || 0;
+    const b = document.createElement('button');
+    b.style.background = sj.color;
+    b.innerHTML = `<i>${sj.icon}</i><span>${sj.name}<small>오늘 별사탕 ${got}/${RULES.DAILY_CAP}${got >= RULES.DAILY_CAP ? ' · 연습 모드' : ''}</small></span><div class="meter"><i style="width:${(got / RULES.DAILY_CAP) * 100}%"></i></div>`;
+    b.onclick = () => { sfx('tap'); closeSheet('study'); startQuiz(sj.key); };
+    list.appendChild(b);
+  }
+  openSheet('study');
+  if (isYoung(S.stu.level)) speak('무엇을 공부할까요? 수학, 영어, 국어');
+}
+
+let QZ = null;
+function startQuiz(subj) {
+  QZ = { subj, i: 0, n: RULES.QUIZ_LEN, right: 0, streak: 0, earned: 0, q: null, locked: false };
+  openSheet('quiz');
+  nextQuestion();
+}
+
+function questionSpeech(q, lv) {
+  const list = [];
+  if (q.speak && !q.say) list.push([q.speak, 'ko']);
+  else if (isYoung(lv) || q.lang === 'en') { if (q.text && !/^[A-Za-z]/.test(q.text)) list.push([q.text, 'ko']); }
+  if (q.say) list.push([q.say, q.lang || 'ko']);
+  return list;
+}
+
+function renderQuestion(q, ids) {
+  const lv = S.stu.level;
+  const big = $(ids.big);
+  big.innerHTML = q.big ? fracHTML(esc(q.big)) : '';
+  big.classList.toggle('btn-say', !!q.say && q.big === '🔊');
+  big.onclick = q.say ? () => speak(q.say, q.lang) : null;
+  $(ids.text).innerHTML = fracHTML(esc(q.text));
+  if (ids.sub) $(ids.sub).textContent = q.sub || '';
+  const showVis = q.visual && (lv <= 4 || ids.forceVis);
+  $(ids.vis).innerHTML = showVis ? renderVisual(q.visual) : '';
+  const ch = $(ids.choices); ch.innerHTML = '';
+  ch.className = 'choices' + (q.bigChoices ? ' pics' : '') + (q.choices.some(c => c.length > 9) ? ' long' : '');
+  q.choices.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.innerHTML = fracHTML(esc(c));
+    b.onclick = () => ids.onAnswer(i, b);
+    ch.appendChild(b);
+  });
+  const sp = questionSpeech(q, lv);
+  if (ids.say) { $(ids.say).hidden = !canSpeak() || !sp.length; $(ids.say).onclick = () => speak(sp); }
+  if (sp.length && (isYoung(lv) || q.say)) setTimeout(() => speak(sp), 250);
+  return showVis;
+}
+
+function nextQuestion() {
+  if (QZ.i >= QZ.n) return endQuiz();
+  QZ.locked = false;
+  const q = QZ.q = makeQuestion(QZ.subj, S.stu.level);
+  $('qzCount').textContent = `${QZ.i + 1}/${QZ.n}`;
+  $('qzBar').style.width = (QZ.i / QZ.n) * 100 + '%';
+  $('qzFeed').hidden = true;
+  const shown = renderQuestion(q, { big: 'qzBig', text: 'qzText', sub: 'qzSub', vis: 'qzVis', choices: 'qzChoices', say: 'qzSay', onAnswer: quizAnswer });
+  $('qzHint').hidden = !q.visual || shown;
+  $('qzHint').onclick = () => { sfx('tap'); $('qzVis').innerHTML = renderVisual(q.visual); $('qzHint').hidden = true; QZ.hinted = true; };
+  QZ.hinted = false;
+}
+
+function quizAnswer(i, btn) {
+  if (QZ.locked) return; QZ.locked = true;
+  const q = QZ.q, ok = i === q.answer, s = S.stu;
+  [...$('qzChoices').children].forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add('right'); });
+  freshDaily();
+  const st = s.stats[QZ.subj] || (s.stats[QZ.subj] = { c: 0, w: 0 });
+  let gain = 0;
+  if (ok) {
+    st.c++; QZ.right++; QZ.streak++;
+    if (s.daily[QZ.subj] < RULES.DAILY_CAP) {
+      gain = RULES.CANDY_PER_RIGHT;
+      if (QZ.streak % RULES.STREAK_N === 0) gain += RULES.STREAK_BONUS;
+      gain = Math.min(gain, RULES.DAILY_CAP - s.daily[QZ.subj]);
+      s.daily[QZ.subj] += gain; s.candy += gain; QZ.earned += gain;
+    }
+    sfx('ok'); if (gain) setTimeout(() => sfx('coin'), 250);
+  } else {
+    st.w++; QZ.streak = 0; btn.classList.add('wrong'); sfx('no');
+  }
+  refreshHud(); if (gain) bump('hudCandy');
+  save();
+  const head = $('qzFeedHead');
+  head.className = 'feed-head ' + (ok ? 'ok' : 'no');
+  head.innerHTML = ok ? (gain ? `정답! +${gain}🍬${QZ.streak % RULES.STREAK_N === 0 ? ' 🔥연속 보너스' : ''}` : '정답! (오늘 별사탕은 다 모았어요)') : '아쉬워요! 다시 보자';
+  $('qzFeedText').innerHTML = fracHTML(esc(q.explain || ''));
+  $('qzFeedVis').innerHTML = !ok && q.visual ? renderVisual(q.visual) : '';
+  $('qzFeed').hidden = false;
+  QZ.i++;
+  const young = isYoung(s.level);
+  if (q.sayAfter) setTimeout(() => speak(q.sayAfter, q.lang), 300);
+  else if (young) speak(ok ? '정답이에요!' : '아쉬워요. ' + (q.explain || ''));
+  clearTimeout(QZ.auto);
+  if (ok) QZ.auto = setTimeout(() => { if (!$('qzFeed').hidden && QZ) nextQuestion(); }, young ? 2200 : 1500);
+}
+$('qzNext').onclick = () => { sfx('tap'); clearTimeout(QZ?.auto); nextQuestion(); };
+$('qzQuit').onclick = () => { clearTimeout(QZ?.auto); closeSheet('quiz'); save(true); QZ = null; try { speechSynthesis.cancel(); } catch {} };
+
+function endQuiz() {
+  closeSheet('quiz');
+  const r = QZ.right, n = QZ.n;
+  $('qrEmoji').textContent = r === n ? '🏆' : r >= n * 0.7 ? '🎉' : '💪';
+  $('qrTitle').textContent = r === n ? '모두 맞혔어요!' : r >= n * 0.7 ? '잘했어요!' : '조금씩 늘고 있어요!';
+  $('qrText').innerHTML = `${n}문제 중 <b>${r}</b>개 정답 · 별사탕 <b>+${QZ.earned}</b>🍬<br>지금 별사탕 ${S.stu.candy}개`;
+  $('qrGacha').disabled = S.stu.candy < RULES.GACHA_COST;
+  const subj = QZ.subj;
+  $('qrAgain').onclick = () => { sfx('tap'); closeSheet('qzResult'); startQuiz(subj); };
+  openSheet('qzResult'); sfx(r >= n * 0.7 ? 'win' : 'pop');
+  if (isYoung(S.stu.level)) speak(`${r}개 맞혔어요! 별사탕 ${QZ.earned}개`);
+  save(true);
+}
+$('qrGacha').onclick = () => { closeSheet('qzResult'); goGacha(); };
+
+// ======================= 뽑기 =======================
+function rollMon() {
+  const W = RULES.RARITY_W, tot = Object.values(W).reduce((a, b) => a + b, 0);
+  let x = Math.random() * tot, r = 1;
+  for (const [k, w] of Object.entries(W)) { if ((x -= w) < 0) { r = +k; break; } }
+  const pool = MONS.filter(m => m.r === r);
+  return pool[Math.floor(Math.random() * pool.length)] || MONS[0];
+}
+
+async function goGacha() {
+  if (S.busy) return;
+  const s = S.stu;
+  if (s.candy < RULES.GACHA_COST) {
+    toast(`별사탕이 ${RULES.GACHA_COST - s.candy}개 더 필요해요 🍬<br>공부하고 모아 와요!`, 2400);
+    if (isYoung(s.level)) speak('별사탕이 모자라요. 공부하러 가요!');
+    return setTimeout(openStudy, 900);
+  }
+  S.busy = true;
+  s.candy -= RULES.GACHA_COST;
+  const m = rollMon();
+  const had = s.dex[m.id];
+  let dustGain = 0;
+  if (had) { had.n++; dustGain = RULES.DUST_DUP[m.r]; s.dust += dustGain; }
+  else { s.dex[m.id] = { n: 1, lv: 1 }; if (s.deck.length < 3) s.deck.push(m.id); }
+  await save(true); // 새로고침으로 다시 뽑기 막기: 결과 먼저 저장
+  refreshHud();
+  $('dock').hidden = true; $('homeHint').hidden = true;
+  sfx('crank');
+  if (S.scene) {
+    try { await S.scene.gachaPull(m, m.r); } catch (e) { console.warn(e); }
+  }
+  $('gachaHint').hidden = true;
+  showReveal(m, !had, dustGain);
+}
+
+function showReveal(m, isNew, dustGain) {
+  $('rvTag').textContent = isNew ? (m.r >= 3 ? `${RARITY[m.r].name}! NEW!` : 'NEW!') : '또 만났다!';
+  $('rvCard').innerHTML = cardHTML(m.id, S.stu.dex[m.id].lv, { size: 'big', thumb: thumb(m) });
+  $('rvText').innerHTML = isNew ? `<b>${esc(josa(m.name, '이', '가'))}</b> 친구가 됐어요!<br>${esc(m.desc)}` : `이미 있는 친구라 별가루 ✨+${dustGain}<br>도감에서 카드를 강화할 수 있어요`;
+  openSheet('reveal'); sfx(m.r >= 3 ? 'win' : 'pop');
+  if (isYoung(S.stu.level)) speak(isNew ? `${m.name}! 새 친구예요` : `${m.name}! 또 만났어요`);
+  $('rvOk').onclick = () => {
+    sfx('tap'); closeSheet('reveal');
+    S.scene?.gachaEnd();
+    $('dock').hidden = false; $('homeHint').hidden = !S.scene;
+    if (isNew) refreshResidents();
+    refreshHud(); bump('hudDust');
+    S.busy = false;
+  };
+}
+
+// ======================= 도감 =======================
+let dexFilter = 'all';
+function openDex() {
+  const f = $('dexFilter'); f.innerHTML = '';
+  for (const [k, label] of [['all', '전체'], ...Object.entries(ELEMENTS).map(([k, e]) => [k, e.icon + ' ' + e.name])]) {
+    const b = document.createElement('button'); b.textContent = label; b.className = dexFilter === k ? 'on' : '';
+    b.onclick = () => { dexFilter = k; openDex(); };
+    f.appendChild(b);
+  }
+  const own = S.stu.dex;
+  $('dexCount').textContent = `${Object.keys(own).length}/${MONS.length}`;
+  const g = $('dexGrid'); g.innerHTML = '';
+  for (const m of MONS) {
+    if (dexFilter !== 'all' && m.el !== dexFilter) continue;
+    const d = own[m.id];
+    const b = document.createElement('button'); b.className = 'card-btn';
+    b.innerHTML = (d && d.n > 1 ? `<span class="cnt">×${d.n}</span>` : '') + cardHTML(m.id, d?.lv || 1, { size: 'small', unknown: !d, thumb: thumb(m) });
+    b.onclick = () => { sfx('tap'); if (d) openCard(m.id); else toast('아직 못 만난 친구예요. 뽑기로 만나 봐요!'); };
+    g.appendChild(b);
+  }
+  openSheet('dex');
+}
+
+function openCard(id) {
+  const m = MON[id], d = S.stu.dex[id], s = S.stu;
+  $('cdCard').innerHTML = cardHTML(id, d.lv, { size: 'big', thumb: thumb(m) });
+  $('cdDesc').textContent = m.desc;
+  const cost = RULES.UPGRADE_COST(d.lv), maxed = d.lv >= RULES.MAX_CARD_LV;
+  $('cdInfo').innerHTML = `가진 수 ${d.n}장 · 내 별가루 ✨${s.dust}<br>${ELEMENTS[m.el].beats ? `${ELEMENTS[m.el].icon}${ELEMENTS[m.el].name} 카드는 ${ELEMENTS[ELEMENTS[m.el].beats].icon}${ELEMENTS[ELEMENTS[m.el].beats].name} 카드에게 강해요` : '⭐ 별 카드는 상성이 없어 언제나 공평해요'}`;
+  const up = $('cdUp');
+  up.textContent = maxed ? '최고 레벨!' : `✨${cost} 강화 → Lv${d.lv + 1}`;
+  up.disabled = maxed || s.dust < cost;
+  up.onclick = () => {
+    if (s.dust < cost || maxed) return;
+    s.dust -= cost; d.lv++; save(true); refreshHud(); sfx('win');
+    toast(`${esc(m.name)} Lv${d.lv}! 공격력 ${cardAtk(id, d.lv)}`);
+    openCard(id); if ($('dex').classList.contains('open')) openDex();
+  };
+  const inDeck = s.deck.includes(id);
+  $('cdDeck').textContent = inDeck ? '덱에서 빼기' : '덱에 넣기';
+  $('cdDeck').onclick = () => {
+    if (inDeck) s.deck = s.deck.filter(x => x !== id);
+    else { s.deck.push(id); if (s.deck.length > 3) s.deck.shift(); }
+    save(); sfx('tap'); toast(inDeck ? '덱에서 뺐어요' : '덱에 넣었어요 ⚔️'); openCard(id); refreshResidents();
+  };
+  openSheet('cardDetail');
+}
+
+// ======================= 대결 메뉴 =======================
+function openBattleMenu() {
+  renderDeckUI();
+  $('bmHost').disabled = $('bmJoin').disabled = $('bmCode').disabled = !online.canPlayOnline();
+  $('bmOnlineNote').textContent = online.canPlayOnline() ? '친구와 같은 방 번호로 만나요. 각자 자기 단계 문제를 풀어서 공평해요!' : '💾 로컬 모드라 온라인 대결은 꺼져 있어요. (setup.html에서 Firebase를 연결하면 켜져요)';
+  openSheet('battleMenu');
+}
+function renderDeckUI() {
+  const s = S.stu, slots = $('deckSlots'); slots.innerHTML = '';
+  for (let i = 0; i < 3; i++) {
+    const id = s.deck[i];
+    if (id) {
+      const b = document.createElement('button'); b.className = 'card-btn';
+      b.innerHTML = cardHTML(id, s.dex[id].lv, { size: 'small', thumb: thumb(MON[id]) });
+      b.onclick = () => { s.deck = s.deck.filter(x => x !== id); save(); sfx('tap'); renderDeckUI(); };
+      slots.appendChild(b);
+    } else { const d = document.createElement('div'); d.className = 'slot'; d.textContent = '+'; slots.appendChild(d); }
+  }
+  const pick = $('deckPick'); pick.innerHTML = '';
+  const ids = ownedIds();
+  if (!ids.length) pick.innerHTML = '<p class="small">아직 카드가 없어요. 뽑기를 먼저 해요! (컴퓨터 대결은 연습 카드로 할 수 있어요)</p>';
+  for (const id of ids) {
+    const b = document.createElement('button'); b.className = 'card-btn';
+    b.innerHTML = cardHTML(id, s.dex[id].lv, { size: 'small', thumb: thumb(MON[id]) });
+    if (s.deck.includes(id)) b.firstElementChild.classList.add('sel');
+    b.onclick = () => {
+      sfx('tap');
+      if (s.deck.includes(id)) s.deck = s.deck.filter(x => x !== id);
+      else { if (s.deck.length >= 3) return toast('덱은 3장까지! 위에서 한 장 빼요'); s.deck.push(id); }
+      save(); renderDeckUI();
+    };
+    pick.appendChild(b);
+  }
+}
+function myDeck() {
+  const d = S.stu.deck.filter(id => S.stu.dex[id]).map(id => ({ id, lv: S.stu.dex[id].lv }));
+  for (const id of ownedIds()) { if (d.length >= 3) break; if (!d.some(c => c.id === id)) d.push({ id, lv: S.stu.dex[id].lv }); }
+  while (d.length < 3) d.push({ id: 'p0', lv: 1 });
+  return d;
+}
+
+$('bmAi').onclick = () => {
+  sfx('tap');
+  const me = myDeck();
+  if (me.some(c => c.id === 'p0')) toast('카드가 모자라서 연습몽이 함께 싸워요!');
+  const opp = aiDeck(me);
+  startBattle({ mode: 'ai', meDeck: me, oppDeck: opp, oppName: '로봇 몽', oppLevel: S.stu.level });
+};
+
+let ROOM = null; // {code, side, unsub}
+$('bmHost').onclick = async () => {
+  sfx('tap');
+  $('bmHost').disabled = true;
+  try {
+    const me = myDeck();
+    const code = await online.createRoom({ name: S.stu.name, deck: me, level: S.stu.level });
+    ROOM = { code, side: 'host' };
+    $('rwCode').textContent = code;
+    closeSheet('battleMenu'); openSheet('roomWait');
+    ROOM.unsub = online.watchRoom(code, room => {
+      if (!ROOM || ROOM.started) return;
+      if (room?.guest && room.state === 'play') {
+        ROOM.started = true; ROOM.unsub?.();
+        closeSheet('roomWait');
+        startBattle({ mode: 'online', room: ROOM, meDeck: room.host.deck, oppDeck: room.guest.deck, oppName: room.guest.name });
+      }
+    });
+  } catch (e) { toast(esc(e.message || '방을 못 만들었어요')); }
+  finally { $('bmHost').disabled = false; }
+};
+$('rwCancel').onclick = () => {
+  sfx('tap');
+  if (ROOM) { ROOM.unsub?.(); online.leaveRoom(ROOM.code, 'host'); ROOM = null; }
+  closeSheet('roomWait'); openBattleMenu();
+};
+$('bmJoin').onclick = async () => {
+  sfx('tap');
+  const code = $('bmCode').value.replace(/\D/g, '');
+  if (code.length !== 4) return toast('방 번호 4자리를 넣어요');
+  $('bmJoin').disabled = true;
+  try {
+    const room = await online.joinRoom(code, { name: S.stu.name, deck: myDeck(), level: S.stu.level });
+    ROOM = { code, side: 'guest', started: true };
+    closeSheet('battleMenu');
+    startBattle({ mode: 'online', room: ROOM, meDeck: room.guest.deck, oppDeck: room.host.deck, oppName: room.host.name });
+  } catch (e) { toast(esc(e.message || '참가할 수 없어요')); }
+  finally { $('bmJoin').disabled = false; }
+};
+
+// ======================= 대결 진행 =======================
+let B = null;
+
+function makeOpponent(opts) {
+  if (opts.mode === 'ai') {
+    const hand = opts.oppDeck.map(c => ({ ...c }));
+    return {
+      async exchange() {
+        await wait(700 + Math.random() * 900);
+        const c = aiPick(hand); hand.splice(hand.indexOf(c), 1);
+        return { card: { id: c.id, lv: c.lv }, ok: aiAnswers() };
+      },
+      close() {},
+    };
+  }
+  // 온라인: 내 선택을 올리고 상대 선택을 기다린다
+  const { code, side } = opts.room, other = side === 'host' ? 'guest' : 'host';
+  const waiters = {}; let last = null;
+  const unsub = online.watchRoom(code, room => {
+    last = room;
+    if (!room || room[other]?.left) { B && (B.oppLeft = true); Object.values(waiters).forEach(w => w(null)); return; }
+    const picks = room.picks?.[other] || {};
+    for (const r of Object.keys(waiters)) if (picks[r]) { const w = waiters[r]; delete waiters[r]; w(picks[r]); }
+  });
+  return {
+    async exchange(r, myPick) {
+      await online.submitPick(code, side, r, myPick);
+      const have = last?.picks?.[other]?.[r];
+      if (have) return have;
+      if (B?.oppLeft) return null;
+      return new Promise(res => (waiters[r] = res));
+    },
+    close(finished) { unsub(); online.leaveRoom(code, side, finished); },
+  };
+}
+
+async function startBattle(opts) {
+  S.busy = true;
+  closeSheet('battleMenu');
+  $('dock').hidden = $('hud').hidden = $('homeHint').hidden = true;
+  B = { opts, me: opts.meDeck.map(c => ({ ...c, used: false })), oppDeck: opts.oppDeck, oppUsed: 0, rounds: [], quitArm: false, oppLeft: false, ended: false };
+  B.opp = makeOpponent(opts);
+  $('btMeName').textContent = S.stu.name;
+  $('btOppName').textContent = opts.oppName || '상대';
+  $('btCenter').innerHTML = ''; $('btMsg').textContent = '';
+  S.scene?.battleStart(); S.scene?.battleSetup(null, null);
+  openSheet('battle');
+  drawScore();
+  try {
+    for (let r = 1; r <= 3; r++) {
+      $('btRound').textContent = `${r}라운드`;
+      $('btCenter').innerHTML = '';
+      msg('카드를 한 장 골라요!');
+      if (isYoung(S.stu.level)) speak('카드를 골라요');
+      const card = await pickCard();
+      if (!B || B.ended) return;
+      S.scene?.battleSetup(MON[card.id], null);
+      const ok = await battleQuiz();
+      if (!B || B.ended) return;
+      msg(opts.mode === 'online' ? '친구를 기다리는 중…' : '로봇 몽이 고르는 중…');
+      const mine = { card: { id: card.id, lv: card.lv }, ok };
+      const theirs = await B.opp.exchange(r, mine);
+      if (!B || B.ended) return;
+      if (!theirs || B.oppLeft) return finishBattle('forfeit');
+      B.oppUsed++;
+      const j = judgeRound(mine, theirs);
+      B.rounds.push({ win: j.win, pa: j.pa, pb: j.pb });
+      showPlayed(mine, theirs, j);
+      S.scene?.battleSetup(MON[mine.card.id], MON[theirs.card.id]);
+      await wait(700);
+      msg(j.win === 'A' ? '이겼다! ⭐' : j.win === 'B' ? '졌어요…' : '비겼어요!');
+      sfx(j.win === 'A' ? 'ok' : j.win === 'B' ? 'no' : 'tap');
+      if (S.scene) await S.scene.battleClash(j.win === 'A' ? 'L' : j.win === 'B' ? 'R' : 'D'); else await wait(900);
+      drawScore();
+      await wait(900);
+      if (matchState(B.rounds).over) break;
+    }
+    finishBattle();
+  } catch (e) {
+    console.error('[battle]', e);
+    if (!B?.ended) finishBattle('error');
+  }
+}
+
+function msg(t) { $('btMsg').textContent = t; }
+function drawScore() {
+  const st = matchState(B.rounds);
+  $('btMeScore').textContent = '⭐'.repeat(st.a) + '☆'.repeat(Math.max(0, 2 - st.a));
+  $('btOppScore').textContent = '⭐'.repeat(st.b) + '☆'.repeat(Math.max(0, 2 - st.b));
+}
+
+function pickCard() {
+  return new Promise(res => {
+    const h = $('btHand'); h.innerHTML = '';
+    B.cancelPick = () => res(null);
+    for (const c of B.me) {
+      const b = document.createElement('button'); b.className = 'card-btn';
+      b.innerHTML = cardHTML(c.id, c.lv, { size: 'small', thumb: thumb(MON[c.id]) });
+      b.disabled = c.used;
+      b.onclick = () => {
+        if (c.used) return;
+        c.used = true; sfx('pop'); h.innerHTML = ''; res(c);
+      };
+      h.appendChild(b);
+    }
+  });
+}
+
+function battleQuiz() {
+  return new Promise(res => {
+    const q = makeQuestion('any', S.stu.level);
+    const young = isYoung(S.stu.level);
+    const limit = young ? RULES.ROUND_TIME.young : RULES.ROUND_TIME.old;
+    $('btQuiz').hidden = false;
+    let done = false, timer = null;
+    const finish = ok => {
+      if (done) return; done = true; clearInterval(timer);
+      setTimeout(() => { $('btQuiz').hidden = true; res(ok); }, ok ? 650 : 1300);
+    };
+    B.cancelQuiz = () => finish(false);
+    renderQuestion(q, {
+      big: 'btBig', text: 'btQText', vis: 'btQVis', choices: 'btChoices', say: 'btSay', forceVis: young,
+      onAnswer(i, btn) {
+        if (done) return;
+        const ok = i === q.answer;
+        [...$('btChoices').children].forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add('right'); });
+        if (!ok) btn.classList.add('wrong');
+        sfx(ok ? 'ok' : 'no');
+        msg(ok ? '정답! 힘이 1.5배 💪' : '아쉬워요, 그래도 싸울 수 있어요!');
+        finish(ok);
+      },
+    });
+    const bar = $('btTimer'); bar.hidden = !limit;
+    if (limit) {
+      const t0 = Date.now(), fill = bar.firstElementChild;
+      fill.style.width = '100%';
+      timer = setInterval(() => {
+        const left = 1 - (Date.now() - t0) / (limit * 1000);
+        fill.style.width = Math.max(0, left * 100) + '%';
+        if (left <= 0) { msg('시간이 다 됐어요!'); [...$('btChoices').children].forEach(b => (b.disabled = true)); finish(false); }
+      }, 100);
+    }
+  });
+}
+
+function showPlayed(mine, theirs, j) {
+  const side = (p, pw, vs) => {
+    const tm = typeMult(p.card.id, vs.card.id);
+    const tags = [tm > 1 ? '상성 유리 ×1.5' : tm < 1 ? '상성 불리 ×0.75' : '', p.ok ? '정답 ×1.5' : '오답'].filter(Boolean).join('<br>');
+    return `<div class="played">${cardHTML(p.card.id, p.card.lv, { size: 'small', thumb: thumb(MON[p.card.id]) })}<div class="mult">${tags}</div><div class="pw">💥${pw}</div></div>`;
+  };
+  $('btCenter').innerHTML = side(mine, j.pa, theirs) + side(theirs, j.pb, mine);
+}
+
+function finishBattle(reason) {
+  if (!B || B.ended) return;
+  B.ended = true;
+  const s = S.stu;
+  const st = matchState(B.rounds);
+  let result = reason === 'forfeit' ? 'win' : reason === 'quit' || reason === 'error' ? 'none' : st.winner === 'A' ? 'win' : st.winner === 'B' ? 'lose' : 'draw';
+  freshDaily();
+  let gain = 0;
+  if (result === 'win') { s.wins++; if (s.daily.win < RULES.WIN_CANDY_DAILY) { gain = RULES.WIN_CANDY; s.daily.win++; } }
+  if (result === 'lose') { s.losses++; gain = RULES.LOSE_CANDY; }
+  if (result === 'draw') gain = 2;
+  s.candy += gain;
+  save(true);
+  B.opp.close(true);
+  ROOM = null;
+  $('btQuiz').hidden = true; $('btHand').innerHTML = '';
+  closeSheet('battle');
+  if (result === 'none') return backHome();
+  $('brEmoji').textContent = { win: '🏆', lose: '🌱', draw: '🤝' }[result];
+  $('brTitle').textContent = { win: reason === 'forfeit' ? '상대가 나가서 승리!' : '승리!', lose: '다음엔 이길 거야!', draw: '무승부!' }[result];
+  $('brText').innerHTML = `라운드 ${st.a} : ${st.b}<br>별사탕 +${gain}🍬${result === 'win' && !gain ? ' (오늘 승리 보상은 다 받았어요)' : ''}`;
+  openSheet('btResult'); sfx(result === 'win' ? 'win' : result === 'lose' ? 'lose' : 'pop');
+  if (isYoung(s.level)) speak($('brTitle').textContent);
+}
+function backHome() {
+  S.scene?.battleEnd();
+  $('dock').hidden = $('hud').hidden = false; $('homeHint').hidden = !S.scene;
+  refreshHud(); S.busy = false; B = null;
+}
+$('brOk').onclick = () => { sfx('tap'); closeSheet('btResult'); backHome(); };
+$('btQuit').onclick = () => {
+  if (!B) return;
+  if (!B.quitArm) { B.quitArm = true; toast('한 번 더 누르면 대결을 그만둬요'); setTimeout(() => B && (B.quitArm = false), 2500); return; }
+  B.cancelPick?.(); B.cancelQuiz?.();
+  finishBattle('quit');
+};
+
+// ======================= 설정 =======================
+function openSettings() {
+  const s = S.stu;
+  $('setSound').textContent = getSound() ? '켜짐 🔊' : '꺼짐 🔇';
+  $('setLv').textContent = LEVELS[s.level].name;
+  $('setLvGrid').hidden = true;
+  const tot = k => s.stats[k].c + s.stats[k].w;
+  $('setStats').textContent = SUBJECTS.map(sj => `${sj.icon}${s.stats[sj.key].c}/${tot(sj.key)}`).join(' · ') + ` · 대결 ${s.wins}승 ${s.losses}패`;
+  $('setMode').textContent = S.online ? `온라인 (${S.code} ${S.no}번)` : `로컬 (${S.code} ${S.no}번, 이 기기에만)`;
+  openSheet('settings');
+}
+$('setSound').onclick = () => { setSound(!getSound()); store.remember.set('sound', getSound()); openSettings(); sfx('tap'); };
+$('setLvBtn').onclick = () => {
+  const g = $('setLvGrid'); g.hidden = !g.hidden;
+  renderLvGrid(g, S.stu.level, lv => { S.stu.level = lv; save(true); refreshHud(); $('setLv').textContent = LEVELS[lv].name; toast(`${LEVELS[lv].name} 문제로 바꿨어요`); });
+};
+$('setLogout').onclick = async () => {
+  await save(true);
+  closeSheet('settings');
+  S.stu = null; S.no = null;
+  showLogin();
+  if (S.code) { LG.roster = await store.getRoster(S.code); renderNumGrid(); lgShow('lgNum'); }
+};
+
+window.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+
+boot();

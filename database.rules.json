@@ -1,0 +1,30 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "classes": {
+      "$code": {
+        ".validate": "$code.matches(/^[A-Z0-9]{2,12}$/)",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['name','teacherHash','createdAt'])"
+        },
+        "students": {
+          ".read": "auth != null && root.child('classes').child($code).child('meta').exists()",
+          "$no": {
+            ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
+            ".validate": "$no.matches(/^[0-9]{1,2}$/) && (!newData.exists() || (newData.hasChildren(['name','level','candy']) && newData.child('name').isString() && newData.child('name').val().length <= 10 && newData.child('level').isNumber() && newData.child('candy').isNumber() && newData.child('candy').val() >= 0 && newData.child('candy').val() < 100000))"
+          }
+        }
+      }
+    },
+    "rooms": {
+      "$room": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "$room.matches(/^[0-9]{4}$/)"
+      }
+    }
+  }
+}

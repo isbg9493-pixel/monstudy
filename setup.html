@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>몽몽 카드섬 · 처음 설정</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { overflow: auto; height: auto; user-select: text; -webkit-user-select: text; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 24px 16px 60px; }
+  .box { background: var(--cream); border: var(--line); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 22px; margin-bottom: 18px; }
+  .box h2 { margin-top: 0; }
+  ol li { margin: 10px 0; line-height: 1.6; font-weight: 500; }
+  code, pre { background: #fff; border: 2px solid var(--ink); border-radius: 10px; padding: 2px 6px; font-size: 14px; }
+  pre { padding: 12px; overflow-x: auto; white-space: pre-wrap; }
+  .f { display: grid; gap: 10px; max-width: 420px; }
+  .f input { font-size: 20px; padding: 10px 14px; border: var(--line); border-radius: 14px; font-family: 'Jua'; }
+  .state { font-family: 'Jua'; font-size: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="logo" style="text-align:left">처음 설정</h1>
+
+  <div class="box">
+    <h2>지금 상태</h2>
+    <p class="state" id="state">확인 중…</p>
+    <p class="small">Firebase를 연결하지 않아도 <b>로컬 모드</b>로 바로 쓸 수 있어요 (기록은 그 기기에만, 온라인 대결은 꺼짐).
+      반 전체 기록을 모으고 친구끼리 온라인 대결을 하려면 아래 1~5단계를 한 번만 해 주세요.</p>
+  </div>
+
+  <div class="box">
+    <h2>Firebase 연결하기 (약 10분)</h2>
+    <ol>
+      <li><a href="https://console.firebase.google.com" target="_blank" rel="noopener">Firebase 콘솔</a>에서 <b>프로젝트 추가</b> → 이름 아무거나 (예: mongmong) → 애널리틱스는 꺼도 돼요.</li>
+      <li>왼쪽 <b>빌드 → Authentication → 시작하기 → 로그인 방법 → 익명</b>을 사용 설정해요.</li>
+      <li><b>빌드 → Realtime Database → 데이터베이스 만들기</b> → 위치 <b>싱가포르(asia-southeast1)</b> → <b>잠금 모드</b>로 시작.<br>
+        만든 뒤 <b>규칙</b> 탭에 저장소의 <code>database.rules.json</code> 내용을 통째로 붙여 넣고 <b>게시</b>해요.</li>
+      <li><b>프로젝트 설정(톱니) → 내 앱 → 웹(&lt;/&gt;)</b>으로 앱을 등록하면 <code>firebaseConfig</code>가 나와요.<br>
+        그 값을 저장소의 <code>js/config.js</code>에 그대로 옮겨 적어요. <b>databaseURL</b>이 꼭 들어가야 해요.
+        <pre>export const FIREBASE_CONFIG = {
+  apiKey: 'AIza…',
+  authDomain: 'mongmong-xxxx.firebaseapp.com',
+  databaseURL: 'https://mongmong-xxxx-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'mongmong-xxxx',
+  storageBucket: 'mongmong-xxxx.appspot.com',
+  messagingSenderId: '…',
+  appId: '…',
+};</pre></li>
+      <li><b>Authentication → 설정 → 승인된 도메인</b>에 GitHub Pages 주소(예: <code>내아이디.github.io</code>)를 추가해요.</li>
+    </ol>
+    <p class="small">apiKey는 공개돼도 괜찮은 값이에요. 데이터 보호는 3단계의 보안 규칙이 맡아요.</p>
+  </div>
+
+  <div class="box">
+    <h2>우리 반(우리 집) 만들기</h2>
+    <p class="small">반 코드는 학생들이 처음에 넣는 코드예요. 영어 대문자와 숫자 2~12자 (예: HANRYEO51, KIMHOME).</p>
+    <div class="f">
+      <input id="cCode" placeholder="반 코드 (예: HANRYEO51)" autocapitalize="characters" maxlength="12">
+      <input id="cName" placeholder="보이는 이름 (예: 한려초 5-1)" maxlength="30">
+      <input id="cPin" placeholder="교사 PIN (숫자 4~8자리)" inputmode="numeric" maxlength="8" type="password">
+      <button class="btn primary" id="cGo">반 만들기</button>
+    </div>
+    <p class="small" id="cMsg"></p>
+  </div>
+
+  <div class="box">
+    <h2>바로가기</h2>
+    <div class="row" style="justify-content:flex-start">
+      <a class="btn primary" href="index.html" style="display:inline-flex;align-items:center;text-decoration:none">학생 앱</a>
+      <a class="btn" href="teacher.html" style="display:inline-flex;align-items:center;text-decoration:none">교사 현황판</a>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script type="module">
+  import * as store from './js/store.js';
+  import { $, toast } from './js/ui.js';
+  const st = await store.initStore();
+  $('state').textContent = st.online ? '🌐 Firebase 연결됨 — 온라인 모드' : st.reason === 'noconfig' ? '💾 js/config.js가 비어 있어요 — 로컬 모드' : '⚠️ Firebase 연결 실패 — 설정값과 익명 로그인을 확인해요 (지금은 로컬 모드)';
+  $('cGo').onclick = async () => {
+    const code = store.cleanCode($('cCode').value), name = $('cName').value.trim() || code, pin = $('cPin').value.trim();
+    $('cCode').value = code;
+    if (code.length < 2) return toast('반 코드를 2자 이상 넣어요');
+    if (!/^\d{4,8}$/.test(pin)) return toast('교사 PIN은 숫자 4~8자리');
+    try {
+      await store.createClass(code, name, pin);
+      $('cMsg').innerHTML = `✅ <b>${code}</b> 반을 만들었어요! 학생들은 앱에서 <b>${code}</b>를 넣고 들어오면 돼요.` + (st.online ? '' : '<br>(로컬 모드라 이 기기에만 만들어졌어요)');
+      store.remember.set('code', code);
+    } catch (e) {
+      toast(e.message === 'exists' ? '이미 있는 반 코드예요. 다른 코드를 써요' : '만들지 못했어요: ' + e.message, 2600);
+    }
+  };
+</script>
+</body>
+</html>

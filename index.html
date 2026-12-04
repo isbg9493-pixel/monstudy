@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#8fd3f5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="description" content="문제를 풀어 별사탕을 모으고, 3D 뽑기 기계에서 몽몽이를 뽑아 카드 대결을 하는 4세~초등 6학년 학습 게임">
+<title>몽몽 카드섬</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='34' r='26' fill='%23ffd451' stroke='%231b1f3b' stroke-width='5'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%231b1f3b'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%231b1f3b'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="world"></canvas>
+<div id="world2d" class="world2d" hidden>🏝️</div>
+
+<!-- 상단 정보 -->
+<header id="hud" class="hud" hidden>
+  <button class="hud-me" id="hudMe"><span id="hudName">친구</span><b id="hudLv">1학년</b></button>
+  <div class="hud-res">
+    <span class="pill candy">🍬 <b id="hudCandy">0</b></span>
+    <span class="pill dust">✨ <b id="hudDust">0</b></span>
+  </div>
+</header>
+
+<!-- 아래 메뉴 -->
+<nav id="dock" class="dock" hidden>
+  <button data-go="study"><i>📚</i>공부</button>
+  <button data-go="gacha" class="hot"><i>🎰</i>뽑기</button>
+  <button data-go="dex"><i>📒</i>도감</button>
+  <button data-go="battle"><i>⚔️</i>대결</button>
+  <button data-go="settings"><i>⚙️</i>설정</button>
+</nav>
+<p id="homeHint" class="home-hint" hidden>뽑기 기계나 몽몽이를 눌러 봐요!</p>
+
+<!-- 로딩 -->
+<div id="boot" class="boot"><div class="boot-logo">몽몽<br>카드섬</div><div class="boot-bar"><i id="bootBar"></i></div><p id="bootMsg">섬을 만들고 있어요…</p></div>
+
+<!-- 로그인 -->
+<section id="login" class="sheet">
+  <div class="panel login-panel">
+    <h1 class="logo">몽몽 카드섬</h1>
+    <div id="lgClass" class="lg-step">
+      <p class="lead">우리 반(또는 우리 집) 코드를 넣어요</p>
+      <input id="lgCode" class="big-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="예: HANRYEO51">
+      <button id="lgCodeGo" class="btn primary">들어가기</button>
+      <p class="small" id="lgModeNote"></p>
+    </div>
+    <div id="lgNum" class="lg-step" hidden>
+      <p class="lead"><b id="lgClassName"></b> · 내 번호를 골라요</p>
+      <div id="lgGrid" class="num-grid"></div>
+      <button class="btn ghost" id="lgBack1">반 코드 바꾸기</button>
+    </div>
+    <div id="lgNew" class="lg-step" hidden>
+      <p class="lead"><b id="lgNewNo"></b>번 처음 왔어요! 알려 주세요</p>
+      <input id="lgName" class="big-input" maxlength="8" placeholder="이름 (예: 민준)">
+      <p class="small">몇 살 / 몇 학년이에요?</p>
+      <div id="lgLevels" class="lv-grid"></div>
+      <button id="lgNewGo" class="btn primary">다음</button>
+      <button class="btn ghost" data-back="lgNum">뒤로</button>
+    </div>
+    <div id="lgPin" class="lg-step" hidden>
+      <p class="lead" id="lgPinLead">비밀 숫자 4개</p>
+      <div class="pin-dots" id="lgPinDots"><i></i><i></i><i></i><i></i></div>
+      <div class="numpad" id="lgPad"></div>
+      <button class="btn ghost" data-back="lgNum">뒤로</button>
+    </div>
+  </div>
+</section>
+
+<!-- 공부: 과목 고르기 -->
+<section id="study" class="sheet">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>무엇을 공부할까?</h2>
+    <div id="subjList" class="subj-list"></div>
+    <p class="small">한 과목에서 하루에 별사탕 <b id="capN">30</b>개까지 모을 수 있어요.</p>
+  </div>
+</section>
+
+<!-- 문제 풀기 -->
+<section id="quiz" class="sheet quiz">
+  <div class="panel quiz-panel">
+    <div class="qz-top">
+      <button class="x" id="qzQuit">✕</button>
+      <div class="qz-prog"><i id="qzBar"></i></div>
+      <span id="qzCount" class="qz-count">1/10</span>
+    </div>
+    <div class="qz-body">
+      <div id="qzTimer" class="qz-timer" hidden><i></i></div>
+      <div id="qzBig" class="qz-big"></div>
+      <h3 id="qzText" class="qz-text"></h3>
+      <p id="qzSub" class="qz-sub"></p>
+      <div id="qzVis" class="qz-vis"></div>
+      <div class="qz-tools">
+        <button id="qzSay" class="btn mini">🔊 듣기</button>
+        <button id="qzHint" class="btn mini">💡 그림 힌트</button>
+      </div>
+      <div id="qzChoices" class="choices"></div>
+    </div>
+    <div id="qzFeed" class="qz-feed" hidden>
+      <div class="feed-card">
+        <div id="qzFeedHead" class="feed-head"></div>
+        <div id="qzFeedVis" class="qz-vis"></div>
+        <p id="qzFeedText"></p>
+        <button id="qzNext" class="btn primary">다음</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 공부 결과 -->
+<section id="qzResult" class="sheet">
+  <div class="panel center">
+    <div class="big-emoji" id="qrEmoji">🎉</div>
+    <h2 id="qrTitle">잘했어요!</h2>
+    <p class="lead" id="qrText"></p>
+    <div class="row">
+      <button class="btn" id="qrAgain">한 번 더</button>
+      <button class="btn primary" id="qrGacha">뽑기 하러 가기</button>
+    </div>
+    <button class="btn ghost" data-close>섬으로</button>
+  </div>
+</section>
+
+<!-- 뽑기 안내 / 결과 -->
+<p id="gachaHint" class="gacha-hint" hidden>캡슐을 톡! 눌러 열어요</p>
+<section id="reveal" class="sheet reveal">
+  <div class="reveal-inner">
+    <div id="rvTag" class="rv-tag">NEW!</div>
+    <div id="rvCard"></div>
+    <p id="rvText" class="rv-text"></p>
+    <button id="rvOk" class="btn primary">좋아요!</button>
+  </div>
+</section>
+
+<!-- 도감 -->
+<section id="dex" class="sheet">
+  <div class="panel wide">
+    <button class="x" data-close>✕</button>
+    <h2>몽몽이 도감 <small id="dexCount">0/24</small></h2>
+    <div class="dex-filter" id="dexFilter"></div>
+    <div id="dexGrid" class="dex-grid"></div>
+  </div>
+</section>
+<section id="cardDetail" class="sheet">
+  <div class="panel center">
+    <button class="x" data-close>✕</button>
+    <div id="cdCard"></div>
+    <p id="cdDesc" class="cd-desc"></p>
+    <p id="cdInfo" class="small"></p>
+    <div class="row">
+      <button class="btn" id="cdUp">✨ 강화</button>
+      <button class="btn primary" id="cdDeck">덱에 넣기</button>
+    </div>
+  </div>
+</section>
+
+<!-- 대결 메뉴 -->
+<section id="battleMenu" class="sheet">
+  <div class="panel wide">
+    <button class="x" data-close>✕</button>
+    <h2>카드 대결</h2>
+    <p class="small">카드 3장을 골라 덱을 만들어요. 라운드마다 카드를 내고 문제를 맞히면 힘이 1.5배!</p>
+    <div class="rule-line"><span>🔥 불 › 🌿 풀</span><span>🌿 풀 › 💧 물</span><span>💧 물 › 🔥 불</span><span>⭐ 별은 상성 없음</span></div>
+    <div id="deckSlots" class="deck-slots"></div>
+    <div id="deckPick" class="deck-pick"></div>
+    <div class="bm-modes">
+      <button class="btn primary big" id="bmAi">🤖 컴퓨터와 대결</button>
+      <button class="btn big" id="bmHost">🏠 방 만들기</button>
+      <div class="join-row">
+        <input id="bmCode" class="big-input" inputmode="numeric" maxlength="4" placeholder="방 번호 4자리">
+        <button class="btn" id="bmJoin">참가</button>
+      </div>
+      <p class="small" id="bmOnlineNote"></p>
+    </div>
+  </div>
+</section>
+<section id="roomWait" class="sheet">
+  <div class="panel center">
+    <h2>친구를 기다려요</h2>
+    <p class="lead">친구에게 방 번호를 알려 주세요</p>
+    <div class="room-code" id="rwCode">0000</div>
+    <div class="spinner"></div>
+    <button class="btn ghost" id="rwCancel">취소</button>
+  </div>
+</section>
+
+<!-- 대결 진행 -->
+<section id="battle" class="sheet battle">
+  <div class="bt-top">
+    <div class="bt-side me"><b id="btMeName">나</b><span class="bt-stars" id="btMeScore"></span></div>
+    <div class="bt-round" id="btRound">1라운드</div>
+    <div class="bt-side opp"><span class="bt-stars" id="btOppScore"></span><b id="btOppName">컴퓨터</b></div>
+  </div>
+  <div class="bt-center" id="btCenter"></div>
+  <div class="bt-msg" id="btMsg"></div>
+  <div class="bt-hand" id="btHand"></div>
+  <div class="bt-quiz" id="btQuiz" hidden>
+    <div class="bt-qcard">
+      <div id="btTimer" class="qz-timer"><i></i></div>
+      <div id="btBig" class="qz-big"></div>
+      <h3 id="btQText" class="qz-text"></h3>
+      <div id="btQVis" class="qz-vis"></div>
+      <button id="btSay" class="btn mini">🔊 듣기</button>
+      <div id="btChoices" class="choices"></div>
+    </div>
+  </div>
+  <button class="x bt-quit" id="btQuit">✕</button>
+</section>
+<section id="btResult" class="sheet">
+  <div class="panel center">
+    <div class="big-emoji" id="brEmoji">🏆</div>
+    <h2 id="brTitle">승리!</h2>
+    <p class="lead" id="brText"></p>
+    <button class="btn primary" id="brOk">섬으로</button>
+  </div>
+</section>
+
+<!-- 설정 -->
+<section id="settings" class="sheet">
+  <div class="panel">
+    <button class="x" data-close>✕</button>
+    <h2>설정</h2>
+    <div class="set-row"><span>소리</span><button class="btn mini" id="setSound">켜짐</button></div>
+    <div class="set-row"><span>공부 단계</span><b id="setLv"></b><button class="btn mini" id="setLvBtn">바꾸기</button></div>
+    <div id="setLvGrid" class="lv-grid" hidden></div>
+    <div class="set-row"><span>기록</span><span class="small" id="setStats"></span></div>
+    <div class="set-row"><span>저장 방식</span><span class="small" id="setMode"></span></div>
+    <button class="btn" id="setLogout">로그아웃</button>
+  </div>
+</section>
+
+<div id="toast" class="toast"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

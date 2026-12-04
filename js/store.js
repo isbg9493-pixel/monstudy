@@ -1,0 +1,190 @@
+// 저장 계층 — Firebase(온라인)와 localStorage(로컬 모드)를 같은 함수로 다룬다
+import { FIREBASE_CONFIG } from './config.js';
+import { RULES, today } from './levels.js';
+
+const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
+let fb = null;          // { db, auth, uid, api:{ref,get,set,update,...} }
+let mode = 'local';
+
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+export const isOnline = () => mode === 'online';
+export const getFb = () => fb;
+
+export async function initStore() {
+  if (!FIREBASE_CONFIG.apiKey || !FIREBASE_CONFIG.databaseURL) return { online: false, reason: 'noconfig' };
+  try {
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 9000));
+    const load = (async () => {
+      const [{ initializeApp }, A, D] = await Promise.all([
+        import(FB + 'firebase-app.js'), import(FB + 'firebase-auth.js'), import(FB + 'firebase-database.js'),
+      ]);
+      const app = initializeApp(FIREBASE_CONFIG);
+      const auth = A.getAuth(app);
+      const cred = await A.signInAnonymously(auth);
+      const db = D.getDatabase(app);
+      fb = { db, auth, uid: cred.user.uid, api: D };
+    })();
+    await Promise.race([load, timeout]);
+    mode = 'online';
+    return { online: true };
+  } catch (e) {
+    console.warn('[store] Firebase 연결 실패 → 로컬 모드', e);
+    fb = null; mode = 'local';
+    return { online: false, reason: 'error' };
+  }
+}
+
+// ---------- 해시 (PIN을 평문으로 저장하지 않기) ----------
+export async function hash(text) {
+  try {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mongmong|' + text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  } catch { // http 환경 등 subtle 미지원 대비 (약한 해시)
+    let h = 5381; for (const c of 'mongmong|' + text) h = ((h << 5) + h + c.charCodeAt(0)) | 0;
+    return 'w' + (h >>> 0).toString(16);
+  }
+}
+
+export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+
+// ---------- 경로 도우미 ----------
+const R = p => fb.api.ref(fb.db, p);
+const localClass = code => lsGet('mm.class.' + code);
+const saveLocalClass = (code, c) => lsSet('mm.class.' + code, c);
+
+// ---------- 반 ----------
+export async function getClassMeta(code) {
+  if (isOnline()) {
+    const s = await fb.api.get(R(`classes/${code}/meta`));
+    return s.exists() ? s.val() : null;
+  }
+  return localClass(code)?.meta || null;
+}
+
+export async function createClass(code, name, teacherPin) {
+  const meta = { name: String(name).slice(0, 30), teacherHash: await hash(code + '|t|' + teacherPin), createdAt: Date.now() };
+  if (isOnline()) {
+    const res = await fb.api.runTransaction(R(`classes/${code}/meta`), cur => (cur ? undefined : meta));
+    if (!res.committed) throw new Error('exists');
+  } else {
+    if (localClass(code)) throw new Error('exists');
+    saveLocalClass(code, { meta, students: {} });
+  }
+  return meta;
+}
+
+// 로컬 모드에서는 반 코드를 처음 쓰면 자동으로 만든다 (교사 PIN 0000)
+export async function ensureLocalClass(code) {
+  if (isOnline() || localClass(code)) return;
+  saveLocalClass(code, { meta: { name: code + ' 반', teacherHash: await hash(code + '|t|0000'), createdAt: Date.now(), local: true }, students: {} });
+}
+
+export async function checkTeacher(code, pin) {
+  const meta = await getClassMeta(code);
+  return !!meta && meta.teacherHash === await hash(code + '|t|' + pin);
+}
+
+// 번호 → {name, level} 목록 (로그인 화면용)
+export async function getRoster(code) {
+  const all = await getAllStudents(code);
+  const out = {};
+  for (const [no, s] of Object.entries(all || {})) out[no] = { name: s.name, level: s.level, reset: !s.pinHash };
+  return out;
+}
+
+export async function getAllStudents(code) {
+  if (isOnline()) {
+    const s = await fb.api.get(R(`classes/${code}/students`));
+    return s.exists() ? s.val() : {};
+  }
+  return localClass(code)?.students || {};
+}
+
+// ---------- 학생 ----------
+export function newStudent(name, level, pinHash) {
+  return normalize({ name, level, pinHash, candy: RULES.START_CANDY, dex: {}, created: Date.now() });
+}
+
+export function normalize(s) {
+  s = s && typeof s === 'object' ? s : {};
+  const n = v => (Number.isFinite(+v) ? +v : 0);
+  const out = {
+    name: String(s.name || '친구').slice(0, 10),
+    pinHash: s.pinHash || '',
+    level: Math.min(8, Math.max(0, n(s.level))),
+    candy: Math.max(0, n(s.candy)),
+    dust: Math.max(0, n(s.dust)),
+    dex: {},
+    deck: Array.isArray(s.deck) ? s.deck.filter(Boolean).slice(0, 3) : [],
+    stats: {},
+    daily: s.daily && s.daily.d === today() ? { ...s.daily } : { d: today(), math: 0, eng: 0, kor: 0, win: 0 },
+    wins: n(s.wins), losses: n(s.losses),
+    created: s.created || Date.now(), last: s.last || Date.now(),
+  };
+  for (const k of ['math', 'eng', 'kor']) {
+    const st = (s.stats && s.stats[k]) || {};
+    out.stats[k] = { c: n(st.c), w: n(st.w) };
+    out.daily[k] = n(out.daily[k]);
+  }
+  out.daily.win = n(out.daily.win);
+  for (const [id, d] of Object.entries(s.dex || {})) {
+    if (d && n(d.n) > 0) out.dex[id] = { n: n(d.n), lv: Math.min(RULES.MAX_CARD_LV, Math.max(1, n(d.lv) || 1)) };
+  }
+  out.deck = out.deck.filter(id => out.dex[id]);
+  return out;
+}
+
+export async function loadStudent(code, no) {
+  const cacheKey = `mm.stu.${code}.${no}`;
+  if (isOnline()) {
+    try {
+      const s = await fb.api.get(R(`classes/${code}/students/${no}`));
+      if (s.exists()) { const v = normalize(s.val()); lsSet(cacheKey, v); return v; }
+      return null;
+    } catch (e) {
+      console.warn('[store] 불러오기 실패, 기기 사본 사용', e);
+      const c = lsGet(cacheKey); return c ? normalize(c) : null;
+    }
+  }
+  const s = localClass(code)?.students?.[no];
+  return s ? normalize(s) : null;
+}
+
+let saveTimer = null, pending = null;
+export function saveStudent(code, no, data, immediate = false) {
+  data.last = Date.now();
+  lsSet(`mm.stu.${code}.${no}`, data); // 기기 사본은 항상 즉시
+  if (!isOnline()) {
+    const c = localClass(code) || { meta: {}, students: {} };
+    c.students = c.students || {}; c.students[no] = data; saveLocalClass(code, c);
+    return Promise.resolve();
+  }
+  pending = { code, no, data: JSON.parse(JSON.stringify(data)) };
+  clearTimeout(saveTimer);
+  const flush = () => {
+    const p = pending; pending = null;
+    if (!p) return Promise.resolve();
+    return fb.api.set(R(`classes/${p.code}/students/${p.no}`), p.data).catch(e => console.warn('[store] 저장 실패', e));
+  };
+  if (immediate) return flush();
+  saveTimer = setTimeout(flush, 800);
+  return Promise.resolve();
+}
+window.addEventListener('pagehide', () => { if (pending && isOnline()) fb.api.set(R(`classes/${pending.code}/students/${pending.no}`), pending.data); });
+
+export async function updateStudentField(code, no, field, value) {
+  if (isOnline()) return fb.api.set(R(`classes/${code}/students/${no}/${field}`), value);
+  const c = localClass(code); if (!c?.students?.[no]) return;
+  c.students[no][field] = value; saveLocalClass(code, c);
+}
+
+export async function deleteStudent(code, no) {
+  if (isOnline()) return fb.api.remove(R(`classes/${code}/students/${no}`));
+  const c = localClass(code); if (!c?.students) return;
+  delete c.students[no]; saveLocalClass(code, c);
+}
+
+// 기기 기억 (마지막 반 코드)
+export const remember = { get: k => lsGet('mm.r.' + k), set: (k, v) => lsSet('mm.r.' + k, v) };

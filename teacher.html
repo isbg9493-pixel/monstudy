@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>몽몽 카드섬 · 교사 현황판</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  html, body { overflow: auto; height: auto; min-height: 100%; user-select: text; -webkit-user-select: text; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
+  .card-box { background: var(--cream); border: var(--line); border-radius: 22px; box-shadow: 0 6px 0 var(--ink); padding: 20px; margin-bottom: 18px; }
+  .login-row { display: flex; gap: 10px; flex-wrap: wrap; }
+  .login-row input { flex: 1; min-width: 160px; font-size: 20px; padding: 10px 14px; border: var(--line); border-radius: 14px; font-family: 'Jua'; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: var(--line); border-radius: 14px; overflow: hidden; font-size: 15px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid #e3dcc6; text-align: center; white-space: nowrap; }
+  th { background: var(--yellow); font-family: 'Jua'; font-weight: 400; font-size: 16px; position: sticky; top: 0; }
+  tr:hover td { background: #fffbef; }
+  td select { font-size: 14px; padding: 4px; border-radius: 8px; border: 2px solid var(--ink); }
+  td button { font-size: 13px; padding: 4px 8px; border: 2px solid var(--ink); border-radius: 8px; background: #fff; cursor: pointer; }
+  .rate { display: inline-block; min-width: 44px; padding: 1px 6px; border-radius: 8px; }
+  .sum { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
+  .sum div { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 8px 14px; font-family: 'Jua'; font-size: 18px; }
+  .scroll { overflow-x: auto; }
+  .muted { color: #6a6f8f; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="logo" style="text-align:left">교사 현황판</h1>
+  <div class="card-box" id="loginBox">
+    <p class="lead">반 코드와 교사 PIN을 넣어요</p>
+    <div class="login-row">
+      <input id="tCode" placeholder="반 코드" autocapitalize="characters">
+      <input id="tPin" placeholder="교사 PIN" type="password" inputmode="numeric">
+      <button class="btn primary" id="tGo">열기</button>
+    </div>
+    <p class="muted" id="tMode"></p>
+  </div>
+  <div class="card-box" id="board" hidden>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <h2 style="margin:0" id="tTitle"></h2>
+      <div class="row"><button class="btn mini" id="tRefresh">새로고침</button><button class="btn mini" id="tCsv">CSV 내려받기</button></div>
+    </div>
+    <div class="sum" id="tSum"></div>
+    <div class="scroll"><table id="tTable"></table></div>
+    <p class="muted">· 단계를 바꾸면 학생이 다음 문제부터 바뀐 단계로 풀어요. · 비밀 숫자 초기화 뒤 학생이 처음 누른 4자리가 새 비밀 숫자가 돼요.</p>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+<script type="module" src="js/teacher.js"></script>
+</body>
+</html>
