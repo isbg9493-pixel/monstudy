@@ -51,7 +51,10 @@ Voice.init();
 </script>
 '''
 
-parts = [head, '<body>\n<div id="app"><div class="loading">배움 숲을 여는 중…</div></div>\n', SHIM]
+THEME = '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700;800&display=swap">\n<link rel="stylesheet" href="learn/theme.css">\n'
+head = head.replace('</head>', THEME + '</head>')
+BUDDY = '<div id="mmBuddy" hidden><img alt=""><div class="bubble"></div></div><div id="mmGain"></div>\n'
+parts = [head, '<body>\n' + BUDDY + '<div id="app"><div class="loading">배움 숲을 여는 중…</div></div>\n', SHIM]
 for name in ['Core', 'Literacy', 'Gym', 'Think', 'Life']:
     parts.append((SRC / f'{name}.html').read_text(encoding='utf-8'))
 parts.append(BOOT)

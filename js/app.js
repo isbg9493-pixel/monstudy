@@ -870,6 +870,12 @@ function openLearn() {
   $('learnFrame').src = `learn.html?code=${encodeURIComponent(S.code)}&no=${S.no}`;
   openSheet('learn');
 }
+const toLearn = msg => { try { $('learnFrame').contentWindow?.postMessage({ src: 'mm-island', ...msg }, location.origin); } catch {} };
+function learnHello() {
+  freshDaily();
+  const id = S.stu.deck[0] || ownedIds()[0];
+  toLearn({ type: 'hello', name: S.stu.name, candy: S.stu.candy, today: S.stu.daily.learn || 0, cap: RULES.LEARN_DAILY, buddy: id ? thumb(MON[id]) : '' });
+}
 function closeLearn() {
   closeSheet('learn');
   $('learnFrame').src = 'about:blank';
@@ -881,12 +887,13 @@ $('openLearn').onclick = () => { sfx('tap'); openLearn(); };
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.src !== 'mm-learn' || !S.stu) return;
   if (e.data.type === 'close') closeLearn();
+  if (e.data.type === 'ready') learnHello();
   if (e.data.type === 'reward') {
     freshDaily();
     const got = Math.max(0, Math.min(Number(e.data.n) || 0, RULES.LEARN_DAILY - (S.stu.daily.learn || 0)));
     S.stu.daily.learn = (S.stu.daily.learn || 0) + got;
     S.stu.candy += got; save(true); refreshHud();
-    toast(got ? `🌳 배움 숲에서 별사탕 +${got}🍬` : '오늘 배움 숲 별사탕은 다 모았어요 🌳', 2200);
+    toLearn({ type: 'candy', candy: S.stu.candy, today: S.stu.daily.learn, got });
   }
 });
 

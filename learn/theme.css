@@ -1,0 +1,143 @@
+/* =========================================================
+   배움 숲 — 몽몽 카드섬 디자인 시스템 입히기 (원본 CSS 뒤에 덮어씀)
+   남색 3px 외곽선 · 아래 그림자 · Jua 제목/버튼 · 크림 패널 · 하늘 섬 배경
+   ========================================================= */
+:root {
+  --mm-ink: #1b1f3b; --mm-cream: #fff6e3; --mm-sky: #8fd3f5; --mm-pink: #ff8aa8; --mm-yellow: #ffd451; --mm-mint: #6fe0b8;
+  --ink: #1b1f3b; --ink2: #4a5072; --line: #1b1f3b; --line2: #e7dcc2; --card: #fff6e3; --paper: #fff6e3;
+  --mark: #ffd451; --mark-d: #1b1f3b;
+  --han: #ff6f95; --han-d: #1b1f3b; --han-t: #ffe1ea; --han-l: #ff8aa8;
+  --num: #4db3ff; --num-d: #1b1f3b; --num-t: #dcf1ff; --num-l: #8fd3f5;
+  --ok: #3ccf91; --ok-d: #1b1f3b; --ok-t: #d7fbe9; --no: #ff5a6e; --no-t: #ffe1e4;
+  --acc: var(--mm-yellow); --acc-d: #1b1f3b; --acc-t: #fff3c4; --acc-l: #ffd451;
+  --mm-line: 3px solid #1b1f3b; --mm-sh: 0 5px 0 #1b1f3b; --mm-sh-s: 0 3px 0 #1b1f3b;
+}
+.th-han { --acc: #ff8aa8; --acc-d: #1b1f3b; --acc-t: #ffe1ea; --acc-l: #ff8aa8; }
+.th-num { --acc: #8fd3f5; --acc-d: #1b1f3b; --acc-t: #dcf1ff; --acc-l: #4db3ff; }
+.th-lit { --acc: #6fe0b8; --acc-d: #1b1f3b; --acc-t: #d7fbe9; --acc-l: #3ccf91; }
+.th-gym { --acc: #c9b0ff; --acc-d: #1b1f3b; --acc-t: #efe6ff; --acc-l: #b48cff; }
+.th-life { --acc: #ffb877; --acc-d: #1b1f3b; --acc-t: #fff0e2; --acc-l: #ff9b4d; }
+
+/* 배경: 몽몽 섬 하늘과 언덕 */
+html, body {
+  background: linear-gradient(180deg, #8fd3f5 0%, #bfeaff 46%, #e8f8ff 70%, #b8ef9a 70.1%, #9fe07f 100%) fixed;
+  color: var(--mm-ink);
+  font-family: 'Gothic A1', 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  font-weight: 700;
+}
+body::before {
+  content: ''; position: fixed; inset: auto 0 0 0; height: 34vh; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 70% at 12% 100%, #8ad86b 60%, transparent 61%),
+    radial-gradient(55% 60% at 88% 100%, #7fd060 60%, transparent 61%),
+    radial-gradient(40% 40% at 50% 104%, #9fe07f 60%, transparent 61%);
+}
+#app { padding-bottom: 120px; }
+
+/* 글꼴: 제목·버튼은 Jua */
+.bar .title, .hello, .panel h2, .result-title, .door h2, .brand h1, .track-card h3, .section h3, .today .t1, .sheet h2,
+.lvl b, .skill b, .story-card b, .key, .kp, .chip, .badge, .prompt, .sheet .flag, .stage .tag, .sign, .vsign, .learner b, .label {
+  font-family: 'Jua', 'Gothic A1', sans-serif !important; font-weight: 400 !important; letter-spacing: 0 !important;
+}
+.hello { font-size: 36px; color: #fff; -webkit-text-stroke: 2px var(--mm-ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--mm-ink); }
+.brand h1 { color: #fff; -webkit-text-stroke: 3px var(--mm-ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--mm-ink); }
+.prompt { font-size: 32px; }
+.muted, .lead { color: var(--ink2); }
+
+/* 외곽선 + 아래 그림자 (몽몽 버튼) */
+.key, .icon-btn, .chip, .kp, .choice, .tile-g, .lvl, .skill, .story-card, .item, .learner, .door, .panel, .stage, .section, .track-card,
+.sheet, .today, .err-card, .coin-btn, .tray-it, .letter-ans .choice {
+  border: var(--mm-line) !important; box-shadow: var(--mm-sh);
+}
+.key, .choice, .door, .tile-g, .kp, .lvl, .skill, .story-card, .learner, .icon-btn, .coin-btn { transition: transform .08s, box-shadow .08s; }
+.key:active, .choice:active, .door:active, .tile-g:active, .kp:active, .lvl:active, .skill:active, .story-card:active, .learner:active, .icon-btn:active, .coin-btn:active {
+  transform: translateY(4px) !important; box-shadow: 0 1px 0 var(--mm-ink) !important; border-bottom-width: 3px !important;
+}
+.panel, .stage, .section, .track-card, .sheet { background: var(--mm-cream); border-radius: 26px; box-shadow: 0 8px 0 var(--mm-ink); }
+.key { background: #fff; color: var(--mm-ink); border-radius: 18px; font-size: 22px; min-height: 60px; }
+.key.primary, .kp.go { background: var(--acc) !important; color: var(--mm-ink) !important; }
+.key.go { background: var(--mm-yellow) !important; color: var(--mm-ink) !important; }
+.key.ok { background: var(--mm-mint) !important; color: var(--mm-ink) !important; }
+.key.quiet { background: transparent !important; border-color: transparent !important; box-shadow: none !important; text-decoration: underline; }
+.key[disabled] { opacity: .45; }
+.icon-btn { background: #fff; width: 56px; height: 56px; min-width: 56px; }
+.icon-btn svg { stroke: var(--mm-ink); }
+.chip { background: #fff; color: var(--mm-ink); box-shadow: var(--mm-sh-s); font-size: 19px; }
+.chip.acc { background: var(--acc); color: var(--mm-ink); }
+.sign, .vsign { background: var(--mm-pink); color: #fff; border: var(--mm-line); border-bottom-width: 3px; box-shadow: var(--mm-sh-s);
+  -webkit-text-stroke: 1.5px var(--mm-ink); paint-order: stroke fill; }
+.badge { border: 2px solid var(--mm-ink); }
+
+/* 홈: 오늘의 학습 배너 + 문 */
+.today { background: linear-gradient(120deg, #ffd451, #ffe9a0) !important; color: var(--mm-ink) !important; border-radius: 26px; }
+.today .t2 { opacity: 1; color: var(--ink2); }
+.doors { gap: 18px; }
+.door { border-radius: 26px; min-height: 260px; color: var(--mm-ink); }
+.door.han { background: linear-gradient(160deg, #fff, #ffd1de) !important; }
+.door.lit { background: linear-gradient(160deg, #fff, #c7f6e4) !important; }
+.door.num { background: linear-gradient(160deg, #fff, #cdeaff) !important; }
+.door.gym { background: linear-gradient(160deg, #fff, #e3d6ff) !important; }
+.door.life { background: linear-gradient(160deg, #fff, #ffe0c2) !important; }
+.door h2 { font-size: 34px; }
+.door .sub { color: var(--ink2); }
+.door-art { border: var(--mm-line) !important; background: #fff; box-shadow: var(--mm-sh-s); border-radius: 20px; }
+.pips i { border: 2px solid var(--mm-ink); background: #fff; }
+.pips i.l1 { background: #ffe1a8; } .pips i.l2 { background: var(--mm-yellow); } .pips i.l3 { background: var(--mm-mint); }
+
+/* 문제 화면 */
+.choice { background-color: #fff !important; border-radius: 22px; }
+.choice.is-picked { background-color: #fff3c4 !important; }
+.choice.is-right { background-color: #d7fbe9 !important; animation: mmBump .4s; }
+.choice.is-wrong { background-color: #ffe1e4 !important; animation: mmShake .35s; }
+@keyframes mmBump { 40% { transform: scale(1.06); } }
+@keyframes mmShake { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+.speak { background: var(--mm-yellow) !important; color: var(--mm-ink) !important; border: var(--mm-line) !important; box-shadow: var(--mm-sh); }
+.speak svg { stroke: var(--mm-ink); }
+.speak:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--mm-ink); }
+.stage .tag, .sheet .flag { background: var(--mm-yellow); border: 2px solid var(--mm-ink); color: var(--mm-ink); }
+.track { background: #fff; border: 2px solid var(--mm-ink); height: 16px; }
+.track > div { background: var(--mm-mint) !important; }
+.dots i { border: 2px solid var(--mm-ink); background: #fff; }
+.dots i.done { background: var(--mm-mint); } .dots i.now { background: var(--mm-yellow); }
+.tile-g { background-color: #fff; border-radius: 18px; }
+.tile-g.sel { background-color: var(--mm-yellow) !important; } .tile-g.good { background-color: var(--mm-mint) !important; } .tile-g.bad { background-color: #ffd0d6 !important; }
+.slot { border: 3px dashed var(--mm-ink) !important; background-color: #fff; }
+.slot.res { border-style: solid !important; background-color: var(--mm-yellow); }
+.kp { background: #fff; border-radius: 18px; }
+.eq .box { border-bottom-color: var(--mm-ink); color: var(--mm-ink); }
+.bigword span, .hl { text-decoration-color: var(--mm-pink); }
+
+/* 시트·모달·토스트 */
+.modal { background: rgba(27, 31, 59, .35); }
+.sheet { animation: mmPop .28s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes mmPop { from { transform: scale(.85); opacity: 0; } }
+.toast { top: 18%; bottom: auto; background: #fff; color: var(--mm-ink); border: var(--mm-line); box-shadow: var(--mm-sh); border-radius: 18px; font-family: 'Jua', sans-serif; font-weight: 400; font-size: 22px; }
+.score i { border: var(--mm-line); color: #c9c3ad; background: #fff; }
+.score i.on { background: var(--mm-yellow); color: var(--mm-ink); }
+.result-title { font-size: 44px; color: #fff; -webkit-text-stroke: 2px var(--mm-ink); paint-order: stroke fill; text-shadow: 0 5px 0 var(--mm-ink); }
+.meter i { border: 1.5px solid var(--mm-ink); } .meter i.on { background: var(--mm-mint); }
+.bar-in { background: #fff; border: 2px solid var(--mm-ink); } .bar-in > div { background: var(--mm-mint); }
+.err-card { background: #fff; }
+.lvl { background: #fff !important; }
+.lvl.locked { opacity: .5; }
+.tf { background: #8a5a2b; border: var(--mm-line); }
+input.inp { border: var(--mm-line); border-radius: 16px; font-family: 'Jua', sans-serif; }
+table.rep th { background: var(--mm-yellow); }
+
+/* ===== 몽몽 짝꿍 (왼쪽 아래) ===== */
+#mmBuddy { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 9998; display: flex; align-items: flex-end; gap: 4px; pointer-events: none; }
+#mmBuddy img { width: 68px; height: 68px; filter: drop-shadow(0 4px 0 rgba(27, 31, 59, .25)); animation: mmBob 2.4s ease-in-out infinite; }
+#mmBuddy .bubble { pointer-events: none; background: #fff; border: var(--mm-line); box-shadow: var(--mm-sh-s); border-radius: 18px; padding: 8px 12px; font-family: 'Jua', sans-serif; font-size: 18px; margin-bottom: 18px; }
+#mmBuddy .bubble small { display: block; font-family: 'Gothic A1', sans-serif; font-size: 12px; color: var(--ink2); }
+#mmBuddy.cheer img { animation: mmJump .6s ease-out 2; }
+@keyframes mmBob { 50% { transform: translateY(-6px); } }
+@keyframes mmJump { 30% { transform: translateY(-30px) rotate(-8deg); } 60% { transform: translateY(0) rotate(4deg); } }
+#mmGain { position: fixed; left: 50%; top: 40%; transform: translate(-50%, -50%) scale(.6); z-index: 9999; pointer-events: none; opacity: 0;
+  font-family: 'Jua', sans-serif; font-size: 64px; color: #fff; -webkit-text-stroke: 3px #1b1f3b; paint-order: stroke fill; text-shadow: 0 6px 0 #1b1f3b; transition: .35s cubic-bezier(.3, 1.6, .5, 1); }
+#mmGain.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+@media (max-width: 700px) {
+  .doors, .row2, .tracks { grid-template-columns: 1fr; }
+  #mmBuddy img { width: 60px; height: 60px; }
+  #mmBuddy .bubble { font-size: 15px; }
+  

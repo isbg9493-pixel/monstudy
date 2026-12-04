@@ -121,6 +121,46 @@ const API = {
   async apiTts() { throw new Error('기기 음성을 써요'); },
 };
 
+// ---------- 몽몽 짝꿍 (섬에서 받은 카드 그림 + 별사탕) ----------
+const HUD = { name: '', candy: 0, today: 0, cap: 40 };
+function drawBuddy() {
+  const b = document.getElementById('mmBuddy'); if (!b) return;
+  b.querySelector('.bubble').innerHTML = `🍬 ${HUD.candy}<small>오늘 배움 숲 ${HUD.today}/${HUD.cap}</small>`;
+}
+function cheer() {
+  const b = document.getElementById('mmBuddy'); if (!b || b.hidden) return;
+  b.classList.remove('cheer'); void b.offsetWidth; b.classList.add('cheer');
+}
+function gain(n) {
+  const g = document.getElementById('mmGain'); if (!g || !n) return;
+  g.textContent = `+${n} 🍬`; g.classList.add('on'); cheer();
+  setTimeout(() => g.classList.remove('on'), 1400);
+}
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || e.data?.src !== 'mm-island') return;
+  const d = e.data;
+  if (d.type === 'hello') {
+    Object.assign(HUD, { name: d.name, candy: d.candy, today: d.today, cap: d.cap });
+    const b = document.getElementById('mmBuddy');
+    if (b && d.buddy) { b.querySelector('img').src = d.buddy; b.hidden = false; }
+    drawBuddy();
+  }
+  if (d.type === 'candy') {
+    Object.assign(HUD, { candy: d.candy, today: d.today });
+    drawBuddy();
+    if (d.got) gain(d.got);
+    else if (typeof toast === 'function') toast('오늘 배움 숲 별사탕은 다 모았어요 🌳');
+  }
+});
+// 정답이면 짝꿍이 폴짝
+window.addEventListener('load', () => {
+  if (typeof window.handleAnswer === 'function') {
+    const orig = window.handleAnswer;
+    window.handleAnswer = function (ok) { if (ok) cheer(); return orig.apply(this, arguments); };
+  }
+  toParent({ type: 'ready' });
+});
+
 loadAll().then(() => window.__bridgeResolve(API), e => {
   console.error('[learn]', e);
   window.__bridgeResolve(new Proxy({}, { get: () => () => Promise.reject(e) }));

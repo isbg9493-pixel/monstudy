@@ -14,6 +14,7 @@
 ```
 index.html            학생용 앱 (모든 화면 sheet)
 learn.html            배움 숲 (빌드 결과물 — 직접 고치지 말고 learn/src 수정 후 tools/build-learn.py)
+learn/theme.css       배움 숲에 몽몽 디자인 입히기 (원본 CSS 뒤에 덮어씀) + 몽몽 짝꿍·별사탕 표시
 learn/src/*.html      배움 숲 원본 (가정용 '배움마을' Apps Script에서 가져온 Core·Literacy·Gym·Think·Life)
 teacher.html          교사 현황판 (반 코드 + 교사 PIN)
 setup.html            다른 선생님용 Firebase 설정 안내 + 반 만들기
@@ -137,6 +138,7 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - [x] 미니게임 중 3D 렌더 일시정지, 중간에 나가면 보상 없음
 - [x] 밤(19~6시) → 하늘·조명 바뀌고 별·등불, 낮 → 무지개·나비
 - [x] 배움 숲 iframe은 같은 출처만 메시지 받기(origin 검사), 부모 리포트 비밀번호 = 학생 PIN
+- [x] 배움 숲 ↔ 섬 메시지: ready → hello(이름·별사탕·짝꿍 카드 그림), reward → candy(받은 개수, 하루 상한 반영)
 - [x] 집 자리(뒤 가운데 3×2칸)에는 물건 금지, 집을 바꾸면 그 칸 물건 정리
 - [x] 3D를 못 켜는 기기 → 마을 버튼 안내만
 - [x] 친구 마을은 읽기 전용
