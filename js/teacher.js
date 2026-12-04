@@ -48,7 +48,7 @@ function render() {
     const todayCandy = s.daily.d === today() ? s.daily.math + s.daily.eng + s.daily.kor : 0;
     h += `<tr><td>${no}</td><td><b>${esc(s.name)}</b></td>
       <td><select data-lv="${no}">${LEVELS.map(L => `<option value="${L.lv}" ${L.lv === s.level ? 'selected' : ''}>${L.name}</option>`).join('')}</select></td>
-      <td>${s.candy}</td><td>${Object.keys(s.dex).length}/${MONS.length}</td>
+      <td>${s.candy}</td><td>${Object.keys(s.seen).length}/${MONS.length}</td>
       ${SUBJECTS.map(sj => `<td>${rateCell(s.stats[sj.key])}</td>`).join('')}
       <td>${todayCandy}</td><td>${s.wins}승 ${s.losses}패</td><td>${ago(s.last)}</td>
       <td><button data-reset="${no}">PIN 초기화</button> <button data-del="${no}">삭제</button></td></tr>`;
@@ -76,7 +76,7 @@ $('tCsv').onclick = () => {
   const lines = [head.join(',')];
   for (const [no, raw] of Object.entries(DATA).sort((a, b) => a[0] - b[0])) {
     const s = store.normalize(raw);
-    lines.push([no, `"${s.name.replace(/"/g, '""')}"`, LEVELS[s.level].name, s.candy, Object.keys(s.dex).length, ...SUBJECTS.flatMap(sj => [s.stats[sj.key].c, s.stats[sj.key].w]), s.wins, s.losses].join(','));
+    lines.push([no, `"${s.name.replace(/"/g, '""')}"`, LEVELS[s.level].name, s.candy, Object.keys(s.seen).length, ...SUBJECTS.flatMap(sj => [s.stats[sj.key].c, s.stats[sj.key].w]), s.wins, s.losses].join(','));
   }
   const blob = new Blob(['﻿' + lines.join('\n')], { type: 'text/csv' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `몽몽카드섬_${CODE}_${today()}.csv`; a.click();

@@ -76,15 +76,16 @@ export function speak(text, lang = 'ko') {
 }
 
 // ---------- 카드 ----------
-export function cardHTML(id, lv = 1, { size = '', unknown = false, thumb = '' } = {}) {
+export function cardHTML(id, lv = 1, { size = '', unknown = false, gone = false, thumb = '' } = {}) {
   const m = MON[id]; if (!m) return '';
   const el = ELEMENTS[m.el], rr = RARITY[m.r];
-  const img = thumb ? `<img src="${thumb}" alt="" draggable="false">` : '';
+  const img = thumb === 'lazy' ? `<img data-mid="${id}" alt="" draggable="false">` : thumb ? `<img src="${thumb}" alt="" draggable="false">` : '';
   if (unknown) return `<div class="card unknown ${size}" style="--c:#b8bccb;--rc:#9aa3b5"><div class="c-top"><span>?</span><span></span></div><div class="c-img">${img || '?'}</div><div class="c-name">???</div><div class="c-stat"><span>${rr.stars}</span></div></div>`;
-  return `<div class="card r${m.r} ${size}" style="--c:${el.color};--rc:${rr.color}">
-    <div class="c-top"><span>${el.icon} ${el.name}</span><span>${rr.stars}</span></div>
+  const stg = m.stage >= 2 ? ` · ${m.stage}단계` : '';
+  return `<div class="card r${m.r} ${size}${gone ? ' gone' : ''}" style="--c:${el.color};--rc:${rr.color}">
+    <div class="c-top"><span>${el.icon} ${el.name}${stg}</span><span>${rr.stars}</span></div>
     <div class="c-img">${img}</div>
-    <div class="c-name">${esc(m.name)}</div>
+    <div class="c-name">${esc(m.name)}</div>${gone ? '<span class="gone-tag">진화함 🌟</span>' : ''}
     <div class="c-stat"><span>⚔️ <b>${cardAtk(id, lv)}</b></span><span class="c-lv">Lv${lv}</span></div></div>`;
 }
 
@@ -107,4 +108,11 @@ export function josa(word, withB, withoutB) {
   const c = String(word).charCodeAt(String(word).length - 1);
   const has = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 > 0 : false;
   return word + (has ? withB : withoutB);
+}
+
+// '으로/로': 받침 있으면 '으로', 없거나 ㄹ 받침이면 '로'
+export function josaRo(word) {
+  const c = String(word).charCodeAt(String(word).length - 1);
+  const b = c >= 0xac00 && c <= 0xd7a3 ? (c - 0xac00) % 28 : 0;
+  return word + (b && b !== 8 ? '으로' : '로');
 }

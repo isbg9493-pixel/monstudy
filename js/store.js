@@ -1,6 +1,7 @@
 // 저장 계층 — Firebase(온라인)와 localStorage(로컬 모드)를 같은 함수로 다룬다
 import { FIREBASE_CONFIG } from './config.js';
-import { RULES, today } from './levels.js';
+import { RULES, today, SUBJ_KEYS } from './levels.js';
+import { MON, OLD_ID } from './mons.js';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let fb = null;          // { db, auth, uid, api:{ref,get,set,update,...} }
@@ -119,20 +120,26 @@ export function normalize(s) {
     dex: {},
     deck: Array.isArray(s.deck) ? s.deck.filter(Boolean).slice(0, 3) : [],
     stats: {},
-    daily: s.daily && s.daily.d === today() ? { ...s.daily } : { d: today(), math: 0, eng: 0, kor: 0, win: 0 },
+    daily: s.daily && s.daily.d === today() ? { ...s.daily } : { d: today(), win: 0, game: 0 },
+    seen: {},
     wins: n(s.wins), losses: n(s.losses),
     created: s.created || Date.now(), last: s.last || Date.now(),
   };
-  for (const k of ['math', 'eng', 'kor']) {
+  for (const k of SUBJ_KEYS) {
     const st = (s.stats && s.stats[k]) || {};
     out.stats[k] = { c: n(st.c), w: n(st.w) };
     out.daily[k] = n(out.daily[k]);
   }
-  out.daily.win = n(out.daily.win);
-  for (const [id, d] of Object.entries(s.dex || {})) {
-    if (d && n(d.n) > 0) out.dex[id] = { n: n(d.n), lv: Math.min(RULES.MAX_CARD_LV, Math.max(1, n(d.lv) || 1)) };
+  out.daily.win = n(out.daily.win); out.daily.game = n(out.daily.game);
+  for (let [id, d] of Object.entries(s.dex || {})) {
+    id = OLD_ID[id] || id; // 첫 버전 카드 번호 옮기기
+    if (!MON[id] || !d || n(d.n) <= 0) continue;
+    const prev = out.dex[id];
+    out.dex[id] = { n: n(d.n) + (prev ? prev.n : 0), lv: Math.min(RULES.MAX_CARD_LV, Math.max(1, n(d.lv) || 1, prev ? prev.lv : 1)) };
   }
-  out.deck = out.deck.filter(id => out.dex[id]);
+  for (const id of Object.keys(s.seen || {})) if (MON[OLD_ID[id] || id]) out.seen[OLD_ID[id] || id] = 1;
+  for (const id of Object.keys(out.dex)) out.seen[id] = 1;
+  out.deck = [...new Set(out.deck.map(id => OLD_ID[id] || id))].filter(id => out.dex[id]);
   return out;
 }
 

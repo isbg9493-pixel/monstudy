@@ -11,7 +11,7 @@ const evalMath = t => {
   const a = +m[1], b = +m[3];
   return { '+': a + b, '−': a - b, '×': a * b, '÷': a / b }[m[2]];
 };
-for (const subj of ['math', 'eng', 'kor']) {
+for (const subj of ['math', 'eng', 'kor', 'sci', 'hist', 'soc', 'gen']) {
   for (let lv = 0; lv <= 8; lv++) {
     for (let i = 0; i < 1500; i++) {
       total++;

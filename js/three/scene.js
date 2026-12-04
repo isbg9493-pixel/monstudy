@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { buildMonster, animateMonster, part, toon, disposeGroup } from './monster.js';
 import { RARITY } from '../levels.js';
+import { decorate, machineBulbs, isNight } from './decor.js';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -26,12 +27,13 @@ export async function initScene(canvas) {
   const home = new THREE.Scene();
   home.background = new THREE.Color(SKY);
   home.fog = new THREE.Fog(SKY, 30, 70);
-  home.add(new THREE.HemisphereLight(0xffffff, 0x7fa0c8, 1.25));
+  const hemi = new THREE.HemisphereLight(0xffffff, 0x7fa0c8, 1.25); home.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.9);
   sun.position.set(6, 14, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
   home.add(sun);
+  const updDecor = decorate(home, { hemi, sun });
 
   const water = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshToonMaterial({ color: 0x5ec4ef }));
   water.rotation.x = -Math.PI / 2; water.position.y = -0.55; home.add(water);
@@ -83,6 +85,7 @@ export async function initScene(canvas) {
   machine.add(part(new THREE.CylinderGeometry(0.45, 0.55, 0.3, 24), '#ffd451', { pos: [0, DOME.y + DOME.r - 0.05, 0] }));
   const topStar = part(new THREE.SphereGeometry(0.22, 14, 10), '#ff8aa8', { pos: [0, DOME.y + DOME.r + 0.3, 0] });
   machine.add(topStar);
+  const updBulbs = machineBulbs(machine, 2.62, 1.38);
   // 기계에 붙은 '뽑기' 글씨 패널
   const label = makeLabel('뽑기 10🍬');
   label.position.set(0, 1.75, 1.42); label.scale.set(2.1, 0.55, 1); machine.add(label);
@@ -318,6 +321,41 @@ export async function initScene(canvas) {
     mode = 'home';
   }
 
+  // ---------- 진화 연출 ----------
+  let evoState = null;
+  function evolve(fromM, toM) {
+    return new Promise(res => {
+      mode = 'evolve';
+      flyCam(new THREE.Vector3(0, 2.9, 8.2), new THREE.Vector3(0, 1.3, 1.2), 0.8);
+      const g = buildMonster(fromM), g2 = buildMonster(toM);
+      for (const x of [g, g2]) { x.position.set(0, 0.1, 2.1); x.scale.setScalar(0.01); home.add(x); }
+      g2.visible = false;
+      evoState = { g, g2 };
+      const col = RARITY[toM.r]?.color || '#ffffff';
+      const tl = gsap.timeline({ delay: 0.6 });
+      tl.to(g.scale, { x: 0.7, y: 0.7, z: 0.7, duration: 0.5, ease: 'back.out(2)' })
+        .to(g.rotation, { y: Math.PI * 6, duration: 2.6, ease: 'power2.in' }, '+=0.3');
+      // 옛 모습과 새 모습이 점점 빠르게 번갈아 보이기
+      let t = 1.4, gap = 0.32;
+      while (gap > 0.04) { tl.call(() => { g.visible = !g.visible; g2.visible = !g2.visible; g2.rotation.y = g.rotation.y; g2.scale.copy(g.scale); }, null, t); t += gap; gap *= 0.82; }
+      tl.call(() => {
+        g.visible = false; g2.visible = true; g2.rotation.y = 0;
+        burst(home, new THREE.Vector3(0, 1.2, 2.1), col, 90, 6);
+        burst(home, new THREE.Vector3(0, 1.2, 2.1), '#ffffff', 60, 4);
+        flash.position.set(0, 1.4, 2.8); gsap.fromTo(flash, { intensity: 35 }, { intensity: 0, duration: 1.2 });
+        gsap.fromTo(g2.scale, { x: 0.5, y: 0.5, z: 0.5 }, { x: 0.78, y: 0.78, z: 0.78, duration: 0.9, ease: 'elastic.out(1, 0.45)' });
+        g2.scale.setScalar(0.78);
+        setTimeout(res, 1300);
+      }, null, t + 0.1);
+    });
+  }
+  function evolveEnd() {
+    const s = evoState; evoState = null;
+    if (s) for (const x of [s.g, s.g2]) gsap.to(x.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, onComplete: () => { home.remove(x); disposeGroup(x); } });
+    flyCam(camHome.pos, camHome.look, 0.9);
+    mode = 'home';
+  }
+
   // ---------- 입력 ----------
   let onEvent = null;
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -374,6 +412,8 @@ export async function initScene(canvas) {
     topStar.rotation.y += dt * 1.5;
     topStar.position.y = DOME.y + DOME.r + 0.3 + Math.sin(clock.elapsedTime * 2) * 0.06;
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 35) c.position.x = -35; }
+    updDecor(dt, clock.elapsedTime); updBulbs(dt, clock.elapsedTime);
+    if (evoState?.g) animateMonster(evoState.g, dt); if (evoState?.g2) animateMonster(evoState.g2, dt);
     updateResidents(dt);
     if (gachaState?.monG) animateMonster(gachaState.monG, dt);
     updateBursts(dt);
@@ -385,12 +425,12 @@ export async function initScene(canvas) {
   return {
     physics: !!world,
     setResidents,
-    gachaPull, gachaEnd, openCapsule,
+    gachaPull, gachaEnd, openCapsule, evolve, evolveEnd, night: isNight(),
     battleStart() { mode = 'battle'; },
     battleSetup, battleClash,
     battleEnd() { mode = 'home'; battleSetup(null, null); camera.position.copy(camHome.pos); camLook.copy(camHome.look); },
     on(fn) { onEvent = fn; },
-    pause(v) { running = !v; if (running) { clock.getDelta(); loop(); } },
+    pause(v) { if (v) running = false; else if (!running) { running = true; clock.getDelta(); loop(); } },
   };
 }
 

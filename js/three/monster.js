@@ -61,8 +61,11 @@ const surfZ = (s, x, y) => s[2] * Math.sqrt(Math.max(0.02, 1 - (x / s[0]) ** 2 -
 
 export function buildMonster(m) {
   const root = new THREE.Group();
+  const holder = new THREE.Group(); // 단계별 크기
+  const sc = m.scale || 1; holder.scale.setScalar(sc);
+  root.add(holder);
   const body = new THREE.Group();
-  root.add(body);
+  holder.add(body);
   const S = BODY[m.body] || BODY.round;
   const lift = S[1];
   body.position.y = lift;
@@ -83,7 +86,9 @@ export function buildMonster(m) {
     eye.position.set(sx * ex, ey, z - 0.02);
     eye.add(part(SPH, 0x1b1f3b, { scale: [0.15, 0.19, 0.1], outline: false }));
     eye.add(part(SPH, 0xffffff, { pos: [0.04, 0.06, 0.07], scale: [0.055, 0.055, 0.04], outline: false, mat: new THREE.MeshBasicMaterial({ color: 0xffffff }) }));
-    eye.userData.eye = true;
+    const es = m.eyes === 'big' ? 1.3 : 1;
+    eye.scale.set(es, m.eyes === 'sleepy' ? 0.45 : es, es);
+    eye.userData = { eye: true, baseY: eye.scale.y };
     body.add(eye);
     // 볼
     const cz = surfZ(S, ex + 0.12, ey - 0.22);
@@ -155,7 +160,59 @@ export function buildMonster(m) {
       T(part(SPH, '#ff4f7a', { pos: [0, 0.08, 0.43], scale: [0.07, 0.07, 0.05] }));
       break;
     }
-    default: break;
+    case 'jelly':
+      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; body.add(part(SPH, m.c1, { pos: [Math.cos(a) * S[0] * 0.55, -S[1] * 0.95, Math.sin(a) * S[2] * 0.55], scale: [0.09, 0.35, 0.09] })); }
+      T(part(SPH, m.c2, { pos: [0, -0.05, 0], scale: [0.35, 0.12, 0.35], outline: false }));
+      break;
+    case 'spikes':
+      for (const [x, y, z] of [[0, 0, 0], [-0.4, -0.2, -0.1], [0.4, -0.2, -0.1], [0, -0.3, -0.6], [-0.25, -0.5, -0.75], [0.25, -0.5, -0.75]]) T(part(CONE, c2, { pos: [x, y, z], rot: [-0.4 + z * 0.4, 0, -x * 0.8], scale: [0.11, 0.3, 0.11] }));
+      break;
+    case 'clock':
+      T(part(CYL, '#fffdf5', { pos: [0, 0.22, 0], rot: [Math.PI / 2, 0, 0], scale: [0.36, 0.08, 0.36] }));
+      T(part(CYL, OUT, { pos: [0, 0.3, 0.05], rot: [0, 0, 0], scale: [0.025, 0.2, 0.02], outline: false }));
+      T(part(CYL, OUT, { pos: [0.07, 0.22, 0.05], rot: [0, 0, Math.PI / 2], scale: [0.025, 0.15, 0.02], outline: false }));
+      T(part(SPH, '#ffd23f', { pos: [0, 0.6, 0], scale: [0.08, 0.08, 0.08] }));
+      break;
+    case 'snow':
+      for (let i = 0; i < 3; i++) T(part(new THREE.BoxGeometry(1, 1, 1), '#ffffff', { pos: [0, 0.3, 0], rot: [0, 0, (i * Math.PI) / 3], scale: [0.08, 0.6, 0.06] }));
+      T(part(SPH, '#bfe9ff', { pos: [0, 0.3, 0.04], scale: [0.1, 0.1, 0.06] }));
+      break;
+  }
+  // 무늬
+  if (m.pattern === 'spots') {
+    for (const [x, y] of [[-0.55, 0.25], [0.6, 0.05], [-0.3, -0.35], [0.35, 0.5], [0.05, 0.7]]) {
+      const z = -surfZ(S, Math.min(Math.abs(x), S[0] * 0.8) * Math.sign(x), y) * 0.9;
+      body.add(part(SPH, m.c2, { pos: [x * S[0], y * S[1], z], scale: [0.16, 0.16, 0.1], outline: false }));
+    }
+  } else if (m.pattern === 'stripes') {
+    for (const y of [0.35, 0, -0.35]) {
+      const r = Math.sqrt(Math.max(0.05, 1 - y * y));
+      body.add(part(new THREE.TorusGeometry(1, 0.05, 8, 32), dark, { pos: [0, y * S[1], -0.02], rot: [Math.PI / 2, 0, 0], scale: [S[0] * r * 1.005, S[2] * r * 1.005, 1], outline: false }));
+    }
+  }
+  const ELC = { fire: '#ff9f2e', water: '#5ec4ff', leaf: '#6cc24a', star: '#fff2a8' }[m.el] || '#ffffff';
+  // 목도리 (2단계 이상)
+  if (m.acc === 'scarf') {
+    body.add(part(new THREE.TorusGeometry(1, 0.11, 10, 32), ELC, { pos: [0, -S[1] * 0.42, 0], rot: [Math.PI / 2, 0, 0], scale: [S[0] * 0.92, S[2] * 0.92, 1] }));
+    body.add(part(SPH, ELC, { pos: [S[0] * 0.45, -S[1] * 0.6, S[2] * 0.65], rot: [0, 0, 0.4], scale: [0.12, 0.25, 0.08] }));
+  }
+  // 날개 (3단계·전설)
+  if (m.wings) {
+    const wg = [];
+    for (const sx of [-1, 1]) {
+      const w = new THREE.Group(); w.position.set(sx * S[0] * 0.75, S[1] * 0.3, -S[2] * 0.45);
+      const shape = m.el === 'leaf' ? [0.22, 0.12, 0.55] : [0.18, 0.5, 0.42];
+      w.add(part(SPH, ELC, { pos: [sx * 0.42, 0.3, 0], rot: [0, sx * 0.3, sx * -0.7], scale: shape }));
+      w.add(part(SPH, '#ffffff', { pos: [sx * 0.55, 0.45, 0.06], rot: [0, sx * 0.3, sx * -0.7], scale: [shape[0] * 0.5, shape[1] * 0.45, shape[2] * 0.45], outline: false }));
+      w.userData.side = sx; body.add(w); wg.push(w);
+    }
+    body.userData.wings = wg;
+  }
+  // 후광 (전설)
+  if (m.halo) {
+    const h = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.06, 10, 32), new THREE.MeshBasicMaterial({ color: 0xffe066 }));
+    h.position.set(0, top + 0.75, -0.1); h.rotation.x = Math.PI / 2.3; body.add(h);
+    body.userData.halo = h;
   }
   const back = -S[2];
   switch (m.tail) {
@@ -166,7 +223,7 @@ export function buildMonster(m) {
     case 'star': body.add(part(STAR, '#ffd23f', { pos: [0, -0.2, back - 0.25], scale: [0.2, 0.2, 0.2] })); break;
     default: break;
   }
-  root.userData = { mon: m, body, t: Math.random() * 10, height: top * 2 + 0.6 };
+  root.userData = { mon: m, body, t: Math.random() * 10, height: (top * 2 + 0.6 + (m.halo ? 0.5 : 0)) * sc };
   return root;
 }
 
@@ -177,7 +234,9 @@ export function animateMonster(g, dt) {
   const s = 1 + Math.sin(u.t * 3) * 0.025;
   u.body.scale.set(1 / Math.sqrt(s), s, 1 / Math.sqrt(s));
   const blink = (u.t % 4) < 0.12 ? 0.15 : 1;
-  for (const c of u.body.children) if (c.userData.eye) c.scale.y = blink;
+  for (const c of u.body.children) if (c.userData.eye) c.scale.y = c.userData.baseY * blink;
+  if (u.body.userData.wings) for (const w of u.body.userData.wings) w.rotation.z = Math.sin(u.t * 6) * 0.25 * w.userData.side;
+  if (u.body.userData.halo) u.body.userData.halo.rotation.z += dt * 1.5;
 }
 
 export function disposeGroup(g) {
@@ -203,7 +262,7 @@ export function monsterThumb(m) {
     g.rotation.y = -0.35;
     thumbScene.add(g);
     const h = g.userData.height;
-    thumbCam.position.set(0, h * 0.55, 6.2); thumbCam.lookAt(0, h * 0.45, 0);
+    thumbCam.position.set(0, h * 0.55, Math.max(6.2, h * 2.55)); thumbCam.lookAt(0, h * 0.45, 0);
     thumbR.render(thumbScene, thumbCam);
     const url = thumbR.domElement.toDataURL('image/png');
     thumbScene.remove(g); disposeGroup(g);

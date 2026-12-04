@@ -2,13 +2,15 @@
 import { mathQuestion } from './math.js';
 import { engQuestion } from './english.js';
 import { korQuestion } from './korean.js';
+import { knowQuestion, KNOW_SUBJECTS } from './knowledge.js';
 import { pick, fixJosa } from './util.js';
 
 const GEN = { math: mathQuestion, eng: engQuestion, kor: korQuestion };
+for (const k of KNOW_SUBJECTS) GEN[k] = lv => knowQuestion(k, lv);
 const recent = [];
 
 export function makeQuestion(subj, lv) {
-  if (subj === 'any') subj = pick(['math', 'math', 'eng', 'kor']);
+  if (subj === 'any') subj = pick(['math', 'math', 'eng', 'kor', ...KNOW_SUBJECTS]);
   const gen = GEN[subj] || mathQuestion;
   let q = null;
   for (let tries = 0; tries < 12; tries++) {

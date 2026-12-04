@@ -16,7 +16,12 @@ export const SUBJECTS = [
   { key: 'math', name: '수학', icon: '🔢', color: '#ffd451' },
   { key: 'eng', name: '영어', icon: '🔤', color: '#6fe0b8' },
   { key: 'kor', name: '국어', icon: '📖', color: '#ff8aa8' },
+  { key: 'sci', name: '과학', icon: '🔬', color: '#8fd3f5' },
+  { key: 'hist', name: '역사', icon: '📜', color: '#ffb877' },
+  { key: 'soc', name: '사회', icon: '🌏', color: '#b8e986' },
+  { key: 'gen', name: '상식', icon: '💡', color: '#d7b8ff' },
 ];
+export const SUBJ_KEYS = SUBJECTS.map(s => s.key);
 
 export const RULES = {
   QUIZ_LEN: 10,          // 한 번 공부할 때 문제 수
@@ -28,6 +33,11 @@ export const RULES = {
   RARITY_W: { 1: 60, 2: 28, 3: 10, 4: 2 },
   DUST_DUP: { 1: 5, 2: 10, 3: 25, 4: 60 },
   MAX_CARD_LV: 5, LV_ATK: 2, UPGRADE_COST: lv => lv * 10,
+  MERGE_N: 3,            // 같은 카드 3장 → 2장을 합쳐 Lv+1
+  EVOLVE_LV: 3,          // 진화하려면 Lv3 이상
+  EVOLVE_DUST: { 1: 20, 2: 50 }, // 1→2단계, 2→3단계 별가루
+  GAME_DAILY: 40,        // 미니게임 하루 별사탕 상한
+  GAME_MAX: 8,           // 미니게임 한 판 최대 별사탕
   WIN_CANDY: 5, LOSE_CANDY: 1, WIN_CANDY_DAILY: 3,
   ROUND_TIME: { young: 0, old: 20 }, // 대결 문제 제한 시간(초), 0 = 없음
   ROOM_TTL: 30 * 60 * 1000,

@@ -1,12 +1,13 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
 import * as store from './store.js';
 import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, isYoung, today } from './levels.js';
-import { MONS, MON } from './mons.js';
+import { MONS, MON, GACHA_POOL } from './mons.js';
+import { GAMES, play, rewardFor, stopGame } from './games.js';
 import { makeQuestion } from './quiz/index.js';
 import { renderVisual, fracHTML } from './quiz/visual.js';
 import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js';
 import * as online from './online.js';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa } from './ui.js';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo } from './ui.js';
 
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false };
 let thumbFn = () => '';
@@ -204,12 +205,12 @@ const anyBlocking = () => S.busy || document.querySelector('.sheet.open');
 document.querySelectorAll('#dock [data-go]').forEach(b => (b.onclick = () => {
   if (S.busy) return;
   sfx('tap');
-  ({ study: openStudy, gacha: goGacha, dex: openDex, battle: openBattleMenu, settings: openSettings })[b.dataset.go]();
+  ({ study: openStudy, games: openGames, gacha: goGacha, dex: openDex, battle: openBattleMenu, settings: openSettings })[b.dataset.go]();
 }));
 $('hudMe').onclick = () => { if (!S.busy) openSettings(); };
 
 // ======================= 공부 =======================
-function freshDaily() { if (S.stu.daily.d !== today()) S.stu.daily = { d: today(), math: 0, eng: 0, kor: 0, win: 0 }; }
+function freshDaily() { if (S.stu.daily.d !== today()) S.stu.daily = { d: today(), win: 0, game: 0 }; for (const sj of SUBJECTS) S.stu.daily[sj.key] ||= 0; S.stu.daily.game ||= 0; }
 
 function openStudy() {
   freshDaily();
@@ -224,7 +225,7 @@ function openStudy() {
     list.appendChild(b);
   }
   openSheet('study');
-  if (isYoung(S.stu.level)) speak('무엇을 공부할까요? 수학, 영어, 국어');
+  if (isYoung(S.stu.level)) speak('무엇을 공부할까요? ' + SUBJECTS.map(x => x.name).join(', '));
 }
 
 let QZ = null;
@@ -254,10 +255,14 @@ function renderQuestion(q, ids) {
   $(ids.vis).innerHTML = showVis ? renderVisual(q.visual) : '';
   const ch = $(ids.choices); ch.innerHTML = '';
   ch.className = 'choices' + (q.bigChoices ? ' pics' : '') + (q.choices.some(c => c.length > 9) ? ' long' : '');
+  const sayEach = isYoung(lv) && !q.bigChoices && canSpeak();
   q.choices.forEach((c, i) => {
     const b = document.createElement('button');
-    b.innerHTML = fracHTML(esc(c));
-    b.onclick = () => ids.onAnswer(i, b);
+    b.innerHTML = fracHTML(esc(c)) + (sayEach ? '<span class="say-ch">🔊</span>' : '');
+    b.onclick = e => {
+      if (e.target.closest('.say-ch')) { speak(c, /^[A-Za-z]/.test(c) ? 'en' : 'ko'); return; } // 보기 읽어 주기
+      ids.onAnswer(i, b);
+    };
     ch.appendChild(b);
   });
   const sp = questionSpeech(q, lv);
@@ -336,16 +341,16 @@ function rollMon() {
   const W = RULES.RARITY_W, tot = Object.values(W).reduce((a, b) => a + b, 0);
   let x = Math.random() * tot, r = 1;
   for (const [k, w] of Object.entries(W)) { if ((x -= w) < 0) { r = +k; break; } }
-  const pool = MONS.filter(m => m.r === r);
-  return pool[Math.floor(Math.random() * pool.length)] || MONS[0];
+  const pool = GACHA_POOL.filter(m => m.r === r);
+  return pool[Math.floor(Math.random() * pool.length)] || GACHA_POOL[0];
 }
 
 async function goGacha() {
   if (S.busy) return;
   const s = S.stu;
   if (s.candy < RULES.GACHA_COST) {
-    toast(`별사탕이 ${RULES.GACHA_COST - s.candy}개 더 필요해요 🍬<br>공부하고 모아 와요!`, 2400);
-    if (isYoung(s.level)) speak('별사탕이 모자라요. 공부하러 가요!');
+    toast(`별사탕이 ${RULES.GACHA_COST - s.candy}개 더 필요해요 🍬<br>공부하거나 놀이터에서 모아 와요!`, 2400);
+    if (isYoung(s.level)) speak('별사탕이 모자라요. 공부하거나 놀이를 해요!');
     return setTimeout(openStudy, 900);
   }
   S.busy = true;
@@ -354,7 +359,7 @@ async function goGacha() {
   const had = s.dex[m.id];
   let dustGain = 0;
   if (had) { had.n++; dustGain = RULES.DUST_DUP[m.r]; s.dust += dustGain; }
-  else { s.dex[m.id] = { n: 1, lv: 1 }; if (s.deck.length < 3) s.deck.push(m.id); }
+  else { s.dex[m.id] = { n: 1, lv: 1 }; s.seen[m.id] = 1; if (s.deck.length < 3) s.deck.push(m.id); }
   await save(true); // 새로고침으로 다시 뽑기 막기: 결과 먼저 저장
   refreshHud();
   $('dock').hidden = true; $('homeHint').hidden = true;
@@ -363,63 +368,123 @@ async function goGacha() {
     try { await S.scene.gachaPull(m, m.r); } catch (e) { console.warn(e); }
   }
   $('gachaHint').hidden = true;
-  showReveal(m, !had, dustGain);
+  const d = s.dex[m.id];
+  const mergeTip = had ? (d.n >= RULES.MERGE_N && d.lv < RULES.MAX_CARD_LV ? '<br>🃏 같은 카드 3장! 도감에서 <b>합체 강화</b>할 수 있어요' : `<br>🃏 합체 강화까지 ${d.n}/${RULES.MERGE_N}장`) : '';
+  showReveal({
+    m, tag: !had ? (m.r >= 3 ? `${RARITY[m.r].name}! NEW!` : 'NEW!') : '또 만났다!',
+    text: !had ? `<b>${esc(josa(m.name, '이', '가'))}</b> 친구가 됐어요!<br>${esc(m.desc)}` : `별가루 ✨+${dustGain}${mergeTip}`,
+    say: !had ? `${m.name}! 새 친구예요` : `${m.name}! 또 만났어요`,
+    done: () => { S.scene?.gachaEnd(); if (!had) refreshResidents(); },
+  });
 }
 
-function showReveal(m, isNew, dustGain) {
-  $('rvTag').textContent = isNew ? (m.r >= 3 ? `${RARITY[m.r].name}! NEW!` : 'NEW!') : '또 만났다!';
-  $('rvCard').innerHTML = cardHTML(m.id, S.stu.dex[m.id].lv, { size: 'big', thumb: thumb(m) });
-  $('rvText').innerHTML = isNew ? `<b>${esc(josa(m.name, '이', '가'))}</b> 친구가 됐어요!<br>${esc(m.desc)}` : `이미 있는 친구라 별가루 ✨+${dustGain}<br>도감에서 카드를 강화할 수 있어요`;
+function showReveal({ m, tag, text, say, done }) {
+  $('rvTag').textContent = tag;
+  $('rvCard').innerHTML = cardHTML(m.id, S.stu.dex[m.id]?.lv || 1, { size: 'big', thumb: thumb(m) });
+  $('rvText').innerHTML = text;
   openSheet('reveal'); sfx(m.r >= 3 ? 'win' : 'pop');
-  if (isYoung(S.stu.level)) speak(isNew ? `${m.name}! 새 친구예요` : `${m.name}! 또 만났어요`);
+  if (isYoung(S.stu.level) && say) speak(say);
   $('rvOk').onclick = () => {
     sfx('tap'); closeSheet('reveal');
-    S.scene?.gachaEnd();
+    done?.();
     $('dock').hidden = false; $('homeHint').hidden = !S.scene;
-    if (isNew) refreshResidents();
     refreshHud(); bump('hudDust');
     S.busy = false;
   };
+}
+
+// 카드 그림을 조금씩 나눠 그리기 (100장 도감에서 화면이 멈추지 않게)
+let thumbJob = 0;
+function fillThumbs(root) {
+  const job = ++thumbJob;
+  const imgs = [...root.querySelectorAll('img[data-mid]')];
+  const step = () => {
+    if (job !== thumbJob) return;
+    for (let k = 0; k < 4 && imgs.length; k++) {
+      const im = imgs.shift(); const m = MON[im.dataset.mid];
+      if (m) im.src = thumb(m); im.removeAttribute('data-mid');
+    }
+    if (imgs.length) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 
 // ======================= 도감 =======================
 let dexFilter = 'all';
 function openDex() {
   const f = $('dexFilter'); f.innerHTML = '';
-  for (const [k, label] of [['all', '전체'], ...Object.entries(ELEMENTS).map(([k, e]) => [k, e.icon + ' ' + e.name])]) {
+  for (const [k, label] of [['all', '전체'], ...Object.entries(ELEMENTS).map(([k, e]) => [k, e.icon + ' ' + e.name]), ['legend', '👑 전설']]) {
     const b = document.createElement('button'); b.textContent = label; b.className = dexFilter === k ? 'on' : '';
-    b.onclick = () => { dexFilter = k; openDex(); };
+    b.onclick = () => { sfx('tap'); dexFilter = k; openDex(); };
     f.appendChild(b);
   }
-  const own = S.stu.dex;
-  $('dexCount').textContent = `${Object.keys(own).length}/${MONS.length}`;
+  const own = S.stu.dex, seen = S.stu.seen;
+  $('dexCount').textContent = `${Object.keys(seen).length}/${MONS.length}`;
   const g = $('dexGrid'); g.innerHTML = '';
+  let legendHead = false;
   for (const m of MONS) {
-    if (dexFilter !== 'all' && m.el !== dexFilter) continue;
-    const d = own[m.id];
+    if (dexFilter === 'legend' ? m.r !== 4 : dexFilter !== 'all' && m.el !== dexFilter) continue;
+    if (m.r === 4 && !legendHead) { legendHead = true; g.insertAdjacentHTML('beforeend', '<div class="dex-sec">👑 전설의 몽몽이</div>'); }
+    const d = own[m.id], wasSeen = !!seen[m.id];
     const b = document.createElement('button'); b.className = 'card-btn';
-    b.innerHTML = (d && d.n > 1 ? `<span class="cnt">×${d.n}</span>` : '') + cardHTML(m.id, d?.lv || 1, { size: 'small', unknown: !d, thumb: thumb(m) });
-    b.onclick = () => { sfx('tap'); if (d) openCard(m.id); else toast('아직 못 만난 친구예요. 뽑기로 만나 봐요!'); };
+    b.innerHTML = (d && d.n > 1 ? `<span class="cnt">×${d.n}</span>` : '') + cardHTML(m.id, d?.lv || 1, { size: 'small', unknown: !wasSeen, gone: wasSeen && !d, thumb: 'lazy' });
+    b.onclick = () => {
+      sfx('tap');
+      if (d) return openCard(m.id);
+      if (wasSeen) return toast(`${esc(m.name)}: 진화해서 지금은 다음 모습으로 함께 있어요 🌟`);
+      toast(m.stage >= 2 ? '진화로만 만날 수 있는 친구예요 🌟' : '아직 못 만난 친구예요. 뽑기로 만나 봐요!');
+    };
     g.appendChild(b);
   }
   openSheet('dex');
+  fillThumbs(g);
 }
+
+function lineOf(m) { return MONS.filter(x => x.line === m.line); }
 
 function openCard(id) {
   const m = MON[id], d = S.stu.dex[id], s = S.stu;
+  if (!d) { closeSheet('cardDetail'); return; }
   $('cdCard').innerHTML = cardHTML(id, d.lv, { size: 'big', thumb: thumb(m) });
   $('cdDesc').textContent = m.desc;
-  const cost = RULES.UPGRADE_COST(d.lv), maxed = d.lv >= RULES.MAX_CARD_LV;
-  $('cdInfo').innerHTML = `가진 수 ${d.n}장 · 내 별가루 ✨${s.dust}<br>${ELEMENTS[m.el].beats ? `${ELEMENTS[m.el].icon}${ELEMENTS[m.el].name} 카드는 ${ELEMENTS[ELEMENTS[m.el].beats].icon}${ELEMENTS[ELEMENTS[m.el].beats].name} 카드에게 강해요` : '⭐ 별 카드는 상성이 없어 언제나 공평해요'}`;
-  const up = $('cdUp');
-  up.textContent = maxed ? '최고 레벨!' : `✨${cost} 강화 → Lv${d.lv + 1}`;
+  // 진화 단계 줄
+  const line = lineOf(m);
+  $('cdEvoLine').innerHTML = line.length > 1 ? line.map((x, i) => (i ? '<span class="arrow">➜</span>' : '') +
+    `<div class="ev ${x.id === id ? 'on' : ''} ${s.seen[x.id] ? '' : 'unknown'}"><img src="${thumb(x)}" alt=""><span>${s.seen[x.id] ? esc(x.name) : '???'}</span></div>`).join('') : '';
+  const maxed = d.lv >= RULES.MAX_CARD_LV;
+  // 합체 강화: 같은 카드 3장 → 2장을 합쳐 Lv+1
+  const mg = $('cdMerge');
+  mg.textContent = maxed ? '🃏 최고 레벨' : `🃏 합체 강화 (${Math.min(d.n, RULES.MERGE_N)}/${RULES.MERGE_N}장)`;
+  mg.disabled = maxed || d.n < RULES.MERGE_N;
+  mg.onclick = () => {
+    if (d.n < RULES.MERGE_N || d.lv >= RULES.MAX_CARD_LV) return;
+    d.n -= RULES.MERGE_N - 1; d.lv++; save(true); sfx('win');
+    toast(`🃏 합체! ${esc(m.name)} Lv${d.lv} · 공격력 ${cardAtk(id, d.lv)}`);
+    openCard(id); if ($('dex').classList.contains('open')) openDex();
+  };
+  // 별가루 강화
+  const cost = RULES.UPGRADE_COST(d.lv), up = $('cdUp');
+  up.textContent = maxed ? '✨ 최고 레벨' : `✨${cost} 강화`;
   up.disabled = maxed || s.dust < cost;
   up.onclick = () => {
-    if (s.dust < cost || maxed) return;
+    if (s.dust < cost || d.lv >= RULES.MAX_CARD_LV) return;
     s.dust -= cost; d.lv++; save(true); refreshHud(); sfx('win');
     toast(`${esc(m.name)} Lv${d.lv}! 공격력 ${cardAtk(id, d.lv)}`);
     openCard(id); if ($('dex').classList.contains('open')) openDex();
   };
+  // 진화
+  const ev = $('cdEvo'), evCost = RULES.EVOLVE_DUST[m.stage];
+  ev.hidden = !m.next;
+  let why = '';
+  if (m.next) {
+    const okLv = d.lv >= RULES.EVOLVE_LV, okDust = s.dust >= evCost;
+    ev.textContent = `🌟 진화 (Lv${RULES.EVOLVE_LV} · ✨${evCost})`;
+    ev.disabled = !(okLv && okDust);
+    why = !okLv ? `진화하려면 Lv${RULES.EVOLVE_LV}이 필요해요 (지금 Lv${d.lv})` : !okDust ? `진화하려면 별가루 ✨${evCost}가 필요해요` : '진화할 수 있어요! 🌟';
+    ev.onclick = () => evolve(id);
+  }
+  const el = ELEMENTS[m.el];
+  $('cdInfo').innerHTML = `가진 수 ${d.n}장 · 내 별가루 ✨${s.dust}${why ? '<br>' + why : ''}<br>${el.beats ? `${el.icon}${el.name} 카드는 ${ELEMENTS[el.beats].icon}${ELEMENTS[el.beats].name} 카드에게 강해요` : '⭐ 별 카드는 상성이 없어 언제나 공평해요'}`;
   const inDeck = s.deck.includes(id);
   $('cdDeck').textContent = inDeck ? '덱에서 빼기' : '덱에 넣기';
   $('cdDeck').onclick = () => {
@@ -429,6 +494,91 @@ function openCard(id) {
   };
   openSheet('cardDetail');
 }
+
+async function evolve(id) {
+  const m = MON[id], s = S.stu, d = s.dex[id], nm = MON[m.next];
+  const cost = RULES.EVOLVE_DUST[m.stage];
+  if (!nm || !d || d.lv < RULES.EVOLVE_LV || s.dust < cost || S.busy) return;
+  S.busy = true;
+  s.dust -= cost;
+  d.n -= 1;
+  const gone = d.n <= 0;
+  if (gone) delete s.dex[id];
+  const isNew = !s.dex[nm.id];
+  if (s.dex[nm.id]) s.dex[nm.id].n++; else s.dex[nm.id] = { n: 1, lv: 1 };
+  s.seen[nm.id] = 1;
+  if (gone && s.deck.includes(id)) s.deck = s.deck.map(x => (x === id ? nm.id : x));
+  await save(true);
+  closeSheet('cardDetail'); closeSheet('dex');
+  $('dock').hidden = true; $('homeHint').hidden = true;
+  if (isYoung(s.level)) speak(`어? ${m.name}의 모습이 바뀌고 있어요!`);
+  if (S.scene) { try { await S.scene.evolve(m, nm); } catch (e) { console.warn(e); } }
+  showReveal({
+    m: nm, tag: '진화 성공! 🌟',
+    text: `<b>${esc(josa(m.name, '이', '가'))}</b> <b>${esc(josaRo(nm.name))}</b> 진화했어요!<br>공격력 ${cardAtk(nm.id, 1)}${isNew ? ' · 도감에 새로 등록!' : ''}`,
+    say: `${josaRo(nm.name)} 진화했어요!`,
+    done: () => { S.scene?.evolveEnd(); refreshResidents(); },
+  });
+}
+
+// ======================= 놀이터(미니게임) =======================
+function openGames() {
+  freshDaily();
+  $('gmMax').textContent = RULES.GAME_MAX; $('gmToday').textContent = S.stu.daily.game; $('gmCap').textContent = RULES.GAME_DAILY;
+  const list = $('gmList'); list.innerHTML = '';
+  for (const gm of GAMES) {
+    const b = document.createElement('button');
+    b.style.background = { catch: '#ffd451', memory: '#ff8aa8', whack: '#6fe0b8' }[gm.key];
+    b.innerHTML = `<i>${gm.icon}</i><span>${gm.name}<small>${gm.desc} · ${gm.time}초</small></span>`;
+    b.onclick = () => { sfx('tap'); closeSheet('gameMenu'); startGame(gm); };
+    list.appendChild(b);
+  }
+  openSheet('gameMenu');
+  if (isYoung(S.stu.level)) speak('무슨 놀이를 할까요? ' + GAMES.map(g => g.name).join(', '));
+}
+
+function gameMons() {
+  const own = ownedIds().map(id => MON[id]);
+  const extra = GACHA_POOL.filter(m => m.r <= 2 && !S.stu.dex[m.id]).sort(() => Math.random() - 0.5);
+  return [...own.sort(() => Math.random() - 0.5), ...extra].slice(0, Math.max(8, Math.min(own.length, 12)));
+}
+
+function startGame(gm) {
+  S.busy = true;
+  S.scene?.pause(true);
+  $('gpTitle').textContent = `${gm.icon} ${gm.name}`;
+  $('gpIcon').textContent = gm.icon; $('gpDesc').textContent = gm.desc;
+  $('gpTime').textContent = gm.time; $('gpScore').textContent = 0;
+  $('gpArea').innerHTML = '';
+  $('gpReady').hidden = false;
+  $('gpStart').textContent = '시작!';
+  openSheet('gamePlay');
+  if (isYoung(S.stu.level)) speak(gm.desc);
+  $('gpStart').onclick = async () => {
+    sfx('pop');
+    $('gpReady').hidden = true;
+    const hud = { time: t => ($('gpTime').textContent = t), score: v => ($('gpScore').textContent = v) };
+    const result = await play(gm.key, $('gpArea'), { mons: gameMons(), thumb, sfx, young: isYoung(S.stu.level) }, hud);
+    if (!$('gamePlay').classList.contains('open')) return; // 중간에 나감
+    freshDaily();
+    const reward = rewardFor(gm.key, result);
+    const gain = Math.max(0, Math.min(reward, RULES.GAME_DAILY - S.stu.daily.game));
+    S.stu.daily.game += gain; S.stu.candy += gain;
+    save(true); refreshHud(); if (gain) bump('hudCandy');
+    sfx(gain ? 'win' : 'pop');
+    const score = gm.key === 'memory' ? `짝 ${result.pairs}개${result.cleared ? ' (모두 찾았어요!)' : ''}` : `점수 ${result.score}점`;
+    $('gpIcon').textContent = gain >= 6 ? '🏆' : gain ? '🎉' : '💪';
+    $('gpDesc').innerHTML = `${score}<br>별사탕 <b>+${gain}</b>🍬` + (gain < reward ? '<br><small>오늘 놀이 별사탕을 다 모았어요. 내일 또 만나요!</small>' : '');
+    $('gpStart').textContent = '한 번 더!';
+    $('gpReady').hidden = false;
+    if (isYoung(S.stu.level)) speak(`별사탕 ${gain}개!`);
+  };
+}
+$('gpQuit').onclick = () => {
+  stopGame(); sfx('tap');
+  closeSheet('gamePlay'); $('gpArea').innerHTML = '';
+  S.scene?.pause(false); S.busy = false;
+};
 
 // ======================= 대결 메뉴 =======================
 function openBattleMenu() {
@@ -453,7 +603,7 @@ function renderDeckUI() {
   if (!ids.length) pick.innerHTML = '<p class="small">아직 카드가 없어요. 뽑기를 먼저 해요! (컴퓨터 대결은 연습 카드로 할 수 있어요)</p>';
   for (const id of ids) {
     const b = document.createElement('button'); b.className = 'card-btn';
-    b.innerHTML = cardHTML(id, s.dex[id].lv, { size: 'small', thumb: thumb(MON[id]) });
+    b.innerHTML = cardHTML(id, s.dex[id].lv, { size: 'small', thumb: 'lazy' });
     if (s.deck.includes(id)) b.firstElementChild.classList.add('sel');
     b.onclick = () => {
       sfx('tap');
@@ -463,6 +613,7 @@ function renderDeckUI() {
     };
     pick.appendChild(b);
   }
+  fillThumbs(pick);
 }
 function myDeck() {
   const d = S.stu.deck.filter(id => S.stu.dex[id]).map(id => ({ id, lv: S.stu.dex[id].lv }));
