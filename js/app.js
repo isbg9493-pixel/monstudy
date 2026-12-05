@@ -937,7 +937,7 @@ $('vgExit').onclick = () => {
 $('vgMine').onclick = () => { sfx('tap'); VG.visiting = null; VG.sel = null; showTown(myTown(), ownedIds().map(id => MON[id])); };
 $('vgFriends').onclick = async () => {
   sfx('tap');
-  const all = await store.getAllStudents(S.code);
+  const all = await store.getTowns(S.code);
   const list = $('frList'); list.innerHTML = '';
   const rows = Object.entries(all).filter(([no]) => +no !== +S.no).sort((a, b) => a[0] - b[0]);
   if (!rows.length) list.innerHTML = '<p class="small">아직 마을을 가진 친구가 없어요.</p>';

@@ -88,7 +88,31 @@ export async function checkTeacher(code, pin) {
 }
 
 // 번호 → {name, level} 목록 (로그인 화면용)
+// 온라인에서는 학생 전체(배움 숲 기록 포함, 1명당 ~100KB)를 받지 않고 필요한 칸만 조금씩 받는다
+const MAX_NO = 40;
+async function pickFields(code, fields, nos) {
+  nos = nos || Array.from({ length: MAX_NO }, (_, i) => i + 1);
+  const names = await Promise.all(nos.map(n => fb.api.get(R(`classes/${code}/students/${n}/name`)).catch(() => null)));
+  const have = nos.filter((n, i) => names[i]?.exists());
+  const rows = await Promise.all(have.map(n => Promise.all(fields.map(f => fb.api.get(R(`classes/${code}/students/${n}/${f}`)).then(x => x.val()).catch(() => null)))));
+  const out = {};
+  have.forEach((n, i) => { out[n] = { name: names[nos.indexOf(n)].val() }; fields.forEach((f, k) => { out[n][f] = rows[i][k]; }); });
+  return out;
+}
+
+// 친구 마을 구경용: 이름·마을·도감만
+export async function getTowns(code) {
+  if (!isOnline()) return getAllStudents(code);
+  return pickFields(code, ['town', 'dex', 'level']);
+}
+
 export async function getRoster(code) {
+  if (isOnline()) {
+    const all = await pickFields(code, ['level', 'pinHash']);
+    const out = {};
+    for (const [no, s] of Object.entries(all)) out[no] = { name: s.name, level: s.level, reset: !s.pinHash };
+    return out;
+  }
   const all = await getAllStudents(code);
   const out = {};
   for (const [no, s] of Object.entries(all || {})) out[no] = { name: s.name, level: s.level, reset: !s.pinHash };
