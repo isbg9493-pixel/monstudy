@@ -8,7 +8,7 @@
 - 3D: Three.js 0.170 (jsDelivr importmap), 물리: Rapier3D compat 0.14 (뽑기 기계 안 캡슐만)
 - 애니메이션: GSAP 3.12
 - 서버: Firebase (익명 로그인 + Realtime Database). `js/config.js`가 비어 있으면 **로컬 모드**(localStorage)로 동작, 온라인 대결만 꺼짐
-- 음성: Web Speech API (4~7세 단계는 문제를 자동으로 읽어 줌)
+- 음성: 자연 음성 서버(Apps Script → Google Cloud TTS Chirp 3 HD, config.js TTS.url) 우선, 없으면 Web Speech API (4~7세 단계는 문제를 자동으로 읽어 줌)
 
 ## 2. 파일 구조 (역할별)
 ```
@@ -37,6 +37,7 @@ js/three/decor.js     섬 꾸미기 (하늘 돔, 해·달, 무지개, 풍차, �
 js/three/scene.js     렌더러, 섬(홈), 뽑기 기계(물리), 진화 연출, 대결 무대
 js/battle.js          대결 규칙 엔진 (순수 함수) + AI
 js/online.js          온라인 방 만들기/참가/진행 (RTDB)
+js/voice.js           목소리: 자연 음성(tools/tts-proxy.gs, Chirp 3 HD 한·영) → 실패 시 기기 음성(가장 자연스러운 목소리 자동 선택), IndexedDB 저장
 js/ui.js              공용 UI (토스트, 시트 열기/닫기, 카드 DOM, 숫자패드)
 js/app.js             상태 흐름 · 화면 연결 (진입점)
 database.rules.json   RTDB 보안 규칙
@@ -131,6 +132,8 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - [x] 같은 문제 연속 방지 (최근 출제 키 기록)
 - [x] 보기 중복 방지, 정답 위치 무작위
 - [x] 음성 미지원 기기 → 듣기 버튼 숨김
+- [x] 음성: 문제 화면이 뜰 때 읽을 문장을 미리 받아 둠(prefetch), 3.5초 안에 못 받으면 기기 음성, 서버 하루 한도 넘으면 기기 음성
+- [x] 기기 음성 끊김 방지: 취소 직후 80ms 늦춰 말하기, 말 객체 참조 붙잡기, 첫 터치에서 소리 잠금 풀기
 - [x] 저장 실패 → 로컬에 먼저 쓰고 서버는 비동기 동기화
 - [x] 첫 버전 카드 id(f6, s6 등) → OLD_ID 표로 자동 이전 (normalize)
 - [x] 진화로 카드가 0장 → dex에서 빠지지만 seen에 남아 도감 '진화함' 표시, 덱의 그 카드는 진화형으로 교체

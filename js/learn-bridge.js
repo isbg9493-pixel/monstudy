@@ -1,6 +1,7 @@
 // 배움 숲 ↔ 몽몽 카드섬 연결 — Apps Script(Code.gs)의 학습 기록 API를 브라우저에서 그대로 흉내 낸다
 // 기록 위치: 온라인 /classes/{반}/students/{번호}/learn, 로컬 localStorage 'mm.learn.{반}.{번호}'
 import * as store from './store.js';
+import * as V from './voice.js';
 
 const qs = new URLSearchParams(location.search);
 const CODE = store.cleanCode(qs.get('code') || '');
@@ -88,7 +89,7 @@ function rewardOf(p) {
 
 const S = (v, n) => String(v ?? '').slice(0, n);
 const API = {
-  async apiInit() { return { learners: [{ name: STU.name, stickers: LD.stickers || 0 }], tts: false }; },
+  async apiInit() { return { learners: [{ name: STU.name, stickers: LD.stickers || 0 }], tts: V.hasCloud() }; },
   async apiAddLearner() { throw new Error('이름은 섬에서 정해요.'); },
   async apiGetState() { return getState(); },
   async apiSaveSession(p) {
@@ -116,9 +117,23 @@ const API = {
       days[d].n++; if (r.ok) days[d].ok++; if (r.m === '진단') days[d].diag++;
     }
     const daily = Object.keys(days).sort().reverse().slice(0, 14).map(k => days[k]);
-    return { state, errors, daily, tts: { enabled: false, voice: '', voices: [] }, usage: null };
+    return { state, errors, daily, tts: { enabled: V.hasCloud(), voice: V.getVoice(), voices: V.VOICES }, usage: null };
   },
-  async apiTts() { throw new Error('기기 음성을 써요'); },
+  async apiTts(texts) { return V.synthKo(texts); },
+  async apiSetVoice(pin, short) {
+    if (STU.pinHash !== await store.hash(`${CODE}|${NO}|${pin}`)) throw new Error('비밀 숫자가 맞지 않아요.');
+    if (!V.VOICES.includes(short)) throw new Error('없는 목소리예요.');
+    V.setVoice(short); return short;
+  },
+  async apiTtsPreview(pin, short) {
+    if (!V.hasCloud()) throw new Error('자연 음성 서버가 연결되지 않았어요.');
+    const old = V.getVoice(); V.setVoice(short);
+    const text = '안녕! 나랑 같이 글자 놀이 할까? 사과가 세 개 있어요.';
+    const r = await V.synthKo([text]);
+    V.setVoice(old);
+    if (!r.audio[text]) throw new Error('음성을 만들지 못했어요.');
+    return r.audio[text];
+  },
 };
 
 // ---------- 몽몽 짝꿍 (섬에서 받은 카드 그림 + 별사탕) ----------

@@ -7,7 +7,8 @@ import { makeQuestion } from './quiz/index.js';
 import { renderVisual, fracHTML } from './quiz/visual.js';
 import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js';
 import * as online from './online.js';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo } from './ui.js';
+import * as Voice from './voice.js';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js';
 
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false };
 let thumbFn = () => '';
@@ -268,6 +269,11 @@ function renderQuestion(q, ids) {
   });
   const sp = questionSpeech(q, lv);
   if (ids.say) { $(ids.say).hidden = !canSpeak() || !sp.length; $(ids.say).onclick = () => speak(sp); }
+  // 자연 음성 미리 받기: 문제·정답 뒤 읽기·해설·(유아) 보기
+  const pre = [...sp];
+  if (q.sayAfter) pre.push([q.sayAfter, q.lang || 'ko']);
+  if (isYoung(lv)) { pre.push(['아쉬워요. ' + (q.explain || ''), 'ko'], ['정답이에요!', 'ko']); if (!q.bigChoices) q.choices.forEach(c => pre.push([c, /^[A-Za-z]/.test(c) ? 'en' : 'ko'])); }
+  prefetchSpeech(pre);
   if (sp.length && (isYoung(lv) || q.say)) setTimeout(() => speak(sp), 250);
   return showVis;
 }
@@ -320,7 +326,7 @@ function quizAnswer(i, btn) {
   if (ok) QZ.auto = setTimeout(() => { if (!$('qzFeed').hidden && QZ) nextQuestion(); }, young ? 2200 : 1500);
 }
 $('qzNext').onclick = () => { sfx('tap'); clearTimeout(QZ?.auto); nextQuestion(); };
-$('qzQuit').onclick = () => { clearTimeout(QZ?.auto); closeSheet('quiz'); save(true); QZ = null; try { speechSynthesis.cancel(); } catch {} };
+$('qzQuit').onclick = () => { clearTimeout(QZ?.auto); closeSheet('quiz'); save(true); QZ = null; stopSpeech(); };
 
 function endQuiz() {
   closeSheet('quiz');
@@ -1069,6 +1075,11 @@ function buildHouseAt(i, k) {
 function openSettings() {
   const s = S.stu;
   $('setSound').textContent = getSound() ? '켜짐 🔊' : '꺼짐 🔇';
+  const vs = $('setVoice'), cloud = Voice.hasCloud();
+  const VN = { Aoede: '하늘 (밝은 여자)', Kore: '나래 (또렷한 여자)', Leda: '이슬 (차분한 여자)', Zephyr: '바람 (상냥한 여자)', Despina: '보라 (부드러운 여자)', Puck: '하준 (명랑한 남자)', Charon: '도윤 (차분한 남자)', Fenrir: '지호 (힘찬 남자)' };
+  vs.innerHTML = Voice.VOICES.map(v => `<option value="${v}" ${v === Voice.getVoice() ? 'selected' : ''}>${VN[v] || v}</option>`).join('');
+  vs.disabled = !cloud;
+  $('setVoiceNote').textContent = cloud ? '자연스러운 목소리(AI 음성)를 쓰고 있어요. 한 번 들은 말은 기기에 저장돼서 다음엔 바로 나와요.' : '지금은 기기 기본 목소리예요. 자연 음성 서버를 연결하면 훨씬 자연스러워져요 (setup.html 안내).';
   $('setLv').textContent = LEVELS[s.level].name;
   $('setLvGrid').hidden = true;
   const tot = k => s.stats[k].c + s.stats[k].w;
@@ -1076,6 +1087,8 @@ function openSettings() {
   $('setMode').textContent = S.online ? `온라인 (${S.code} ${S.no}번)` : `로컬 (${S.code} ${S.no}번, 이 기기에만)`;
   openSheet('settings');
 }
+$('setVoice').onchange = e => { Voice.setVoice(e.target.value); speak([['안녕! 나는 몽몽이야. 같이 공부하자!', 'ko'], ['Hello, nice to meet you!', 'en']]); };
+$('setVoiceTry').onclick = () => speak([['안녕! 나는 몽몽이야. 같이 공부하자!', 'ko'], ['Hello, nice to meet you!', 'en']]);
 $('setSound').onclick = () => { setSound(!getSound()); store.remember.set('sound', getSound()); openSettings(); sfx('tap'); };
 $('setLvBtn').onclick = () => {
   const g = $('setLvGrid'); g.hidden = !g.hidden;

@@ -54,6 +54,21 @@
   </div>
 
   <div class="box">
+    <h2>🔊 자연스러운 목소리 연결 (선택, 약 5분)</h2>
+    <p class="small">연결하지 않으면 아이패드 기본 목소리로 읽어요. 연결하면 Google AI 목소리(Chirp 3 HD)로 한국어·영어를 자연스럽게 읽고, 배움 숲도 같은 목소리를 써요.
+      API 키는 Apps Script 안에만 두기 때문에 앱 주소에는 드러나지 않아요.</p>
+    <ol>
+      <li><a href="https://script.google.com" target="_blank" rel="noopener">script.google.com</a> → <b>새 프로젝트</b> (이름 예: 몽몽 음성)</li>
+      <li>저장소의 <a href="https://github.com/isbg9493-pixel/monstudy/blob/main/tools/tts-proxy.gs" target="_blank" rel="noopener"><code>tools/tts-proxy.gs</code></a> 내용을 <code>Code.gs</code>에 통째로 붙여 넣고 저장</li>
+      <li><b>프로젝트 설정(톱니) → 스크립트 속성</b>에 <code>TTS_API_KEY</code> = Google Cloud Text-to-Speech API 키 (배움마을에서 쓰던 키)<br>
+        선택: <code>MM_TOKEN</code> = 아무 영문·숫자, <code>DAILY_LIMIT</code> = 하루 최대 글자 수 (기본 30000)</li>
+      <li>편집기 위쪽에서 <b>setup</b> 함수를 골라 ▶ 실행 → 권한 허용</li>
+      <li><b>배포 → 새 배포 → 웹 앱</b> · 실행: <b>나</b> · 액세스: <b>모든 사용자</b> → 나온 주소(<code>…/exec</code>)를 <code>js/config.js</code>의 <code>TTS.url</code>에 넣기 (MM_TOKEN을 정했다면 <code>TTS.token</code>에도)</li>
+    </ol>
+    <p class="small">같은 문장은 한 번만 만들어 서버와 기기에 저장해 다시 쓰고, 하루 한도를 넘으면 그날은 기본 목소리로 바뀌어요. 매달 100만 글자까지 무료예요.</p>
+  </div>
+
+  <div class="box">
     <h2>우리 반(우리 집) 만들기</h2>
     <p class="small">반 코드는 학생들이 처음에 넣는 코드예요. 영어 대문자와 숫자 2~12자 (예: HANRYEO51, KIMHOME).</p>
     <div class="f">

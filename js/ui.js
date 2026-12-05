@@ -2,6 +2,7 @@
 import { MON } from './mons.js';
 import { ELEMENTS, RARITY } from './levels.js';
 import { cardAtk } from './battle.js';
+import * as V from './voice.js';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,7 +32,7 @@ export function toast(msg, ms = 1800) {
 
 // ---------- 소리 ----------
 let soundOn = true, actx = null;
-export const setSound = v => { soundOn = v; if (!v) try { speechSynthesis.cancel(); } catch {} };
+export const setSound = v => { soundOn = v; V.setVoiceSound(v); };
 export const getSound = () => soundOn;
 function ctx() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch { actx = null; } }
@@ -54,26 +55,14 @@ export function sfx(name) {
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + d + 0.02); t += d * 0.9;
   }
 }
-export const canSpeak = () => 'speechSynthesis' in window;
-let voices = [];
-if (canSpeak()) { const lv = () => { voices = speechSynthesis.getVoices(); }; lv(); speechSynthesis.onvoiceschanged = lv; }
-// speak('안녕') 또는 speak([['고양이를 골라요','ko'],['cat','en']]) — 이어서 읽기
+export const canSpeak = () => 'speechSynthesis' in window || V.hasCloud();
+// speak('안녕') 또는 speak([['고양이를 골라요','ko'],['cat','en']]) — 이어서 읽기 (자연 음성 → 기기 음성)
 export function speak(text, lang = 'ko') {
-  if (!soundOn || !canSpeak() || !text) return;
-  const list = Array.isArray(text) ? text : [[text, lang]];
-  try {
-    speechSynthesis.cancel();
-    for (const [t, l] of list) {
-      if (!t) continue;
-      const u = new SpeechSynthesisUtterance(String(t).replace(/___/g, '빈칸').replace(/□/g, '네모').replace(/(\d+)\/(\d+)/g, '$2분의 $1').replace(/×/g, ' 곱하기 ').replace(/÷/g, ' 나누기 ').replace(/−/g, ' 빼기 '));
-      u.lang = l === 'en' ? 'en-US' : 'ko-KR';
-      const v = voices.find(v => v.lang?.startsWith(l === 'en' ? 'en' : 'ko'));
-      if (v) u.voice = v;
-      u.rate = l === 'en' ? 0.8 : 0.95;
-      speechSynthesis.speak(u);
-    }
-  } catch {}
+  if (!soundOn || !text) return;
+  V.speak(Array.isArray(text) ? text : [[text, lang]]);
 }
+export const prefetchSpeech = list => V.prefetch(list);
+export const stopSpeech = () => V.stop();
 
 // ---------- 카드 ----------
 export function cardHTML(id, lv = 1, { size = '', unknown = false, gone = false, thumb = '' } = {}) {
