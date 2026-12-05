@@ -156,7 +156,7 @@ export async function speak(list) {
     if (hasCloud() && !mem.has(k)) {
       const fromDb = await dbGet(k);
       if (fromDb) remember(k, fromDb);
-      else if (pend.has(k)) await Promise.race([pend.get(k), new Promise(r => setTimeout(r, 3500))]);
+      else if (pend.has(k)) await Promise.race([pend.get(k), new Promise(r => setTimeout(r, 6000))]);
       if (my !== token) return;
     }
     const b64 = mem.get(k);

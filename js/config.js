@@ -13,7 +13,7 @@ export const FIREBASE_CONFIG = {
 // 자연 음성 서버 (tools/tts-proxy.gs 를 Apps Script 웹 앱으로 배포한 주소)
 // url이 비어 있으면 기기 기본 음성을 써요
 export const TTS = {
-  url: '',
+  url: 'https://script.google.com/macros/s/AKfycbytp5sszV9MxNayO14WMPxu4yiV89akNn2IWsiuU2KeOTAkjA6cHXzp-eyTruJimePT/exec',
   token: '',
   voice: 'Aoede',
 };
