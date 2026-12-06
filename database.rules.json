@@ -16,6 +16,31 @@
             ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
             ".validate": "$no.matches(/^[0-9]{1,2}$/) && (!newData.exists() || (newData.hasChildren(['name','level','candy']) && newData.child('name').isString() && newData.child('name').val().length <= 10 && newData.child('level').isNumber() && newData.child('candy').isNumber() && newData.child('candy').val() >= 0 && newData.child('candy').val() < 100000))"
           }
+        },
+        "link": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
+          "hub": {
+            ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^[A-Za-z0-9_-]+\\.[a-z0-9-]+\\.[a-z0-9-]+$/)"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "wonri": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
+          "all": {
+            ".validate": "newData.isBoolean()"
+          },
+          "ok": {
+            "$id": {
+              ".validate": "$id.matches(/^[a-z0-9-]{3,40}$/) && newData.val() === true"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },

@@ -8,9 +8,13 @@ import { renderVisual, fracHTML } from './quiz/visual.js';
 import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js';
 import * as online from './online.js';
 import * as Voice from './voice.js';
+import { initWonri, openWonri } from './wonri.js';
+import { loadBankClient } from './engine.js';
+import { HUB_DEFAULT } from './config.js';
 import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js';
 
-const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false };
+// hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
+const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
 let thumbFn = () => '';
 const thumb = m => thumbFn(m);
 
@@ -42,7 +46,7 @@ async function boot() {
 }
 
 // ======================= 로그인 =======================
-const lgSteps = ['lgClass', 'lgNum', 'lgNew', 'lgPin'];
+const lgSteps = ['lgClass', 'lgNum', 'lgNew', 'lgPin', 'lgResume'];
 const lgShow = id => lgSteps.forEach(s => ($(s).hidden = s !== id));
 let LG = { roster: {}, no: null, name: '', level: 3, pin: '', pin1: '', mode: 'enter', fails: 0, lockUntil: 0 };
 
@@ -65,7 +69,19 @@ async function lgEnterClass() {
     const meta = await store.getClassMeta(code);
     if (!meta) { toast('없는 반 코드예요.<br>선생님께 코드를 물어봐요!', 2600); return; }
     S.code = code; store.remember.set('code', code);
-    $('lgClassName').textContent = meta.name || code;
+    // MKL 허브로 연결된 반이면 학급 명단·학급 비밀번호(체크보드와 같은 것)로 들어온다
+    await connectHub(code);
+    if (S.hub) {
+      LG.roster = {};
+      for (const x of await S.hub.roster()) LG.roster[x.no] = { name: x.name, sid: x.sid };
+      $('lgNumLead').innerHTML = `<b>${esc(meta.name || code)}</b> · 내 이름을 골라요 <small>(체크보드 비밀번호로 들어가요)</small>`;
+      const sid = await S.hub.resume();
+      const me = sid && Object.entries(LG.roster).find(([, r]) => r.sid === sid);
+      renderNumGrid();
+      if (me) { LG.no = +me[0]; LG.sid = sid; $('lgResName').textContent = `${me[0]}번 ${me[1].name}`; return lgShow('lgResume'); }
+      return lgShow('lgNum');
+    }
+    $('lgNumLead').innerHTML = `<b>${esc(meta.name || code)}</b> · 내 번호를 골라요`;
     LG.roster = await store.getRoster(code);
     renderNumGrid();
     lgShow('lgNum');
@@ -74,7 +90,38 @@ async function lgEnterClass() {
   } finally { $('lgCodeGo').disabled = false; }
 }
 
+// 허브 연결: 그 반에 연결 코드가 있으면 classcheck 를 두 번째 Firebase 앱으로 연다. 실패하면 예전 방식(섬 비밀 숫자)
+async function connectHub(code) {
+  if (S.hub) { S.hub.stop(); S.hub = null; }
+  S.sid = null;
+  if (!S.online) return;
+  const link = await store.getLink(code).catch(() => '');
+  if (!link) return;
+  const btn = $('lgCodeGo'), old = btn.textContent;
+  btn.textContent = '학급 연결 중…';
+  try {
+    const B = await loadBankClient();
+    S.hub = await B.connectHub(link);
+    S.hubLib = B;
+  } catch (e) {
+    console.warn('[hub] 연결 실패 → 섬 비밀 숫자로', e);
+    S.hub = null;
+    toast('학급(MKL) 연결이 안 돼요.<br>오늘은 섬 비밀 숫자로 들어가요', 3000);
+  } finally { btn.textContent = old; }
+}
+
 function renderNumGrid() {
+  if (S.hub) { // 허브 명단에 있는 친구만 (이름 단추)
+    const g = $('lgGrid'); g.innerHTML = '';
+    for (const [n, r] of Object.entries(LG.roster).sort((a, b) => a[0] - b[0])) {
+      const b = document.createElement('button');
+      b.className = 'has'; b.innerHTML = `${n}<small>${esc(r.name)}</small>`;
+      b.onclick = () => { sfx('tap'); lgPickNo(+n); };
+      g.appendChild(b);
+    }
+    if (!g.children.length) g.innerHTML = '<p class="small">아직 학급 명단이 없어요. 선생님께 말씀드려요.</p>';
+    return;
+  }
   const nos = Object.keys(LG.roster).map(Number);
   const max = Math.min(40, Math.max(30, ...nos.map(n => n + 3), 0));
   const g = $('lgGrid'); g.innerHTML = '';
@@ -88,11 +135,17 @@ function renderNumGrid() {
   }
 }
 
-function lgPickNo(n) {
+async function lgPickNo(n) {
   LG.no = n;
+  if (S.hub) {
+    const r = LG.roster[n]; LG.sid = r.sid;
+    const has = await S.hub.hasPin(r.sid);
+    LG.mode = has ? 'hub' : 'hubNew1';
+    return startPin(has ? `${n}번 ${esc(r.name)}, 학급 비밀번호 4자리` : `${n}번 ${esc(r.name)}, 처음이네요! 🎉<br>학급 비밀번호 4자리를 정해요<br><small>체크보드에서도 이 숫자로 들어가요</small>`);
+  }
   if (LG.roster[n]) { LG.mode = 'enter'; startPin(`${n}번 ${esc(LG.roster[n].name)}, ` + (LG.roster[n].reset ? '<b>새</b> 비밀 숫자 4개를 정해요' : '비밀 숫자 4개')); }
   else {
-    $('lgNewNo').textContent = n; $('lgName').value = ''; LG.level = 3;
+    $('lgNewNo').textContent = n; $('lgName').value = ''; $('lgName').disabled = false; LG.level = 3;
     renderLvGrid($('lgLevels'), LG.level, lv => (LG.level = lv));
     lgShow('lgNew');
   }
@@ -126,6 +179,29 @@ numpad($('lgPad'), {
 
 async function pinDone() {
   const pin = LG.pin;
+  // ---- 허브(학급 비밀번호) ----
+  if (LG.mode === 'hubNew1') {
+    if (S.hubLib.isEasyPin(pin)) { pinShake(); return startPin('1111, 1234처럼 쉬운 숫자는 안 돼요.<br>다른 숫자 4개를 정해요'); }
+    LG.pin1 = pin; LG.mode = 'hubNew2'; return startPin('한 번 더 똑같이 눌러요');
+  }
+  if (LG.mode === 'hubNew2') {
+    if (pin !== LG.pin1) { pinShake(); LG.mode = 'hubNew1'; return startPin('달라요! 비밀번호 4자리를 다시 정해요'); }
+    const r = await S.hub.createPin(LG.sid, pin);
+    if (r !== true) { LG.mode = 'hub'; toast('이미 비밀번호가 정해져 있어요'); return startPin(`${LG.no}번 ${esc(LG.roster[LG.no].name)}, 학급 비밀번호 4자리`); }
+    sfx('win'); toast('비밀번호를 정했어요! 꼭 기억해요 🔑', 2400);
+    return hubEnter();
+  }
+  if (LG.mode === 'hub') {
+    if (Date.now() < LG.lockUntil) { LG.pin = ''; drawPin(); return toast('잠깐 쉬었다가 다시 해요 ⏳'); }
+    if (!(await S.hub.login(LG.sid, pin))) {
+      LG.fails++; pinShake(); LG.pin = ''; drawPin();
+      if (LG.fails >= 5) { LG.lockUntil = Date.now() + 30000; LG.fails = 0; toast('5번 틀렸어요. 30초 뒤에 다시 해요.<br>잊었으면 선생님께!', 3000); }
+      return;
+    }
+    LG.fails = 0;
+    return hubEnter();
+  }
+  // ---- 예전 방식(섬 비밀 숫자) ----
   if (LG.mode === 'create1') { LG.pin1 = pin; LG.mode = 'create2'; return startPin('한 번 더 똑같이 눌러요'); }
   if (LG.mode === 'create2') {
     if (pin !== LG.pin1) { pinShake(); LG.mode = 'create1'; return startPin('달라요! 비밀 숫자 4개를 다시 만들어요'); }
@@ -159,7 +235,34 @@ $('lgCodeGo').onclick = () => { sfx('tap'); lgEnterClass(); };
 $('lgCode').addEventListener('keydown', e => { if (e.key === 'Enter') lgEnterClass(); });
 $('lgBack1').onclick = () => lgShow('lgClass');
 document.querySelectorAll('[data-back]').forEach(b => (b.onclick = () => { sfx('tap'); lgShow(b.dataset.back); }));
-$('lgNewGo').onclick = () => {
+// 허브 로그인 성공 → 섬 기록(번호 = 허브 번호)을 불러오거나, 처음이면 단계만 골라 새로 만든다
+async function hubEnter() {
+  S.sid = LG.sid;
+  const name = String(LG.roster[LG.no]?.name || '친구').slice(0, 10);
+  let stu = null;
+  try { stu = await store.loadStudent(S.code, LG.no); } catch (e) { console.error(e); }
+  if (stu) {
+    if (stu.name !== name) { stu.name = name; store.saveStudent(S.code, LG.no, stu, true); }
+    return enterGame(LG.no, stu, false);
+  }
+  LG.mode = 'hubCreate'; LG.name = name; LG.level = 3;
+  $('lgNewNo').textContent = LG.no; $('lgName').value = name; $('lgName').disabled = true;
+  renderLvGrid($('lgLevels'), LG.level, lv => (LG.level = lv));
+  lgShow('lgNew');
+}
+$('lgResGo').onclick = async () => { sfx('tap'); $('lgResGo').disabled = true; try { await hubEnter(); } finally { $('lgResGo').disabled = false; } };
+$('lgResOther').onclick = async () => { sfx('tap'); await S.hub?.logout(); S.sid = null; lgShow('lgNum'); };
+
+$('lgNewGo').onclick = async () => {
+  if (LG.mode === 'hubCreate') {
+    try {
+      const stu = store.newStudent(LG.name, LG.level, '');
+      await store.saveStudent(S.code, LG.no, stu, true);
+      $('lgName').disabled = false;
+      enterGame(LG.no, stu, true);
+    } catch (e) { console.error(e); toast('저장이 안 됐어요. 다시 해 봐요'); }
+    return;
+  }
   const name = $('lgName').value.trim().replace(/[<>]/g, '').slice(0, 8);
   if (!name) return toast('이름을 써 주세요');
   LG.name = name; LG.mode = 'create1';
@@ -169,6 +272,7 @@ $('lgNewGo').onclick = () => {
 // ======================= 게임 입장 =======================
 function enterGame(no, stu, isNew) {
   S.no = no; S.stu = stu;
+  if (S.hub && S.sid) { S.hub.start(S.sid).then(refreshHud); S.hubOff?.(); S.hubOff = S.hub.onChange(refreshHud); }
   if (!Object.keys(stu.dex).length && stu.candy < RULES.GACHA_COST) { stu.candy = RULES.GACHA_COST; } // 카드가 하나도 없으면 첫 뽑기 보장
   closeSheet('login');
   $('hud').hidden = $('dock').hidden = false;
@@ -187,7 +291,16 @@ function refreshHud() {
   $('hudLv').textContent = LEVELS[s.level].short;
   $('hudCandy').textContent = s.candy;
   $('hudDust').textContent = s.dust;
+  const on = !!(S.hub && S.sid);
+  $('hudMklPill').hidden = !on;
+  if (on) $('hudMkl').textContent = S.hub.balance();
 }
+$('hudMklPill').onclick = () => {
+  if (!S.hub?.sid) return;
+  sfx('tap');
+  const h = S.hub;
+  toast(`💰 내 MKL <b>${h.balance()}</b><br><small>오늘 원리 원정 ${h.today('wonri')}/${h.cap('wonri')} · 상점은 체크보드 💰 MKL 탭에서</small>`, 3200);
+};
 function ownedIds() { return MONS.filter(m => S.stu.dex[m.id]).map(m => m.id); }
 function refreshResidents() {
   if (!S.scene) return;
@@ -890,6 +1003,17 @@ function closeLearn() {
   refreshHud();
 }
 $('openLearn').onclick = () => { sfx('tap'); openLearn(); };
+
+// ======================= 🧭 원리 원정 =======================
+initWonri({
+  stu: () => S.stu,
+  save: now => save(now),
+  refreshHud,
+  sidKey: () => S.sid || `${S.code}-${S.no}`,
+  hub: () => (S.hub && S.sid ? S.hub : null),
+  cfg: () => store.getWonriCfg(S.code),
+});
+$('openWonri').onclick = () => { sfx('tap'); closeSheet('study'); openWonri(); };
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.src !== 'mm-learn' || !S.stu) return;
   if (e.data.type === 'close') closeLearn();
@@ -1084,7 +1208,7 @@ function openSettings() {
   $('setLvGrid').hidden = true;
   const tot = k => s.stats[k].c + s.stats[k].w;
   $('setStats').textContent = SUBJECTS.map(sj => `${sj.icon}${s.stats[sj.key].c}/${tot(sj.key)}`).join(' · ') + ` · 대결 ${s.wins}승 ${s.losses}패`;
-  $('setMode').textContent = S.online ? `온라인 (${S.code} ${S.no}번)` : `로컬 (${S.code} ${S.no}번, 이 기기에만)`;
+  $('setMode').textContent = (S.online ? `온라인 (${S.code} ${S.no}번)` : `로컬 (${S.code} ${S.no}번, 이 기기에만)`) + (S.hub && S.sid ? ' · 💰 MKL 학급 연결' : '');
   openSheet('settings');
 }
 $('setVoice').onchange = e => { Voice.setVoice(e.target.value); speak([['안녕! 나는 몽몽이야. 같이 공부하자!', 'ko'], ['Hello, nice to meet you!', 'en']]); };
@@ -1098,8 +1222,11 @@ $('setLogout').onclick = async () => {
   await save(true);
   closeSheet('settings');
   S.stu = null; S.no = null;
+  S.hubOff?.(); S.hubOff = null;
+  if (S.hub) { await S.hub.logout(); S.sid = null; } // 학급 로그인도 풀기 (다음엔 비밀번호 필요)
   showLogin();
-  if (S.code) { LG.roster = await store.getRoster(S.code); renderNumGrid(); lgShow('lgNum'); }
+  if (S.code && S.hub) { renderNumGrid(); lgShow('lgNum'); }
+  else if (S.code) { LG.roster = await store.getRoster(S.code); renderNumGrid(); lgShow('lgNum'); }
 };
 
 window.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });

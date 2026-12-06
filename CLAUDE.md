@@ -1,4 +1,6 @@
-# 몽몽 카드섬 — 규칙집 (CLAUDE.md)
+# MKL WORLD · 몽몽 카드섬 — 규칙집 (CLAUDE.md)
+
+**MKL WORLD**(Math · Korean · Literacy)의 학생 앱 본체. 학급 허브는 classcheck(명단·학급 비밀번호·MKL 장부), 문제·단원은 wonri-engine. 전체 설계: `wonri-engine/PLAN.md`.
 
 4세~초등 6학년이 문제를 풀어 별사탕(코인)을 모으고, 3D 뽑기 기계에서 몽몽이(캐릭터)를 뽑아
 카드 도감을 채우고, 카드로 컴퓨터·친구와 대결하는 학습 게임 웹앱.
@@ -30,6 +32,10 @@ js/quiz/knowledge.js  과학·역사·사회·상식 문제은행 (4구간: 유�
 js/quiz/index.js      과목별 문제 뽑기 통합 + 정답 검사
 js/mons.js            몽몽이 100종 (30계열×3단계 + 전설 10), 뽑기 풀, 옛 id 이전표
 js/games.js           미니게임 3종 (별사탕 받기·짝 맞추기·몽몽 잡기)
+js/config.js 의 HUB_DEFAULT  체크보드(허브) 연결 코드 기본값 · ENGINE_URLS 엔진 주소(형제 저장소 → 원본)
+js/engine.js          wonri-engine 불러오기(loadEngine: init + widgets.css·q.css) · MKL 은행 도구(loadBankClient = 엔진 v1/bank-client.js)
+js/wonri.js           🧭 원리 원정: 학년 지도 → 단원 → 5칸 계단(디딤·적용 장면·드릴·응용·생각 고난도), 별사탕·MKL 보상
+tools/check-wonri.mjs 원정 화면 jsdom 시뮬레이션 (npm i jsdom 후 node tools/check-wonri.mjs)
 js/learn-bridge.js    배움 숲 서버 대역: google.script.run → 학습 기록 저장/상태 계산/부모 리포트, 보상은 postMessage로 섬에 전달
 js/three/village.js   몽몽 마을 3D: 땅 12칸, 집 5종, 꾸미기 물건 20종, 끌기·핀치 카메라
 js/three/monster.js   몽몽이 3D 절차 생성 (툰 + 외곽선, 무늬·목도리·날개·후광) + 카드 썸네일 렌더
@@ -64,10 +70,14 @@ lv 0~2는 글을 못 읽는 아이 기준: 자동 음성, 그림 보기, 큰 버
 ## 4. 상태 흐름
 ```
 boot → (반 코드 기억?) ─아니오→ 반 코드 입력
-     → 번호 선택 → (처음?) 이름·단계 입력 + PIN 만들기 : PIN 입력
+     → [허브 연결된 반] 체크보드 명단에서 이름 → (이 기기 bind 유효?) "N번 ○○ 맞아요?" : 학급 비밀번호(처음이면 정하기·쉬운 숫자 거절)
+         → 섬 기록 없으면 단계만 고르기(이름은 명단 이름) → home
+     → [연결 안 된 반] 번호 선택 → (처음?) 이름·단계 입력 + PIN 만들기 : PIN 입력
      → home(3D 섬)
 home → 공부(과목→문제 10개) → 별사탕 획득 → home
      → 뽑기(별사탕 10개) → 기계 손잡이 → 캡슐 굴러 나옴 → 탭해서 열기 → 카드 공개 → home
+     → 공부 › 🧭 원리 원정: 학년 지도(1·2학기) → 단원 → ① 디딤(위젯) ② 적용 장면(기계식 vs 원리) ③ 드릴 ④ 응용 ⑤ 생각 고난도(사다리 힌트 + 한 줄 설명)
+         앞 칸을 한 번 통과해야 다음 칸이 열림 · 날마다 다른 문제(daySeed: 날짜·sid·회차) · '새 문제로 다시' = 회차+1
      → 공부 › 🌳 배움 숲(iframe): 진단 → 오늘의 학습 → 오류 원인별 맞춤 연습 → 별사탕(하루 40) → 섬으로
      → 마을: 빈 땅 사기 → 집 짓기(5종) → 마당 꾸미기(놓기·돌리기·치우기 환불) / 집 색 바꾸기 / 친구 마을 구경
      → 놀이(미니게임 30~60초) → 별사탕 (한 판 최대 8, 하루 40)
@@ -89,6 +99,8 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - 미니게임: 한 판 최대 8, 하루 40 (daily.game)
 - 대결 승리 별사탕 +5 (하루 3회까지), 패배 +1
 - 배움 숲: 맞힌 문제 1 (연산 0.5, 진단 1) + 끝까지 마치면 3 → 하루 40 (daily.learn)
+- 🧭 원리 원정(WONRI): 디딤 끝 2 · 적용 장면 끝 2 (단원마다 하루 한 번) · 드릴·응용 첫 시도 정답 1 · 고난도 정답+한 줄 설명 3 → 하루 40 (daily.wonri)
+  - MKL(허브 연결 반만, app 'wonri'): 응용 통과 3 · 고난도 정답+한 줄 설명(8글자 이상) 5 — 단원마다 하루 한 번(ref `wonri:{단원}:use|deep`, perDay), 하루 상한은 체크보드 💰 MKL 앱 상한(기본 10)
 - 마을: 땅 30·50·70…(가진 땅 수 × 20 + 30), 집 40~150, 색 바꾸기 3, 물건 2~30 (치우면 전액 환불), 땅 하나에 물건 40개
 
 ## 6. 대결 규칙 (battle.js)
@@ -106,14 +118,20 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
     stats:{math|eng|kor|sci|hist|soc|gen:{c,w}}, daily:{d:'YYYY-MM-DD',과목키..., win, game},
     wins, losses, last,
     town:{plots:{칸번호:{h, wall, roof, items:[[물건,x,z,방향]]}}},
+    wonri:{u:{단원id:{p:{칸:'첫 통과 날짜'}, t:{d, 칸:1(오늘 보상)}, r:{d, n:회차}, best:{drill,use}, note:{d,q,a,w}}}},
     learn:{stickers, logs:[{t,m,dom,skill,tier,id,ok,err,…}] (최근 400), diag:[…]}}   ← learn은 배움 숲만 씀
 - 학생 저장은 update()로: 섬 앱이 모르는 learn 칸을 덮어쓰지 않게
+/classes/{classCode}/link/hub   체크보드(허브) 연결 코드 'apiKey.projectId.region' — 있으면 허브 로그인
+/classes/{classCode}/wonri       {all: 검수 전 문항도 내기, ok:{문항id:true} 교사 승인}
 /rooms/{4자리}  {state:'wait'|'play'|'end', created, host:{uid,name,deck,left},
                  guest:{...}, picks:{host:{1:{card,ok}},guest:{...}}}
 ```
 - PIN은 평문 저장 금지 → `store.hash()` (SHA-256, 반코드+번호 소금)
 - 방 코드 충돌 → transaction으로 빈 방일 때만 생성, 참가도 guest가 비어 있을 때만 transaction
 - 30분 넘은 방은 무시, 나가면 onDisconnect로 left:true
+
+- 허브(classcheck) 쪽은 엔진 `v1/bank-client.js` 로만: 두 번째 Firebase 앱 'mkl-hub', bind/{uid}, bank/ledger·daily (규약은 classcheck CLAUDE.md MKL 규칙)
+- 섬 번호 {no} = 체크보드 출석번호(sid 's07' ↔ 7). 허브 연결 반은 섬 pinHash 를 쓰지 않는다
 
 ## 8. 디자인 시스템
 - 글꼴: Jua(제목·버튼), Gothic A1(본문)
@@ -145,6 +163,13 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - [x] 집 자리(뒤 가운데 3×2칸)에는 물건 금지, 집을 바꾸면 그 칸 물건 정리
 - [x] 3D를 못 켜는 기기 → 마을 버튼 안내만
 - [x] 친구 마을은 읽기 전용
+- [x] 허브 연결 실패(엔진·인터넷) → 섬 비밀 숫자 방식으로 들어가고 MKL만 없음
+- [x] 이 기기에 학급 로그인(bind)이 남아 있음 → "N번 ○○ 맞아요?" 확인 / "다른 친구예요" → bind 지우고 이름 고르기
+- [x] 로그아웃 → 허브 bind 도 지움(다음엔 비밀번호) · 체크보드에서 PIN 초기화·전학 → 이 기기 resume 실패 → 이름 고르기
+- [x] 원정 문제은행은 교사 승인(또는 엔진 reviewed)만 — 적용 장면·고난도 문항이 하나도 없으면 안내 후 넘어가기(별사탕 없음), 응용은 생성기로 채움
+- [x] MKL 거절(상한·중복·꺼짐·규칙) → 한 줄 안내만, 별사탕은 그대로
+- [x] 원정 도중 다른 칸으로 옮김 → 늦게 온 문제·위젯은 버림(run 번호)
+- [ ] (M4-2) 섬 규칙이 허브 로그인을 확인하지 못함 → 반 친구가 남의 섬 기록·link·wonri 를 쓸 수 있음
 
 ## 10. 작업 규칙
 - 코드는 항상 파일 전체로 수정, 상수는 levels.js에만

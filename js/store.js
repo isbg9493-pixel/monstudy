@@ -148,6 +148,7 @@ export function normalize(s) {
     seen: {},
     wins: n(s.wins), losses: n(s.losses),
     town: normTown(s.town),
+    wonri: normWonri(s.wonri),
     created: s.created || Date.now(), last: s.last || Date.now(),
   };
   for (const k of SUBJ_KEYS) {
@@ -155,7 +156,7 @@ export function normalize(s) {
     out.stats[k] = { c: n(st.c), w: n(st.w) };
     out.daily[k] = n(out.daily[k]);
   }
-  out.daily.win = n(out.daily.win); out.daily.game = n(out.daily.game); out.daily.learn = n(out.daily.learn);
+  out.daily.win = n(out.daily.win); out.daily.game = n(out.daily.game); out.daily.learn = n(out.daily.learn); out.daily.wonri = n(out.daily.wonri);
   for (let [id, d] of Object.entries(s.dex || {})) {
     id = OLD_ID[id] || id; // 첫 버전 카드 번호 옮기기
     if (!MON[id] || !d || n(d.n) <= 0) continue;
@@ -165,6 +166,24 @@ export function normalize(s) {
   for (const id of Object.keys(s.seen || {})) if (MON[OLD_ID[id] || id]) out.seen[OLD_ID[id] || id] = 1;
   for (const id of Object.keys(out.dex)) out.seen[id] = 1;
   out.deck = [...new Set(out.deck.map(id => OLD_ID[id] || id))].filter(id => out.dex[id]);
+  return out;
+}
+
+// 원리 원정 진도: { u: { 단원id: { p:{칸:'첫 통과 날짜'}, t:{d:'오늘', 칸:1 (오늘 보상 받음)}, r:{d, n:회차}, best:{drill,use}, note:{d, q, a, w} } } }
+const WSTEPS = ['didim', 'apply', 'drill', 'use', 'deep'];
+function normWonri(w) {
+  const out = { u: {} };
+  const u = w && typeof w === 'object' && w.u && typeof w.u === 'object' ? w.u : {};
+  for (const [id, x] of Object.entries(u)) {
+    if (!/^[a-z0-9-]{2,30}$/.test(id) || !x || typeof x !== 'object') continue;
+    const o = { p: {}, t: { d: '' }, r: { d: '', n: 0 }, best: {} };
+    for (const k of WSTEPS) if (x.p && typeof x.p[k] === 'string') o.p[k] = x.p[k].slice(0, 10);
+    if (x.t && typeof x.t.d === 'string') { o.t.d = x.t.d.slice(0, 10); for (const k of WSTEPS) if (x.t[k]) o.t[k] = 1; }
+    if (x.r && typeof x.r.d === 'string') o.r = { d: x.r.d.slice(0, 10), n: Math.max(0, +x.r.n | 0) };
+    for (const k of ['drill', 'use']) if (Number.isFinite(+x.best?.[k])) o.best[k] = +x.best[k];
+    if (x.note && typeof x.note === 'object') o.note = { d: String(x.note.d || '').slice(0, 10), q: String(x.note.q || '').slice(0, 200), a: String(x.note.a || '').slice(0, 30), w: String(x.note.w || '').slice(0, 200) };
+    out.u[id] = o;
+  }
   return out;
 }
 
@@ -231,6 +250,38 @@ export async function deleteStudent(code, no) {
   if (isOnline()) return fb.api.remove(R(`classes/${code}/students/${no}`));
   const c = localClass(code); if (!c?.students) return;
   delete c.students[no]; saveLocalClass(code, c);
+}
+
+// ---------- MKL 허브 연결 · 원리 원정 설정 (반마다, 교사 현황판이 씀) ----------
+// classes/{code}/link/hub = classcheck 연결 코드 'apiKey.projectId.region'
+export async function getLink(code) {
+  if (isOnline()) { const s = await fb.api.get(R(`classes/${code}/link/hub`)).catch(() => null); return s && s.exists() ? String(s.val()) : ''; }
+  return localClass(code)?.link?.hub || '';
+}
+export async function setLink(code, hub) {
+  if (isOnline()) return hub ? fb.api.set(R(`classes/${code}/link/hub`), hub) : fb.api.remove(R(`classes/${code}/link/hub`));
+  const c = localClass(code); if (!c) return; c.link = hub ? { hub } : {}; saveLocalClass(code, c);
+}
+// classes/{code}/wonri = { all: 검수 전 문제도 내기, ok: { 문항id: true } 선생님 승인 }
+export async function getWonriCfg(code) {
+  let v = null;
+  if (isOnline()) { const s = await fb.api.get(R(`classes/${code}/wonri`)).catch(() => null); v = s && s.exists() ? s.val() : null; }
+  else v = localClass(code)?.wonri || null;
+  return { all: !!v?.all, ok: v?.ok && typeof v.ok === 'object' ? v.ok : {} };
+}
+export async function setWonriAll(code, on) {
+  if (isOnline()) return fb.api.set(R(`classes/${code}/wonri/all`), !!on);
+  const c = localClass(code); if (!c) return; c.wonri = { ...(c.wonri || {}), all: !!on }; saveLocalClass(code, c);
+}
+// ids 여러 개를 한 번에 승인(true)/취소(false)
+export async function setWonriOk(code, ids, on) {
+  if (isOnline()) {
+    const up = {}; ids.forEach(id => (up[id] = on ? true : null));
+    return fb.api.update(R(`classes/${code}/wonri/ok`), up);
+  }
+  const c = localClass(code); if (!c) return;
+  const ok = { ...(c.wonri?.ok || {}) }; ids.forEach(id => (on ? (ok[id] = true) : delete ok[id]));
+  c.wonri = { ...(c.wonri || {}), ok }; saveLocalClass(code, c);
 }
 
 // 기기 기억 (마지막 반 코드)

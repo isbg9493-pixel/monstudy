@@ -335,3 +335,58 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 @media (max-width: 560px) { .vg-top b { font-size: 18px; } .vg-item { width: 66px; } .forest-btn { font-size: 22px; } .forest-btn i { font-size: 38px; } }
 
 .voice-sel { font-family: 'Jua'; font-size: 18px; padding: 6px 10px; border: var(--line); border-radius: 12px; background: #fff; color: var(--ink); flex: 1; max-width: 200px; }
+
+/* ===== 4차: MKL WORLD — 학급 허브 · 🧭 원리 원정 ===== */
+.boot-logo small, .logo .logo-sub { display: block; font-size: .36em; letter-spacing: 3px; color: var(--yellow); -webkit-text-stroke: 0; }
+.pill.mkl { cursor: pointer; } .pill.mkl b { color: #0f8a5f; }
+.wonri-btn { background: linear-gradient(120deg, #ffe58a, #fff6d6); }
+.wonri-btn small { color: #6b5512; }
+.wn-terms { justify-content: flex-start; margin: 6px 0 12px; }
+.wn-map { display: flex; flex-direction: column; gap: 10px; }
+.wn-unit { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: var(--line); border-left: 12px solid var(--lc); border-radius: 18px;
+  background: #fff; box-shadow: var(--shadow); cursor: pointer; text-align: left; color: var(--ink); position: relative; }
+.wn-unit:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+.wn-unit.clear { background: #f1fff7; }
+.wn-no { flex: 0 0 38px; height: 38px; border-radius: 50%; border: 3px solid var(--ink); display: grid; place-items: center; background: var(--lc); font-size: 20px; }
+.wn-name { flex: 1; font-size: 21px; line-height: 1.2; }
+.wn-name small { display: block; font-family: 'Gothic A1'; font-weight: 700; font-size: 12px; color: #6a6f8f; margin-top: 3px; }
+.wn-dots { display: flex; gap: 4px; }
+.wn-dots i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); background: #fff; }
+.wn-dots i.on { background: var(--mint); }
+.wn-flag { position: absolute; top: -8px; right: -4px; font-size: 26px; }
+.wn-run { padding: 10px; z-index: 40; }
+.wn-panel { width: min(860px, 100%); height: 100%; display: flex; flex-direction: column; padding: 12px 14px; overflow: hidden; }
+.wn-top { display: flex; align-items: center; gap: 10px; padding-right: 52px; font-family: 'Jua'; font-size: 24px; min-height: 48px; }
+.wn-top .x { right: 10px; top: 10px; }
+.wn-steps { display: flex; gap: 6px; overflow-x: auto; padding: 8px 2px 10px; flex: 0 0 auto; }
+.wn-steps button { flex: 1 0 auto; min-height: 56px; padding: 4px 12px; border: var(--line); border-radius: 16px; background: #fff; font-size: 17px; color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink); cursor: pointer; display: flex; align-items: center; gap: 6px; }
+.wn-steps button i { font-style: normal; font-size: 20px; }
+.wn-steps button.on { background: var(--yellow); }
+.wn-steps button.done:not(.on) { background: #e3fbef; }
+.wn-steps button:disabled { opacity: .45; cursor: default; }
+.wn-body { flex: 1; overflow-y: auto; padding: 2px 2px 20px; }
+.wn-card { background: #fff; border: var(--line); border-radius: 22px; padding: 16px 18px; box-shadow: var(--shadow); }
+.wn-card.center { text-align: center; }
+.wn-prog { font-size: 14px; font-weight: 800; color: #6a6f8f; margin-bottom: 6px; }
+.wn-bar { height: 10px; border: 2px solid var(--ink); border-radius: 10px; background: #f1ece0; overflow: hidden; margin-bottom: 8px; }
+.wn-bar i { display: block; height: 100%; background: var(--mint); transition: width .3s; }
+.wn-h { font-size: 24px; margin: 4px 0 8px; }
+.wn-text { font-size: 22px; line-height: 1.6; font-weight: 700; margin: 6px 0 10px; word-break: keep-all; }
+.wn-vis { margin: 8px 0; overflow-x: auto; text-align: center; }
+.wn-wz { margin: 10px 0; }
+.wn-nav { margin-top: 14px; justify-content: center; }
+.wn-ask { font-family: 'Jua'; font-size: 20px; margin: 12px 0 4px; }
+.wn-hint { min-height: 1.4em; font-size: 18px; line-height: 1.55; margin-top: 10px; word-break: keep-all; }
+.wn-choices { margin: 8px auto 0; }
+.wn-choices button { font-size: 24px; }
+.wn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0; }
+.wn-way { border: 2px solid var(--ink); border-radius: 16px; padding: 10px 12px; font-size: 16px; }
+.wn-way h4 { margin: 0 0 4px; font-family: 'Jua'; font-weight: 400; font-size: 18px; }
+.wn-way ol { margin: 0; padding-left: 20px; line-height: 1.7; }
+.wn-way.mech { background: #f2f2f4; } .wn-way.meaning { background: #e7fbf1; }
+.wn-ladder { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.wn-ans { display: flex; gap: 8px; margin-top: 12px; }
+.wn-ans .big-input { flex: 1; margin: 0; }
+.wn-w { width: 100%; min-height: 80px; font-size: 18px; padding: 10px; border: var(--line); border-radius: 14px; font-family: 'Gothic A1'; font-weight: 700; resize: vertical; }
+@media (max-width: 640px) { .wn-two { grid-template-columns: 1fr; } .wn-text { font-size: 19px; } .wn-steps button { font-size: 15px; } }

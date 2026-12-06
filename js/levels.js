@@ -3,12 +3,12 @@ export const LEVELS = [
   { lv: 0, name: '4세', short: '4살', young: true },
   { lv: 1, name: '5세', short: '5살', young: true },
   { lv: 2, name: '6~7세', short: '6~7살', young: true },
-  { lv: 3, name: '1학년', short: '1학년' },
-  { lv: 4, name: '2학년', short: '2학년' },
-  { lv: 5, name: '3학년', short: '3학년' },
-  { lv: 6, name: '4학년', short: '4학년' },
-  { lv: 7, name: '5학년', short: '5학년' },
-  { lv: 8, name: '6학년', short: '6학년' },
+  { lv: 3, name: '1학년', short: '1학년', g: 'e1' },
+  { lv: 4, name: '2학년', short: '2학년', g: 'e2' },
+  { lv: 5, name: '3학년', short: '3학년', g: 'e3' },
+  { lv: 6, name: '4학년', short: '4학년', g: 'e4' },
+  { lv: 7, name: '5학년', short: '5학년', g: 'e5' },
+  { lv: 8, name: '6학년', short: '6학년', g: 'e6' },
 ];
 export const isYoung = lv => lv <= 2;
 
@@ -42,6 +42,19 @@ export const RULES = {
   WIN_CANDY: 5, LOSE_CANDY: 1, WIN_CANDY_DAILY: 3,
   ROUND_TIME: { young: 0, old: 20 }, // 대결 문제 제한 시간(초), 0 = 없음
   ROOM_TTL: 30 * 60 * 1000,
+};
+
+// 🧭 원리 원정 (wonri-engine 단원 5칸 계단) — 별사탕은 이 섬, MKL 은 학급 허브(classcheck)
+export const WONRI = {
+  DAILY: 40,            // 원정 하루 별사탕 상한 (daily.wonri)
+  DIDIM: 2,             // ① 디딤 끝 (단원마다 하루 한 번)
+  APPLY: 2,             // ② 적용 장면 끝 (단원마다 하루 한 번)
+  RIGHT: 1,             // ③ 드릴·④ 응용 첫 시도 정답 1개
+  DEEP: 3,              // ⑤ 고난도 정답 + 한 줄 설명 (단원마다 하루 한 번)
+  MKL_USE: 3,           // ④ 응용 통과 → MKL (단원마다 하루 한 번, 허브 앱 상한 안에서)
+  MKL_DEEP: 5,          // ⑤ 고난도 정답 + 한 줄 설명 → MKL
+  WRITE_MIN: 8,         // 한 줄 설명 최소 글자
+  BASE_GRADE: 'e5',     // 내 학년 원정이 아직 없을 때 둘러볼 학년
 };
 
 export const RARITY = {

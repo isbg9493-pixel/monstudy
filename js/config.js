@@ -17,3 +17,13 @@ export const TTS = {
   token: '',
   voice: 'Aoede',
 };
+
+// MKL WORLD 학급 허브(우리반 체크보드 classcheck)의 연결 코드 — 교사 현황판 '허브 연결'의 기본값
+// 반마다 교사 현황판에서 [연결 저장]을 눌러야 그 반이 허브 로그인(학급 비밀번호)·MKL 적립을 써요
+export const HUB_DEFAULT = 'AIzaSyD5dz7lP6ms7ugJcKFAJkzSB1kgjJUqdpM.classcheck-a6747.asia-southeast1';
+
+// 수학·문해 엔진(wonri-engine) 주소 — 같은 GitHub Pages 출처의 형제 저장소를 먼저, 안 되면 원본 주소
+export const ENGINE_URLS = [
+  new URL('../../wonri-engine/v1/', import.meta.url).href,
+  'https://isbg9493-pixel.github.io/wonri-engine/v1/',
+];

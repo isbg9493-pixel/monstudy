@@ -6,8 +6,8 @@
 <meta name="theme-color" content="#8fd3f5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="description" content="문제를 풀어 별사탕을 모으고, 3D 뽑기 기계에서 몽몽이를 뽑아 카드 대결을 하는 4세~초등 6학년 학습 게임">
-<title>몽몽 카드섬</title>
+<meta name="description" content="MKL WORLD — 원리 원정(수학·문해)과 몽몽 카드섬. 문제를 풀어 별사탕을 모으고, 3D 뽑기 기계에서 몽몽이를 뽑아 카드 대결을 하는 4세~초등 6학년 학습 게임">
+<title>MKL WORLD · 몽몽 카드섬</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='34' r='26' fill='%23ffd451' stroke='%231b1f3b' stroke-width='5'/%3E%3Ccircle cx='24' cy='32' r='4' fill='%231b1f3b'/%3E%3Ccircle cx='40' cy='32' r='4' fill='%231b1f3b'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,6 +29,7 @@
   <div class="hud-res">
     <span class="pill candy">🍬 <b id="hudCandy">0</b></span>
     <span class="pill dust">✨ <b id="hudDust">0</b></span>
+    <button class="pill mkl" id="hudMklPill" hidden>💰 <b id="hudMkl">0</b></button>
   </div>
 </header>
 
@@ -44,12 +45,12 @@
 <p id="homeHint" class="home-hint" hidden>뽑기 기계나 몽몽이를 눌러 봐요!</p>
 
 <!-- 로딩 -->
-<div id="boot" class="boot"><div class="boot-logo">몽몽<br>카드섬</div><div class="boot-bar"><i id="bootBar"></i></div><p id="bootMsg">섬을 만들고 있어요…</p></div>
+<div id="boot" class="boot"><div class="boot-logo"><small>MKL WORLD</small>몽몽<br>카드섬</div><div class="boot-bar"><i id="bootBar"></i></div><p id="bootMsg">섬을 만들고 있어요…</p></div>
 
 <!-- 로그인 -->
 <section id="login" class="sheet">
   <div class="panel login-panel">
-    <h1 class="logo">몽몽 카드섬</h1>
+    <h1 class="logo"><small class="logo-sub">MKL WORLD</small>몽몽 카드섬</h1>
     <div id="lgClass" class="lg-step">
       <p class="lead">우리 반(또는 우리 집) 코드를 넣어요</p>
       <input id="lgCode" class="big-input" maxlength="12" autocomplete="off" autocapitalize="characters" placeholder="예: HANRYEO51">
@@ -57,7 +58,7 @@
       <p class="small" id="lgModeNote"></p>
     </div>
     <div id="lgNum" class="lg-step" hidden>
-      <p class="lead"><b id="lgClassName"></b> · 내 번호를 골라요</p>
+      <p class="lead" id="lgNumLead">내 번호를 골라요</p>
       <div id="lgGrid" class="num-grid"></div>
       <button class="btn ghost" id="lgBack1">반 코드 바꾸기</button>
     </div>
@@ -68,6 +69,11 @@
       <div id="lgLevels" class="lv-grid"></div>
       <button id="lgNewGo" class="btn primary">다음</button>
       <button class="btn ghost" data-back="lgNum">뒤로</button>
+    </div>
+    <div id="lgResume" class="lg-step" hidden>
+      <p class="lead"><b id="lgResName"></b><br>맞아요?</p>
+      <button id="lgResGo" class="btn primary big">네, 들어가기</button>
+      <button id="lgResOther" class="btn ghost">다른 친구예요</button>
     </div>
     <div id="lgPin" class="lg-step" hidden>
       <p class="lead" id="lgPinLead">비밀 숫자 4개</p>
@@ -84,6 +90,7 @@
     <button class="x" data-close>✕</button>
     <h2>무엇을 공부할까?</h2>
     <button class="forest-btn" id="openLearn"><i>🌳</i><span>배움 숲<small>한글 깨치기 · 읽기·쓰기 · 수 놀이 · 연산 훈련 · 시계·달력·돈 — 진단하고 틀린 까닭까지 찾아 줘요</small></span></button>
+    <button class="forest-btn wonri-btn" id="openWonri"><i>🧭</i><span>원리 원정<small>디딤 → 적용 장면 → 드릴 → 응용 → 생각 고난도 · 날마다 새 문제 · 💰 MKL</small></span></button>
     <div id="subjList" class="subj-list"></div>
     <p class="small">한 과목에서 하루에 별사탕 <b id="capN">30</b>개까지 모을 수 있어요.</p>
   </div>
@@ -168,6 +175,24 @@
       <button class="btn evo" id="cdEvo">🌟 진화</button>
       <button class="btn primary" id="cdDeck">덱에 넣기</button>
     </div>
+  </div>
+</section>
+
+<!-- 🧭 원리 원정 -->
+<section id="wonri" class="sheet">
+  <div class="panel wide">
+    <button class="x" data-close>✕</button>
+    <h2>🧭 원리 원정 <small id="wnGrade"></small></h2>
+    <p class="small" id="wnInfo"></p>
+    <div class="row wn-terms" id="wnTerms"></div>
+    <div class="wn-map" id="wnMap"></div>
+  </div>
+</section>
+<section id="wonriRun" class="sheet wn-run">
+  <div class="panel wn-panel">
+    <div class="wn-top"><button class="x" id="wnBack">✕</button><b id="wnTitle"></b></div>
+    <div class="wn-steps" id="wnSteps"></div>
+    <div class="wn-body" id="wnBody"></div>
   </div>
 </section>
 
