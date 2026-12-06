@@ -56,6 +56,9 @@ function showLogin() {
   $('lgCode').value = store.remember.get('code') || '';
   $('lgModeNote').innerHTML = S.online ? '🌐 온라인 모드 — 기록이 서버에 저장돼요.' : '💾 로컬 모드 — 기록이 이 기기에만 저장돼요. (온라인 대결은 꺼짐)<br>반 코드는 아무거나 만들어 써도 돼요.';
   lgShow('lgClass');
+  // 체크보드 '바로가기'에서 ?code=반코드 로 들어오면 반 코드를 대신 넣고 바로 들어간다
+  const qc = store.cleanCode(new URLSearchParams(location.search).get('code') || '');
+  if (qc.length >= 2) { $('lgCode').value = qc; history.replaceState(null, '', location.pathname); return lgEnterClass(); }
   if ($('lgCode').value && store.remember.get('auto')) lgEnterClass();
 }
 
