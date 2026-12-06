@@ -103,9 +103,10 @@ async function connectHub(code) {
     const B = await loadBankClient();
     S.hub = await B.connectHub(link);
     S.hubLib = B;
+    S.classG = await S.hub.classGrade?.().catch(() => 0) || 0; // 체크보드에 정한 우리 반 학년(1~6) — 이보다 낮은 단계는 연습만
   } catch (e) {
     console.warn('[hub] 연결 실패 → 섬 비밀 숫자로', e);
-    S.hub = null;
+    S.hub = null; S.classG = 0;
     toast('학급(MKL) 연결이 안 돼요.<br>오늘은 섬 비밀 숫자로 들어가요', 3000);
   } finally { btn.textContent = old; }
 }
@@ -362,6 +363,7 @@ function openStudy() {
     list.appendChild(b);
   }
   $('openLearn').hidden = S.stu.level > RULES.LEARN_MAX_LV; // 배움 숲은 1학년까지만
+  if (!canEarn()) toast(PRACTICE_MSG(), 3200);
   openSheet('study');
   if (isYoung(S.stu.level)) speak('무엇을 공부할까요? ' + SUBJECTS.map(x => x.name).join(', '));
 }
@@ -436,7 +438,7 @@ function quizAnswer(i, btn) {
   let gain = 0;
   if (ok) {
     st.c++; QZ.right++; QZ.streak++;
-    if (s.daily[QZ.subj] < RULES.DAILY_CAP) {
+    if (canEarn() && s.daily[QZ.subj] < RULES.DAILY_CAP) {
       gain = RULES.CANDY_PER_RIGHT;
       if (QZ.streak % RULES.STREAK_N === 0) gain += RULES.STREAK_BONUS;
       gain = Math.min(gain, RULES.DAILY_CAP - s.daily[QZ.subj]);
@@ -450,7 +452,7 @@ function quizAnswer(i, btn) {
   save();
   const head = $('qzFeedHead');
   head.className = 'feed-head ' + (ok ? 'ok' : 'no');
-  head.innerHTML = ok ? (gain ? `정답! +${gain}🍬${QZ.streak % RULES.STREAK_N === 0 ? ' 🔥연속 보너스' : ''}` : '정답! (오늘 별사탕은 다 모았어요)') : '아쉬워요! 다시 보자';
+  head.innerHTML = ok ? (gain ? `정답! +${gain}🍬${QZ.streak % RULES.STREAK_N === 0 ? ' 🔥연속 보너스' : ''}` : canEarn() ? '정답! (오늘 별사탕은 다 모았어요)' : '정답! (연습 모드)') : '아쉬워요! 다시 보자';
   $('qzFeedText').innerHTML = fracHTML(esc(q.explain || ''));
   $('qzFeedVis').innerHTML = !ok && q.visual ? renderVisual(q.visual) : '';
   $('qzFeed').hidden = false;
@@ -982,6 +984,7 @@ function finishBattle(reason) {
   if (result === 'win') { s.wins++; if (s.daily.win < RULES.WIN_CANDY_DAILY) { gain = RULES.WIN_CANDY; s.daily.win++; } }
   if (result === 'lose') { s.losses++; gain = RULES.LOSE_CANDY; }
   if (result === 'draw') gain = 2;
+  if (!canEarn()) gain = 0; // 낮은 단계 대결은 연습
   s.candy += gain;
   save(true);
   B.opp.close(true);
@@ -1007,6 +1010,13 @@ $('btQuit').onclick = () => {
   B.cancelPick?.(); B.cancelQuiz?.();
   finishBattle('quit');
 };
+
+// ======================= 보상 기준: 우리 반 학년 =======================
+// 체크보드(허브)에 우리 반 학년이 정해져 있으면, 그보다 낮은 단계(학년)에서는 풀 수는 있지만 별사탕·MKL·캡슐을 받지 않는다.
+// 학년 g → 단계 lv = g + 2 (1학년 = lv3). 허브가 없거나 학년을 안 정한 반은 제한 없음.
+const floorLv = () => (S.classG ? S.classG + 2 : 0);
+function canEarn(lv = S.stu?.level) { return !floorLv() || lv >= floorLv(); }
+const PRACTICE_MSG = () => `우리 반은 <b>${S.classG}학년</b>이라 이 단계는 <b>연습 모드</b>예요 (별사탕·MKL 없음)`;
 
 // ======================= 배움 숲 (iframe) =======================
 function openLearn() {
@@ -1039,15 +1049,17 @@ initWonri({
   refreshHud,
   sidKey: () => S.sid || `${S.code}-${S.no}`,
   hub: () => (S.hub && S.sid ? S.hub : null),
+  canEarn: g => canEarn(LEVELS.findIndex(L => L.g === g) >= 0 ? LEVELS.findIndex(L => L.g === g) : S.stu.level), // 단원 학년('e3') 기준
+  practiceMsg: () => PRACTICE_MSG(),
   cfg: () => store.getWonriCfg(S.code),
 });
 $('openWonri').onclick = () => { sfx('tap'); closeSheet('study'); openWonri(); };
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.src !== 'mm-learn' || !S.stu) return;
-  if (S.stu.level > RULES.LEARN_MAX_LV) return; // 2학년 이상은 배움 숲 보상 없음(주소로 직접 열어도)
   if (e.data.type === 'close') closeLearn();
   if (e.data.type === 'ready') learnHello();
   if (e.data.type === 'reward') {
+    if (S.stu.level > RULES.LEARN_MAX_LV || !canEarn()) return; // 2학년 이상·우리 반 학년보다 낮은 단계는 보상 없음
     freshDaily();
     const got = Math.max(0, Math.min(Number(e.data.n) || 0, RULES.LEARN_DAILY - (S.stu.daily.learn || 0)));
     S.stu.daily.learn = (S.stu.daily.learn || 0) + got;
@@ -1245,7 +1257,7 @@ $('setVoiceTry').onclick = () => speak([['안녕! 나는 몽몽이야. 같이 �
 $('setSound').onclick = () => { setSound(!getSound()); store.remember.set('sound', getSound()); openSettings(); sfx('tap'); };
 $('setLvBtn').onclick = () => {
   const g = $('setLvGrid'); g.hidden = !g.hidden;
-  renderLvGrid(g, S.stu.level, lv => { S.stu.level = lv; save(true); refreshHud(); $('setLv').textContent = LEVELS[lv].name; toast(`${LEVELS[lv].name} 문제로 바꿨어요`); });
+  renderLvGrid(g, S.stu.level, lv => { S.stu.level = lv; save(true); refreshHud(); $('setLv').textContent = LEVELS[lv].name; toast(`${LEVELS[lv].name} 문제로 바꿨어요${canEarn(lv) ? '' : '<br><small>우리 반 학년보다 낮아서 연습 모드예요 (별사탕·MKL 없음)</small>'}`, 2800); });
 };
 $('setLogout').onclick = async () => {
   await save(true);

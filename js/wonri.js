@@ -44,7 +44,10 @@ function freshDaily() {
   s.daily.wonri ||= 0;
 }
 // 별사탕: 하루 상한 안에서만. 실제로 준 개수를 돌려준다
+// 우리 반 학년보다 낮은 학년 단원 → 연습 모드(별사탕·MKL·캡슐 없음). 앱이 canEarn 을 안 주면 제한 없음
+const practice = () => !!C.canEarn && !!W.unit && !C.canEarn(W.unit.grade || W.grade);
 function giveCandy(n) {
+  if (practice()) return 0;
   freshDaily();
   const s = C.stu();
   const got = Math.max(0, Math.min(n, WONRI.DAILY - s.daily.wonri));
@@ -64,7 +67,7 @@ function markPass(k) {
   const u = prog(W.unit.id);
   if (!u.p[k]) u.p[k] = today();
   // 🎁 5칸을 처음 모두 통과 → 원리 캡슐 (단원마다 한 번, 노선 속성 몽몽이)
-  if (!u.cap && STEPS.every(s => u.p[s.k])) {
+  if (!u.cap && !practice() && STEPS.every(s => u.p[s.k])) {
     u.cap = 1;
     const s = C.stu();
     s.caps = s.caps || [];
@@ -78,6 +81,7 @@ function markPass(k) {
 async function giveMKL(amt, kind) {
   const hub = C.hub();
   if (!hub || !hub.sid) return '';
+  if (practice()) return '연습 모드라 MKL은 없어요';
   const r = await hub.earn('wonri', amt, `${W.subj === 'lit' ? '📖' : '🧭'} ${W.unit.title} ${kind === 'use' ? '응용 통과' : '고난도'}`.slice(0, 40), `wonri:${W.unit.id}:${kind}`, { perDay: true });
   C.refreshHud();
   if (r.reason === 'ok') { bump('hudMkl'); return `💰 MKL +${r.got}`; }
@@ -132,7 +136,8 @@ function drawInfo() {
   freshDaily();
   const hub = C.hub();
   const mkl = hub?.sid ? ` · 오늘 원정 MKL <b>${hub.today('wonri')}</b>/${hub.cap('wonri')}` : '';
-  $('wnInfo').innerHTML = `오늘 원정 별사탕 <b>${C.stu().daily.wonri}</b>/${WONRI.DAILY}${mkl}${W.note || ''}`;
+  const prac = C.canEarn && W.grade && !C.canEarn(W.grade) ? `<br>🧪 ${C.practiceMsg?.() || '연습 모드예요'}` : '';
+  $('wnInfo').innerHTML = `오늘 원정 별사탕 <b>${C.stu().daily.wonri}</b>/${WONRI.DAILY}${mkl}${W.note || ''}${prac}`;
 }
 
 function drawMap() {
