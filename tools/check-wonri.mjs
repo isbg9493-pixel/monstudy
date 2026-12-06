@@ -76,7 +76,7 @@ const [dq] = await E0.deepSet(LU,{seed:sd2, all:true});
 $('wnW').value = '무인 가게는 사람이 없는 가게라는 뜻이야'; $('wnDone').click(); await sleep(300);
 console.log('lit deep:', $('wnBody').textContent.replace(/\s+/g,' ').slice(0,80));
 console.log('earned', JSON.stringify(earned.map(a=>[a[1],a[2],a[3]])), 'caps', JSON.stringify(stu.caps));
-// ---------- 1학년 기초 지도 (적용·고난도 없는 단원) ----------
+// ---------- 1학년 교과 단원 (저학년 지도 열기) ----------
 $('wnBack').click(); await sleep(200);
 stu.level = 3;
 [...$('wnSubj').children].find(b => b.dataset.s === 'math').click(); await sleep(500);
