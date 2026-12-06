@@ -3,6 +3,7 @@
 // 날마다 다른 문제: daySeed(단원, {sid, round}) — 같은 날·같은 학생·같은 회차면 같은 문제, '새 문제로 다시'는 회차 +1
 import { LEVELS, WONRI, today } from './levels.js';
 import { loadEngine } from './engine.js';
+import { watchFrac } from './frac.js';
 import { $, esc, openSheet, closeSheet, toast, sfx, speak, bump, josaRo } from './ui.js';
 
 export const STEPS = [
@@ -18,7 +19,11 @@ let C = null;      // 앱이 넘겨 준 도구: { stu(), save(now), refreshHud()
 let E = null;      // 엔진 모듈
 let W = { subj: 'math', grade: null, term: '1', units: null, cfg: { all: false, ok: {} }, unit: null, step: null, widget: null, lines: {}, tools: {}, run: 0 };
 
-export function initWonri(ctx) { C = ctx; }
+export function initWonri(ctx) {
+  C = ctx;
+  // 원정 화면의 '3/4' 같은 분수 글자를 세로 분수로(문제·보기·힌트·해설 모두)
+  watchFrac(document.getElementById('wonriRun'));
+}
 
 // ---------- 진도·보상 도우미 ----------
 const prog = id => {
