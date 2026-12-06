@@ -55,7 +55,15 @@ export const WONRI = {
   MKL_DEEP: 5,          // ⑤ 고난도 정답 + 한 줄 설명 → MKL
   WRITE_MIN: 8,         // 한 줄 설명 최소 글자
   BASE_GRADE: 'e5',     // 내 학년 원정이 아직 없을 때 둘러볼 학년
+  // 🎁 원리 캡슐: 단원 5칸을 모두 처음 통과하면 1개 (단원마다 한 번). 공짜 뽑기 + 희귀 이상 + 노선 속성 몽몽이
+  CAP_RARITY_W: { 2: 70, 3: 25, 4: 5 },
+  CAP_MAX: 20,          // 모아 둘 수 있는 캡슐 수
+  LINE_EL: { sense: 'star', change: 'water', area: 'leaf', relation: 'fire', shape: 'water', logic: 'star' }, // 노선 → 몽몽이 속성
+  LINE_ICON: { sense: '🔢', change: '📈', area: '🟩', relation: '🔗', shape: '🔷', logic: '🧠' },
 };
+
+// 학년대 화면 테마 (PLAN §9): young 유아~2학년(lv0~4) · mid 3~4학년(lv5~6) · upper 5~6학년(lv7~8)
+export const themeOf = lv => (lv <= 4 ? 'young' : lv <= 6 ? 'mid' : 'upper');
 
 export const RARITY = {
   1: { name: '보통', stars: '★', color: '#9aa3b5' },

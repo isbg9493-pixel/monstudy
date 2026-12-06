@@ -69,6 +69,7 @@ export async function createClass(code, name, teacherPin) {
   if (isOnline()) {
     const res = await fb.api.runTransaction(R(`classes/${code}/meta`), cur => (cur ? undefined : meta));
     if (!res.committed) throw new Error('exists');
+    await claimTeacher(code, teacherPin).catch(e => console.warn('[store] 교사 열쇠', e));
   } else {
     if (localClass(code)) throw new Error('exists');
     saveLocalClass(code, { meta, students: {} });
@@ -84,7 +85,48 @@ export async function ensureLocalClass(code) {
 
 export async function checkTeacher(code, pin) {
   const meta = await getClassMeta(code);
-  return !!meta && meta.teacherHash === await hash(code + '|t|' + pin);
+  const ok = !!meta && meta.teacherHash === await hash(code + '|t|' + pin);
+  if (ok && isOnline()) TEACHER_KEY_OK = await claimTeacher(code, pin).catch(() => false);
+  return ok;
+}
+
+// ---------- 쓰기 열쇠 (보안 규칙이 확인) ----------
+// 섬 규칙은 교사 PIN·학생 PIN 을 직접 볼 수 없다 → 'PIN 으로 만든 열쇠'를 아무도 못 읽는 칸에 한 번 넣어 두고,
+// 기기마다 같은 열쇠를 binds/{uid}(학생)·thosts/{uid}(교사)에 써서 규칙이 둘을 비교하게 한다 (classcheck bind 와 같은 방식).
+// 열쇠 = hash('…key|반|번호|PIN') — 학생 기록의 pinHash 와 소금이 달라서 pinHash 를 베껴도 열쇠가 안 된다.
+export let TEACHER_KEY_OK = null;   // 교사 열쇠가 맞는가 (false = 다른 열쇠가 먼저 들어가 있음)
+const teacherKey = (code, pin) => hash('tkey|' + code + '|' + pin);
+export const studentKey = (code, no, pin) => hash('skey|' + code + '|' + no + '|' + pin);
+
+// 교사: 이 기기에 열쇠 쓰기 + (처음이면) 반 열쇠 정하기 → 교사 쓰기가 통과하는지 돌려준다
+export async function claimTeacher(code, pin) {
+  const k = await teacherKey(code, pin);
+  await fb.api.set(R(`classes/${code}/thosts/${fb.uid}`), k);
+  try { await fb.api.set(R(`classes/${code}/tkey`), k); } catch { /* 이미 있음 — 같으면 그대로 통과 */ }
+  return fb.api.get(R(`classes/${code}/tcheck`)).then(() => true, () => false);
+}
+
+// 학생: 이 기기를 그 번호로 묶기. 열쇠가 아직 없으면(처음·초기화 뒤) 같이 정한다
+// → 'ok' | 'mismatch'(다른 열쇠가 이미 있음 — 선생님이 섬 열쇠 초기화) | 'local'
+export async function bindStudent(code, no, pin) {
+  if (!isOnline()) return 'local';
+  const k = await studentKey(code, no, pin);
+  const b = { no: String(no), k };
+  try { await fb.api.set(R(`classes/${code}/binds/${fb.uid}`), b); return 'ok'; } catch {}
+  try { await fb.api.update(R(`classes/${code}`), { [`keys/${no}`]: k, [`binds/${fb.uid}`]: b }); return 'ok'; } catch {}
+  return 'mismatch';
+}
+// 이 기기가 그 번호로 아직 유효하게 묶여 있나 (열쇠가 초기화되면 false)
+export async function checkBind(code, no) {
+  if (!isOnline()) return true;
+  return fb.api.get(R(`classes/${code}/probe/${no}`)).then(() => true, () => false);
+}
+export async function unbind(code) {
+  if (isOnline()) await fb.api.remove(R(`classes/${code}/binds/${fb.uid}`)).catch(() => {});
+}
+// 교사: 학생 열쇠 지우기 → 그 학생이 다음에 넣는 PIN 으로 새 열쇠
+export async function resetKey(code, no) {
+  if (isOnline()) return fb.api.remove(R(`classes/${code}/keys/${no}`));
 }
 
 // 번호 → {name, level} 목록 (로그인 화면용)
@@ -149,6 +191,7 @@ export function normalize(s) {
     wins: n(s.wins), losses: n(s.losses),
     town: normTown(s.town),
     wonri: normWonri(s.wonri),
+    caps: (Array.isArray(s.caps) ? s.caps : Object.values(s.caps || {})).filter(x => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)).slice(0, 20),
     created: s.created || Date.now(), last: s.last || Date.now(),
   };
   for (const k of SUBJ_KEYS) {
@@ -181,6 +224,7 @@ function normWonri(w) {
     if (x.t && typeof x.t.d === 'string') { o.t.d = x.t.d.slice(0, 10); for (const k of WSTEPS) if (x.t[k]) o.t[k] = 1; }
     if (x.r && typeof x.r.d === 'string') o.r = { d: x.r.d.slice(0, 10), n: Math.max(0, +x.r.n | 0) };
     for (const k of ['drill', 'use']) if (Number.isFinite(+x.best?.[k])) o.best[k] = +x.best[k];
+    if (x.cap) o.cap = 1;
     if (x.note && typeof x.note === 'object') o.note = { d: String(x.note.d || '').slice(0, 10), q: String(x.note.q || '').slice(0, 200), a: String(x.note.a || '').slice(0, 30), w: String(x.note.w || '').slice(0, 200) };
     out.u[id] = o;
   }
@@ -247,7 +291,7 @@ export async function updateStudentField(code, no, field, value) {
 }
 
 export async function deleteStudent(code, no) {
-  if (isOnline()) return fb.api.remove(R(`classes/${code}/students/${no}`));
+  if (isOnline()) return fb.api.update(R(`classes/${code}`), { [`students/${no}`]: null, [`keys/${no}`]: null });
   const c = localClass(code); if (!c?.students) return;
   delete c.students[no]; saveLocalClass(code, c);
 }

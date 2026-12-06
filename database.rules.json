@@ -11,15 +11,52 @@
           ".validate": "newData.hasChildren(['name','teacherHash','createdAt'])"
         },
         "students": {
-          ".read": "auth != null && root.child('classes').child($code).child('meta').exists()",
+          ".read": "auth != null && root.child('classes/' + $code + '/meta').exists()",
           "$no": {
-            ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
+            ".write": "(auth != null && root.child('classes/' + $code + '/tkey').exists() && root.child('classes/' + $code + '/thosts/' + auth.uid).val() === root.child('classes/' + $code + '/tkey').val()) || (auth != null && root.child('classes/' + $code + '/binds/' + auth.uid + '/no').val() === $no && root.child('classes/' + $code + '/binds/' + auth.uid + '/k').val() === root.child('classes/' + $code + '/keys/' + $no).val())",
             ".validate": "$no.matches(/^[0-9]{1,2}$/) && (!newData.exists() || (newData.hasChildren(['name','level','candy']) && newData.child('name').isString() && newData.child('name').val().length <= 10 && newData.child('level').isNumber() && newData.child('candy').isNumber() && newData.child('candy').val() >= 0 && newData.child('candy').val() < 100000))"
           }
         },
+        "keys": {
+          "$no": {
+            ".write": "(auth != null && root.child('classes/' + $code + '/tkey').exists() && root.child('classes/' + $code + '/thosts/' + auth.uid).val() === root.child('classes/' + $code + '/tkey').val()) || (auth != null && !data.exists() && newData.exists() && root.child('classes/' + $code + '/meta').exists())",
+            ".validate": "$no.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().length <= 64"
+          }
+        },
+        "binds": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && (!newData.exists() || newData.child('k').val() === newData.parent().parent().child('keys/' + newData.child('no').val()).val())",
+            ".validate": "newData.hasChildren(['no','k']) && newData.child('no').isString() && newData.child('no').val().matches(/^[0-9]{1,2}$/) && newData.child('k').isString()",
+            "no": {},
+            "k": {},
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "probe": {
+          "$no": {
+            ".read": "(auth != null && root.child('classes/' + $code + '/binds/' + auth.uid + '/no').val() === $no && root.child('classes/' + $code + '/binds/' + auth.uid + '/k').val() === root.child('classes/' + $code + '/keys/' + $no).val())"
+          }
+        },
+        "tkey": {
+          ".write": "auth != null && (!data.exists() || (auth != null && root.child('classes/' + $code + '/tkey').exists() && root.child('classes/' + $code + '/thosts/' + auth.uid).val() === root.child('classes/' + $code + '/tkey').val()))",
+          ".validate": "newData.isString() && newData.val().length <= 64"
+        },
+        "thosts": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          }
+        },
+        "tcheck": {
+          ".read": "(auth != null && root.child('classes/' + $code + '/tkey').exists() && root.child('classes/' + $code + '/thosts/' + auth.uid).val() === root.child('classes/' + $code + '/tkey').val())"
+        },
         "link": {
           ".read": "auth != null",
-          ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
+          ".write": "(auth != null && root.child('classes/' + $code + '/tkey').exists() && root.child('classes/' + $code + '/thosts/' + auth.uid).val() === root.child('classes/' + $code + '/tkey').val())",
           "hub": {
             ".validate": "newData.isString() && newData.val().length <= 200 && newData.val().matches(/^[A-Za-z0-9_-]+\\.[a-z0-9-]+\\.[a-z0-9-]+$/)"
           },
@@ -29,7 +66,7 @@
         },
         "wonri": {
           ".read": "auth != null",
-          ".write": "auth != null && root.child('classes').child($code).child('meta').exists()",
+          ".write": "(auth != null && root.child('classes/' + $code + '/tkey').exists() && root.child('classes/' + $code + '/thosts/' + auth.uid).val() === root.child('classes/' + $code + '/tkey').val())",
           "all": {
             ".validate": "newData.isBoolean()"
           },

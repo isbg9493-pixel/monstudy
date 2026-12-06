@@ -58,6 +58,15 @@ function onceToday(k, n) {
 function markPass(k) {
   const u = prog(W.unit.id);
   if (!u.p[k]) u.p[k] = today();
+  // 🎁 5칸을 처음 모두 통과 → 원리 캡슐 (단원마다 한 번, 노선 속성 몽몽이)
+  if (!u.cap && STEPS.every(s => u.p[s.k])) {
+    u.cap = 1;
+    const s = C.stu();
+    s.caps = s.caps || [];
+    if (s.caps.length < WONRI.CAP_MAX) s.caps.push(W.unit.line);
+    C.refreshHud();
+    setTimeout(() => { toast(`🎁 <b>원리 캡슐</b>을 받았어요!<br><small>${esc(W.unit.title)} 완주 · 뽑기에서 열면 희귀 이상 몽몽이</small>`, 3600); sfx('win'); speak('원리 캡슐을 받았어요!'); }, 1200);
+  }
   C.save(true);
 }
 // MKL: 허브에 로그인한 반만. 결과 문구를 돌려준다
@@ -120,8 +129,8 @@ function drawMap() {
     const b = document.createElement('button');
     b.className = 'wn-unit' + (done === 5 ? ' clear' : '');
     b.style.setProperty('--lc', ln.color || '#ffd451');
-    b.innerHTML = `<span class="wn-no">${idx + 1}</span><span class="wn-name"><b>${esc(u.title)}</b><small>${esc(ln.name || '')} · ${esc(W.tools[u.tool]?.name || '')}</small></span>
-      <span class="wn-dots">${STEPS.map(s => `<i class="${passed(u.id, s.k) ? 'on' : ''}" title="${s.n}"></i>`).join('')}</span>${done === 5 ? '<span class="wn-flag">🏁</span>' : ''}`;
+    b.innerHTML = `<span class="wn-no">${idx + 1}</span><span class="wn-name"><b>${esc(u.title)}</b><small>${WONRI.LINE_ICON[u.line] || ''} ${esc(ln.name || '')} · 💡 ${esc(W.tools[u.tool]?.name || '')}</small></span>
+      <span class="wn-dots">${STEPS.map(s => `<i class="${passed(u.id, s.k) ? 'on' : ''}" title="${s.n}"></i>`).join('')}</span>${done === 5 ? '<span class="wn-flag">🏁</span>' : '<span class="wn-cap" title="5칸 완주하면 원리 캡슐">🎁</span>'}`;
     b.onclick = () => { sfx('tap'); openUnit(u); };
     map.appendChild(b);
   });
@@ -269,6 +278,7 @@ async function quiz(kind) {
       <div id="wnCh"></div><div class="wn-hint" id="wnHint"></div>
       <div class="row wn-nav"><button class="btn primary" id="wnNext" hidden>다음 ▶</button></div></div>`;
     $('wnSay').onclick = () => speak(sayOf(q));
+    if (document.body.dataset.theme === 'young') setTimeout(() => !stale(run) && speak(sayOf(q)), 300); // 어린 학년은 문제를 읽어 줌
     const finishQ = (msg) => {
       done = true;
       $('wnHint').innerHTML = msg;

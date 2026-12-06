@@ -390,3 +390,28 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 .wn-ans .big-input { flex: 1; margin: 0; }
 .wn-w { width: 100%; min-height: 80px; font-size: 18px; padding: 10px; border: var(--line); border-radius: 14px; font-family: 'Gothic A1'; font-weight: 700; resize: vertical; }
 @media (max-width: 640px) { .wn-two { grid-template-columns: 1fr; } .wn-text { font-size: 19px; } .wn-steps button { font-size: 15px; } }
+
+/* ===== 4차-2: 원리 캡슐 · 학년대 테마 ===== */
+.dock button { position: relative; }
+.dock-badge { position: absolute; top: -8px; right: -8px; min-width: 28px; height: 28px; padding: 0 6px; border-radius: 14px; border: 3px solid var(--ink);
+  background: var(--yellow); font-size: 15px; display: grid; place-items: center; animation: bump .8s infinite alternate; }
+.wn-cap { position: absolute; top: -8px; right: -4px; font-size: 20px; opacity: .45; filter: grayscale(.6); }
+
+/* young(유아~2학년): 크게·또박또박 */
+body[data-theme="young"] .wn-text { font-size: 26px; }
+body[data-theme="young"] .wn-choices button { font-size: 30px; min-height: 84px; }
+body[data-theme="young"] .wn-hint { font-size: 20px; }
+/* mid(3~4학년): 기본 크기 */
+/* upper(5~6학년): 덜 유아적 — 남색·민트 중심, 탐험 지도 느낌, 글자 조금 작게 */
+body[data-theme="upper"] .panel { background: #fbfaf6; }
+body[data-theme="upper"] .panel h2 { color: #1b1f3b; letter-spacing: .5px; }
+body[data-theme="upper"] .wonri-btn { background: linear-gradient(120deg, #1b1f3b, #2f3a72); color: #fff; }
+body[data-theme="upper"] .wonri-btn small { color: #bfe9da; }
+body[data-theme="upper"] #wonri .panel { background: #f4efe1 radial-gradient(circle at 20% 10%, rgba(111, 224, 184, .18), transparent 40%),
+  repeating-linear-gradient(0deg, transparent 0 39px, rgba(27, 31, 59, .05) 39px 40px), repeating-linear-gradient(90deg, transparent 0 39px, rgba(27, 31, 59, .05) 39px 40px); }
+body[data-theme="upper"] .wn-unit { border-radius: 12px; }
+body[data-theme="upper"] .wn-no { border-radius: 8px; color: #fff; background: #1b1f3b; }
+body[data-theme="upper"] .wn-text { font-size: 20px; }
+body[data-theme="upper"] .wn-choices button { font-size: 21px; min-height: 64px; border-radius: 14px; }
+body[data-theme="upper"] .wn-steps button.on { background: var(--mint); }
+body[data-theme="upper"] .wn-card { border-radius: 14px; }

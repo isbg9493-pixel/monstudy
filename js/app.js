@@ -1,6 +1,6 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
 import * as store from './store.js';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, isHouseCell, isYoung, today } from './levels.js';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today } from './levels.js';
 import { MONS, MON, GACHA_POOL } from './mons.js';
 import { GAMES, play, rewardFor, stopGame } from './games.js';
 import { makeQuestion } from './quiz/index.js';
@@ -177,6 +177,16 @@ numpad($('lgPad'), {
   },
 });
 
+// 섬 쓰기 열쇠 묶기 (보안 규칙: 내 번호 칸은 이 기기가 맞는 열쇠로 묶였을 때만 쓸 수 있음)
+async function bindOrBlock(pin) {
+  const r = await store.bindStudent(S.code, LG.no, pin);
+  if (r !== 'mismatch') return true;
+  pinShake();
+  toast('섬 열쇠가 맞지 않아요 🔐<br>선생님께 <b>섬 열쇠 초기화</b>를 부탁해요', 3600);
+  lgShow('lgNum');
+  return false;
+}
+
 async function pinDone() {
   const pin = LG.pin;
   // ---- 허브(학급 비밀번호) ----
@@ -189,7 +199,7 @@ async function pinDone() {
     const r = await S.hub.createPin(LG.sid, pin);
     if (r !== true) { LG.mode = 'hub'; toast('이미 비밀번호가 정해져 있어요'); return startPin(`${LG.no}번 ${esc(LG.roster[LG.no].name)}, 학급 비밀번호 4자리`); }
     sfx('win'); toast('비밀번호를 정했어요! 꼭 기억해요 🔑', 2400);
-    return hubEnter();
+    return hubEnter(pin);
   }
   if (LG.mode === 'hub') {
     if (Date.now() < LG.lockUntil) { LG.pin = ''; drawPin(); return toast('잠깐 쉬었다가 다시 해요 ⏳'); }
@@ -199,7 +209,7 @@ async function pinDone() {
       return;
     }
     LG.fails = 0;
-    return hubEnter();
+    return hubEnter(pin);
   }
   // ---- 예전 방식(섬 비밀 숫자) ----
   if (LG.mode === 'create1') { LG.pin1 = pin; LG.mode = 'create2'; return startPin('한 번 더 똑같이 눌러요'); }
@@ -208,6 +218,7 @@ async function pinDone() {
     try {
       const exist = await store.loadStudent(S.code, LG.no);
       if (exist) { toast('방금 다른 친구가 이 번호를 썼어요'); LG.roster = await store.getRoster(S.code); renderNumGrid(); return lgShow('lgNum'); }
+      if (!(await bindOrBlock(pin))) return;
       const stu = store.newStudent(LG.name, LG.level, await store.hash(`${S.code}|${LG.no}|${pin}`));
       await store.saveStudent(S.code, LG.no, stu, true);
       enterGame(LG.no, stu, true);
@@ -219,6 +230,7 @@ async function pinDone() {
   const stu = await store.loadStudent(S.code, LG.no);
   if (!stu) { toast('기록을 찾을 수 없어요'); return lgShow('lgNum'); }
   if (!stu.pinHash) { // 선생님이 비밀 숫자를 초기화함 → 지금 누른 숫자가 새 비밀 숫자
+    if (!(await bindOrBlock(pin))) return;
     stu.pinHash = await store.hash(`${S.code}|${LG.no}|${pin}`);
     await store.saveStudent(S.code, LG.no, stu, true);
     toast('새 비밀 숫자가 저장됐어요 🔑', 2200);
@@ -228,6 +240,7 @@ async function pinDone() {
     return;
   }
   LG.fails = 0;
+  if (!(await store.checkBind(S.code, LG.no)) && !(await bindOrBlock(pin))) return;
   enterGame(LG.no, stu, false);
 }
 
@@ -236,7 +249,13 @@ $('lgCode').addEventListener('keydown', e => { if (e.key === 'Enter') lgEnterCla
 $('lgBack1').onclick = () => lgShow('lgClass');
 document.querySelectorAll('[data-back]').forEach(b => (b.onclick = () => { sfx('tap'); lgShow(b.dataset.back); }));
 // 허브 로그인 성공 → 섬 기록(번호 = 허브 번호)을 불러오거나, 처음이면 단계만 골라 새로 만든다
-async function hubEnter() {
+// pin: 방금 넣은 학급 비밀번호(섬 열쇠를 만들 때 씀). '맞아요?'로 들어오면 없음 → 섬 열쇠가 살아 있어야 함
+async function hubEnter(pin) {
+  if (pin) { if (!(await bindOrBlock(pin))) return; }
+  else if (!(await store.checkBind(S.code, LG.no))) {
+    LG.mode = 'hub';
+    return startPin(`${LG.no}번 ${esc(LG.roster[LG.no].name)}, 학급 비밀번호 4자리<br><small>이 기기에서 섬 열쇠를 한 번 더 맞춰요</small>`);
+  }
   S.sid = LG.sid;
   const name = String(LG.roster[LG.no]?.name || '친구').slice(0, 10);
   let stu = null;
@@ -291,6 +310,9 @@ function refreshHud() {
   $('hudLv').textContent = LEVELS[s.level].short;
   $('hudCandy').textContent = s.candy;
   $('hudDust').textContent = s.dust;
+  const nc = (s.caps || []).length;
+  $('capBadge').hidden = !nc; $('capBadge').textContent = nc;
+  document.body.dataset.theme = themeOf(s.level);
   const on = !!(S.hub && S.sid);
   $('hudMklPill').hidden = !on;
   if (on) $('hudMkl').textContent = S.hub.balance();
@@ -457,25 +479,29 @@ function endQuiz() {
 $('qrGacha').onclick = () => { closeSheet('qzResult'); goGacha(); };
 
 // ======================= 뽑기 =======================
-function rollMon() {
-  const W = RULES.RARITY_W, tot = Object.values(W).reduce((a, b) => a + b, 0);
-  let x = Math.random() * tot, r = 1;
+// capLine: 원리 캡슐의 노선 → 희귀 이상 + 그 노선 속성 몽몽이 (없으면 같은 희귀도 아무나)
+function rollMon(capLine) {
+  const W = capLine ? WONRI.CAP_RARITY_W : RULES.RARITY_W, tot = Object.values(W).reduce((a, b) => a + b, 0);
+  let x = Math.random() * tot, r = +Object.keys(W)[0];
   for (const [k, w] of Object.entries(W)) { if ((x -= w) < 0) { r = +k; break; } }
-  const pool = GACHA_POOL.filter(m => m.r === r);
+  let pool = GACHA_POOL.filter(m => m.r === r);
+  if (capLine) { const el = WONRI.LINE_EL[capLine]; const p2 = pool.filter(m => m.el === el); if (p2.length) pool = p2; }
   return pool[Math.floor(Math.random() * pool.length)] || GACHA_POOL[0];
 }
 
 async function goGacha() {
   if (S.busy) return;
   const s = S.stu;
-  if (s.candy < RULES.GACHA_COST) {
+  const capLine = (s.caps || [])[0] || null; // 원리 캡슐이 있으면 먼저 연다 (별사탕 안 씀)
+  if (!capLine && s.candy < RULES.GACHA_COST) {
     toast(`별사탕이 ${RULES.GACHA_COST - s.candy}개 더 필요해요 🍬<br>공부하거나 놀이터에서 모아 와요!`, 2400);
     if (isYoung(s.level)) speak('별사탕이 모자라요. 공부하거나 놀이를 해요!');
     return setTimeout(openStudy, 900);
   }
   S.busy = true;
-  s.candy -= RULES.GACHA_COST;
-  const m = rollMon();
+  if (capLine) { s.caps.shift(); toast(`🎁 원리 캡슐을 열어요!<br><small>${WONRI.LINE_ICON[capLine] || ''} ${ELEMENTS[WONRI.LINE_EL[capLine]]?.icon || ''} 희귀 이상 몽몽이</small>`, 2400); }
+  else s.candy -= RULES.GACHA_COST;
+  const m = rollMon(capLine);
   const had = s.dex[m.id];
   let dustGain = 0;
   if (had) { had.n++; dustGain = RULES.DUST_DUP[m.r]; s.dust += dustGain; }
@@ -1223,6 +1249,7 @@ $('setLogout').onclick = async () => {
   closeSheet('settings');
   S.stu = null; S.no = null;
   S.hubOff?.(); S.hubOff = null;
+  await store.unbind(S.code);
   if (S.hub) { await S.hub.logout(); S.sid = null; } // 학급 로그인도 풀기 (다음엔 비밀번호 필요)
   showLogin();
   if (S.code && S.hub) { renderNumGrid(); lgShow('lgNum'); }

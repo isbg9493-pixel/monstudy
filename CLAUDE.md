@@ -101,6 +101,7 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - 배움 숲: 맞힌 문제 1 (연산 0.5, 진단 1) + 끝까지 마치면 3 → 하루 40 (daily.learn)
 - 🧭 원리 원정(WONRI): 디딤 끝 2 · 적용 장면 끝 2 (단원마다 하루 한 번) · 드릴·응용 첫 시도 정답 1 · 고난도 정답+한 줄 설명 3 → 하루 40 (daily.wonri)
   - MKL(허브 연결 반만, app 'wonri'): 응용 통과 3 · 고난도 정답+한 줄 설명(8글자 이상) 5 — 단원마다 하루 한 번(ref `wonri:{단원}:use|deep`, perDay), 하루 상한은 체크보드 💰 MKL 앱 상한(기본 10)
+- 🎁 원리 캡슐(WONRI.CAP_*): 단원 5칸을 처음 모두 통과하면 1개(단원마다 한 번, stu.caps 에 노선 id, 최대 20) → 뽑기 때 캡슐부터 엶(별사탕 안 씀), 희귀 70 / 영웅 25 / 전설 5, 노선 속성(LINE_EL) 몽몽이 우선
 - 마을: 땅 30·50·70…(가진 땅 수 × 20 + 30), 집 40~150, 색 바꾸기 3, 물건 2~30 (치우면 전액 환불), 땅 하나에 물건 40개
 
 ## 6. 대결 규칙 (battle.js)
@@ -118,9 +119,16 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
     stats:{math|eng|kor|sci|hist|soc|gen:{c,w}}, daily:{d:'YYYY-MM-DD',과목키..., win, game},
     wins, losses, last,
     town:{plots:{칸번호:{h, wall, roof, items:[[물건,x,z,방향]]}}},
-    wonri:{u:{단원id:{p:{칸:'첫 통과 날짜'}, t:{d, 칸:1(오늘 보상)}, r:{d, n:회차}, best:{drill,use}, note:{d,q,a,w}}}},
+    caps:['area',…] 원리 캡슐(노선 id),
+    wonri:{u:{단원id:{cap:1(캡슐 받음), p:{칸:'첫 통과 날짜'}, t:{d, 칸:1(오늘 보상)}, r:{d, n:회차}, best:{drill,use}, note:{d,q,a,w}}}},
     learn:{stickers, logs:[{t,m,dom,skill,tier,id,ok,err,…}] (최근 400), diag:[…]}}   ← learn은 배움 숲만 씀
 - 학생 저장은 update()로: 섬 앱이 모르는 learn 칸을 덮어쓰지 않게
+/classes/{classCode}/keys/{no}   학생 쓰기 열쇠 = hash('skey|반|번호|PIN') — 아무도 못 읽음. 없을 때만 학생이 한 번 씀, 교사는 지움(초기화)
+/classes/{classCode}/binds/{uid} {no, k} 이 기기 = 그 번호. 규칙이 '쓴 뒤의' keys/{no} 와 같을 때만 허락(열쇠 정하기와 한 번에)
+/classes/{classCode}/probe/{no}  (빈 칸) 묶임이 유효한지 확인용 — 맞는 열쇠로 묶인 기기만 읽힘
+/classes/{classCode}/tkey        교사 열쇠 = hash('tkey|반|교사PIN') — 아무도 못 읽음. 없을 때만 씀(반 만들 때·첫 교사 로그인)
+/classes/{classCode}/thosts/{uid} 이 기기가 넣은 교사 열쇠 → tkey 와 같으면 '교사'  · /tcheck 교사만 읽힘(확인용)
+  쓰기 권한: students/{no} = 교사 또는 그 번호로 묶인 기기 · link·wonri·keys 지우기 = 교사
 /classes/{classCode}/link/hub   체크보드(허브) 연결 코드 'apiKey.projectId.region' — 있으면 허브 로그인
 /classes/{classCode}/wonri       {all: 검수 전 문항도 내기, ok:{문항id:true} 교사 승인}
 /rooms/{4자리}  {state:'wait'|'play'|'end', created, host:{uid,name,deck,left},
@@ -169,7 +177,13 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - [x] 원정 문제은행은 교사 승인(또는 엔진 reviewed)만 — 적용 장면·고난도 문항이 하나도 없으면 안내 후 넘어가기(별사탕 없음), 응용은 생성기로 채움
 - [x] MKL 거절(상한·중복·꺼짐·규칙) → 한 줄 안내만, 별사탕은 그대로
 - [x] 원정 도중 다른 칸으로 옮김 → 늦게 온 문제·위젯은 버림(run 번호)
-- [ ] (M4-2) 섬 규칙이 허브 로그인을 확인하지 못함 → 반 친구가 남의 섬 기록·link·wonri 를 쓸 수 있음
+- [x] 반 친구가 남의 섬 기록을 씀 → 쓰기 열쇠(keys/binds)로 막음. 열쇠는 PIN(허브 반은 학급 비밀번호)에서 만들어서 기기가 바뀌어도 같은 열쇠
+- [x] 업데이트 전부터 쓰던 학생 → 다음 로그인 때 열쇠가 처음 정해짐 / '맞아요?'로 들어왔는데 이 기기 열쇠가 없음 → 비밀번호 한 번 더
+- [x] 열쇠가 안 맞음(체크보드에서 PIN 초기화·누가 먼저 정함) → "섬 열쇠가 맞지 않아요" → 교사 현황판 [섬 열쇠 초기화] (섬 비밀 숫자 반은 [PIN 초기화]가 열쇠도 지움)
+- [x] 교사 열쇠가 PIN과 다름 → 교사 현황판 경고(콘솔에서 tkey 지우고 다시 로그인)
+- [ ] 한계: 아직 열쇠를 안 정한 번호는 다른 아이가 먼저 정할 수 있음(classcheck PIN 과 같은 한계) → 규칙 게시 후 첫날 다 같이 로그인
+- [x] 원리 캡슐이 있으면 뽑기 버튼에 숫자 배지, 뽑을 때 캡슐부터 씀
+- [x] 학년대 테마: body[data-theme] = young(lv0~4, 원정 문제 자동 읽기·큰 글자) / mid(lv5~6) / upper(lv7~8, 남색·민트·탐험 지도)
 
 ## 10. 작업 규칙
 - 코드는 항상 파일 전체로 수정, 상수는 levels.js에만

@@ -51,5 +51,6 @@ $('wnW').value = '큰 두 수를 곱해야 가장 커지니까'; $('wnDone').cli
 console.log('deep:', $('wnBody').textContent.replace(/\s+/g,' ').slice(0,100));
 console.log('earned', JSON.stringify(earned.map(a=>[a[1],a[3]])), 'candy', stu.candy, 'daily', stu.daily.wonri);
 console.log('progress', JSON.stringify(stu.wonri.u['e5-mix']));
-console.log('normalize roundtrip', JSON.stringify(normalize(JSON.parse(JSON.stringify(stu))).wonri.u['e5-mix'].p));
+console.log('caps', JSON.stringify(stu.caps), 'capflag', stu.wonri.u['e5-mix'].cap);
+console.log('normalize roundtrip', JSON.stringify(normalize(JSON.parse(JSON.stringify(stu))).wonri.u['e5-mix'].p), JSON.stringify(normalize(JSON.parse(JSON.stringify(stu))).caps));
 process.exit();

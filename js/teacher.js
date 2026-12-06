@@ -20,6 +20,9 @@ $('tGo').onclick = async () => {
   const meta = await store.getClassMeta(code);
   $('tTitle').textContent = `${meta?.name || code} (${code})`;
   $('loginBox').hidden = true; $('board').hidden = false;
+  if (st.online && store.TEACHER_KEY_OK === false) {
+    $('tKeyWarn').hidden = false; // 다른 열쇠가 먼저 들어가 있음 → 교사 쓰기(단계·초기화·연결·승인)가 막힘
+  }
   $('hubBox').hidden = !st.online; $('wonriBox').hidden = false;
   load();
   loadHub();
@@ -66,7 +69,7 @@ function render() {
       <td title="${note ? esc(`${note.d} ✍️ ${note.w}`) : ''}">${wa ? `🏁${wc} / ${wa}${note ? ' ✍️' : ''}` : '<span class="muted">-</span>'}</td>
       ${SUBJECTS.map(sj => `<td>${rateCell(s.stats[sj.key])}</td>`).join('')}
       <td>${todayCandy}</td><td>${s.wins}승 ${s.losses}패</td><td>${ago(s.last)}</td>
-      <td>${LINK ? '' : `<button data-reset="${no}">PIN 초기화</button> `}<button data-del="${no}">삭제</button></td></tr>`;
+      <td>${LINK ? `<button data-key="${no}">섬 열쇠 초기화</button> ` : `<button data-reset="${no}">PIN 초기화</button> `}<button data-del="${no}">삭제</button></td></tr>`;
   }
   if (!rows.length) h += `<tr><td colspan="13" class="muted">아직 들어온 학생이 없어요</td></tr>`;
   $('tTable').innerHTML = h;
@@ -77,7 +80,12 @@ function render() {
   $('tTable').querySelectorAll('[data-reset]').forEach(b => (b.onclick = async () => {
     if (!confirm(`${b.dataset.reset}번 학생의 비밀 숫자를 초기화할까요?`)) return;
     await store.updateStudentField(CODE, b.dataset.reset, 'pinHash', '');
+    await store.resetKey(CODE, b.dataset.reset);
     toast('초기화했어요. 학생이 처음 누른 4자리가 새 비밀 숫자예요');
+  }));
+  $('tTable').querySelectorAll('[data-key]').forEach(b => (b.onclick = async () => {
+    if (!confirm(`${b.dataset.key}번 학생의 섬 열쇠를 초기화할까요?\n(체크보드에서 비밀번호를 바꿨거나 "섬 열쇠가 맞지 않아요"가 뜰 때) 학생이 다음에 넣는 학급 비밀번호로 새 열쇠가 생겨요.`)) return;
+    try { await store.resetKey(CODE, b.dataset.key); toast('섬 열쇠를 초기화했어요'); } catch { toast('초기화가 안 됐어요 (교사 열쇠 확인)'); }
   }));
   $('tTable').querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => {
     if (!confirm(`${b.dataset.del}번 학생 기록을 모두 지울까요? 되돌릴 수 없어요.`)) return;
