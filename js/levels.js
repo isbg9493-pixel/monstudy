@@ -39,6 +39,7 @@ export const RULES = {
   GAME_DAILY: 40,        // 미니게임 하루 별사탕 상한
   GAME_MAX: 8,           // 미니게임 한 판 최대 별사탕
   LEARN_DAILY: 40,       // 배움 숲 하루 별사탕 상한
+  LEARN_MAX_LV: 3,       // 배움 숲은 1학년(lv3)까지만 보임 — 높은 학년이 쉬운 문제로 별사탕을 모으지 않게
   WIN_CANDY: 5, LOSE_CANDY: 1, WIN_CANDY_DAILY: 3,
   ROUND_TIME: { young: 0, old: 20 }, // 대결 문제 제한 시간(초), 0 = 없음
   ROOM_TTL: 30 * 60 * 1000,

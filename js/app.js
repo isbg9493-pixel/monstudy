@@ -361,6 +361,7 @@ function openStudy() {
     b.onclick = () => { sfx('tap'); closeSheet('study'); startQuiz(sj.key); };
     list.appendChild(b);
   }
+  $('openLearn').hidden = S.stu.level > RULES.LEARN_MAX_LV; // 배움 숲은 1학년까지만
   openSheet('study');
   if (isYoung(S.stu.level)) speak('무엇을 공부할까요? ' + SUBJECTS.map(x => x.name).join(', '));
 }
@@ -1009,6 +1010,7 @@ $('btQuit').onclick = () => {
 
 // ======================= 배움 숲 (iframe) =======================
 function openLearn() {
+  if (S.stu.level > RULES.LEARN_MAX_LV) return toast('배움 숲은 1학년까지 열려요. 🧭 원리 원정에 도전해 봐요!');
   closeSheet('study');
   S.busy = true; S.scene?.pause(true);
   $('dock').hidden = $('hud').hidden = $('homeHint').hidden = true;
@@ -1042,6 +1044,7 @@ initWonri({
 $('openWonri').onclick = () => { sfx('tap'); closeSheet('study'); openWonri(); };
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || e.data?.src !== 'mm-learn' || !S.stu) return;
+  if (S.stu.level > RULES.LEARN_MAX_LV) return; // 2학년 이상은 배움 숲 보상 없음(주소로 직접 열어도)
   if (e.data.type === 'close') closeLearn();
   if (e.data.type === 'ready') learnHello();
   if (e.data.type === 'reward') {
