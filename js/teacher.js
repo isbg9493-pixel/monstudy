@@ -24,9 +24,8 @@ $('tGo').onclick = async () => {
     $('tKeyWarn').hidden = false; // 다른 열쇠가 먼저 들어가 있음 → 교사 쓰기(단계·초기화·연결·승인)가 막힘
   }
   $('hubBox').hidden = !st.online; $('wonriBox').hidden = false;
-  load();
+  load().finally(loadWonri);   // 학생 학년을 알아야 검수 목록에서 우리 반 학년을 먼저 보여 줌
   loadHub();
-  loadWonri();
 };
 $('tRefresh').onclick = load;
 
@@ -157,10 +156,19 @@ async function loadWonri() {
   $('wnAll').checked = CFG.all;
   const sel = $('rvUnit');
   sel.innerHTML = '';
-  for (const [g, subject] of [['e5', 'math'], ['e5', 'lit']]) {
-    const L = await E.listUnits(g, { subject }).catch(() => null); if (!L) continue;
-    for (const [t, us] of Object.entries(L.terms)) for (const u of us) sel.insertAdjacentHTML('beforeend', `<option value="${u.id}">${esc(L.name)} ${t}학기 · ${esc(u.title)}</option>`);
+  // 학습 단계(LEVELS)에 있는 학년을 모두 훑어, 교과 단원 지도(문제은행 있음)만 목록에 넣는다. 기초 지도(basic)는 검수할 문항이 없어 뺀다.
+  const grades = [...new Set(Object.values(LEVELS).map(l => l.g).filter(Boolean))];
+  for (const subject of ['math', 'lit']) for (const g of grades) {
+    const L = await E.listUnits(g, { subject }).catch(() => null); if (!L || L.basic) continue;
+    const grp = document.createElement('optgroup');
+    grp.label = `${L.name} ${subject === 'lit' ? '문해' : '수학'}`;
+    for (const [t, us] of Object.entries(L.terms)) for (const u of us) grp.insertAdjacentHTML('beforeend', `<option value="${u.id}">${esc(L.name)} ${t}학기 · ${esc(u.title)}</option>`);
+    if (grp.children.length) sel.appendChild(grp);
   }
+  // 우리 반 학생들이 가장 많이 있는 학년을 먼저 보여 준다
+  const cnt = {}; Object.values(DATA || {}).forEach(s => { const gg = LEVELS[s.level]?.g; if (gg) cnt[gg] = (cnt[gg] || 0) + 1; });
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a]).find(gg => sel.querySelector(`option[value^="${gg}-"]`));
+  if (top) sel.value = sel.querySelector(`option[value^="${top}-"]`).value;
   RV.unit = sel.value;
   drawReview();
 }
