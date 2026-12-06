@@ -18,7 +18,7 @@ index.html            학생용 앱 (모든 화면 sheet)
 learn.html            배움 숲 (빌드 결과물 — 직접 고치지 말고 learn/src 수정 후 tools/build-learn.py)
 learn/theme.css       배움 숲에 몽몽 디자인 입히기 (원본 CSS 뒤에 덮어씀) + 몽몽 짝꿍·별사탕 표시
 learn/src/*.html      배움 숲 원본 (가정용 '배움마을' Apps Script에서 가져온 Core·Literacy·Gym·Think·Life)
-teacher.html          교사 현황판 (반 코드 + 교사 PIN)
+teacher.html          교사 현황판 (반 코드 + 교사 PIN) · 📊 원정 학습 현황(학년·학기별 학생 × 단원 5칸, 칸 누르면 단원 기록·고난도 한 줄 설명, 한 줄 설명 모아 보기, CSV) · 문제은행 검수
 setup.html            다른 선생님용 Firebase 설정 안내 + 반 만들기
 css/style.css         디자인 시스템 + 화면 스타일
 js/config.js          Firebase 설정값 (비어 있으면 로컬 모드)
@@ -33,6 +33,7 @@ js/quiz/index.js      과목별 문제 뽑기 통합 + 정답 검사
 js/mons.js            몽몽이 100종 (30계열×3단계 + 전설 10), 뽑기 풀, 옛 id 이전표
 js/games.js           미니게임 3종 (별사탕 받기·짝 맞추기·몽몽 잡기)
 js/config.js 의 HUB_DEFAULT  체크보드(허브) 연결 코드 기본값 · ENGINE_URLS 엔진 주소(형제 저장소 → 원본)
+js/frac.js            분수 글자 '3/4'·'2 3/5' → 세로 분수 (watchFrac: 원정 화면·교사 현황판, 엔진 render/frac.js 와 같은 코드)
 js/engine.js          wonri-engine 불러오기(loadEngine: init + widgets.css·q.css) · MKL 은행 도구(loadBankClient = 엔진 v1/bank-client.js)
 js/wonri.js           🧭 원리 원정: 학년 지도 → 단원 → 5칸 계단(디딤·적용 장면·드릴·응용·생각 고난도), 별사탕·MKL 보상
 tools/check-wonri.mjs 원정 화면 jsdom 시뮬레이션 (npm i jsdom 후 node tools/check-wonri.mjs)

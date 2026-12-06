@@ -1,11 +1,12 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
-// + MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
+// + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
 import * as store from './store.js';
 import { LEVELS, SUBJECTS, today } from './levels.js';
 import { MONS } from './mons.js';
 import { HUB_DEFAULT } from './config.js';
 import { loadEngine, loadBankClient } from './engine.js';
 import { $, esc, toast } from './ui.js';
+import { watchFrac } from './frac.js';
 
 let CODE = null, DATA = {}, LINK = '';
 const st = await store.initStore();
@@ -23,11 +24,11 @@ $('tGo').onclick = async () => {
   if (st.online && store.TEACHER_KEY_OK === false) {
     $('tKeyWarn').hidden = false; // 다른 열쇠가 먼저 들어가 있음 → 교사 쓰기(단계·초기화·연결·승인)가 막힘
   }
-  $('hubBox').hidden = !st.online; $('wonriBox').hidden = false;
-  load().finally(loadWonri);   // 학생 학년을 알아야 검수 목록에서 우리 반 학년을 먼저 보여 줌
+  $('hubBox').hidden = !st.online; $('wonriBox').hidden = false; $('progBox').hidden = false;
+  load().finally(async () => { await loadWonri(); await loadProg(); });   // 학생 학년을 알아야 우리 반 학년을 먼저 보여 줌
   loadHub();
 };
-$('tRefresh').onclick = load;
+$('tRefresh').onclick = () => load().then(drawProg);
 
 async function load() {
   DATA = await store.getAllStudents(CODE);
@@ -216,3 +217,106 @@ async function setAll(on) {
 }
 $('rvAllOk').onclick = () => setAll(true);
 $('rvAllNo').onclick = () => setAll(false);
+
+// ======================= 📊 원정 학습 현황 =======================
+// 학생 × 단원 표: 칸마다 5칸(디딤·적용·드릴·응용·고난도) 통과 표시. 데이터는 students/{no}.wonri.u[단원].p(첫 통과 날짜)·best·note
+const WST = [['didim', '디딤'], ['apply', '적용'], ['drill', '드릴'], ['use', '응용'], ['deep', '고난도']];
+const PG = { grade: null, term: null, maps: {}, sel: null };
+watchFrac($('pgDetail')); watchFrac($('pgNotes')); watchFrac($('rvList'));
+
+async function loadProg() {
+  if (!E) return;
+  const grades = [...new Set(Object.values(LEVELS).map(l => l.g).filter(Boolean))];
+  const opts = [];
+  for (const subject of ['math', 'lit']) for (const g of grades) {
+    const L = await E.listUnits(g, { subject }).catch(() => null); if (!L) continue;
+    const key = `${g}|${subject}`; PG.maps[key] = L;
+    opts.push(`<option value="${key}">${esc(L.name)} ${subject === 'lit' ? '문해' : '수학'}</option>`);
+  }
+  $('pgGrade').innerHTML = opts.join('');
+  // 우리 반 학생이 가장 많은 학년의 수학을 먼저
+  const cnt = {}; Object.values(DATA || {}).forEach(s => { const g = LEVELS[s.level]?.g; if (g) cnt[g] = (cnt[g] || 0) + 1; });
+  const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+  if (top && PG.maps[`${top}|math`]) $('pgGrade').value = `${top}|math`;
+  PG.grade = $('pgGrade').value; PG.term = null;
+  drawProg();
+}
+$('pgGrade').onchange = () => { PG.grade = $('pgGrade').value; PG.term = null; PG.sel = null; drawProg(); };
+$('pgToday').onchange = () => drawNotes();
+
+const unitsOf = () => {
+  const L = PG.maps[PG.grade]; if (!L) return [];
+  const terms = Object.keys(L.terms).filter(t => L.terms[t].length);
+  if (!PG.term || !terms.includes(PG.term)) PG.term = terms[0];
+  return L.terms[PG.term] || [];
+};
+const stuRows = () => Object.entries(DATA).map(([no, s]) => [no, store.normalize(s)]).sort((a, b) => a[0] - b[0]);
+const passN = (u) => WST.filter(([k]) => u?.p?.[k]).length;
+
+function drawProg() {
+  const L = PG.maps[PG.grade]; if (!L) { $('pgTable').innerHTML = ''; return; }
+  const units = unitsOf();
+  const tn = L.termNames || {};
+  $('pgTerms').innerHTML = Object.keys(L.terms).filter(t => L.terms[t].length).map(t => `<button class="btn mini ${t === PG.term ? 'on' : ''}" data-t="${t}">${esc(tn[t] || t + '학기')}</button>`).join(' ');
+  $('pgTerms').querySelectorAll('[data-t]').forEach(b => (b.onclick = () => { PG.term = b.dataset.t; PG.sel = null; drawProg(); }));
+  const rows = stuRows();
+  // 이 학년 학생을 먼저, 다른 학년 학생은 뒤에(흐리게)
+  const g = PG.grade.split('|')[0];
+  rows.sort((a, b) => ((LEVELS[a[1].level]?.g === g ? 0 : 1) - (LEVELS[b[1].level]?.g === g ? 0 : 1)) || a[0] - b[0]);
+  let h = `<tr><th>번호</th><th>이름</th>${units.map((u, i) => `<th class="pg-unit" title="${esc(u.title)}">${i + 1}. ${esc(u.title)}</th>`).join('')}<th>완주</th></tr>`;
+  const done = units.map(() => 0), started = units.map(() => 0);
+  for (const [no, s] of rows) {
+    const mine = LEVELS[s.level]?.g === g;
+    let fin = 0;
+    const cells = units.map((u, i) => {
+      const x = s.wonri.u[u.id], n = passN(x);
+      if (n) started[i]++; if (n === 5) { done[i]++; fin++; }
+      const dots = WST.map(([k]) => `<i class="${x?.p?.[k] ? 'on' : ''} ${k === 'deep' ? 'deep' : ''}"></i>`).join('');
+      const sel = PG.sel && PG.sel.no === no && PG.sel.uid === u.id;
+      return `<td class="pg-cell ${n === 5 ? 'pg-done' : ''} ${sel ? 'pg-sel' : ''}" data-no="${no}" data-u="${u.id}" title="${esc(u.title)} · ${n}/5${x?.note ? ' · ✍️' : ''}"><span class="pg-dots">${dots}</span>${x?.note ? ' ✍️' : ''}</td>`;
+    }).join('');
+    h += `<tr style="${mine ? '' : 'opacity:.55'}"><td>${no}</td><td class="pg-name"><b>${esc(s.name)}</b><br><span class="muted">${LEVELS[s.level]?.name || ''}</span></td>${cells}<td><b>${fin}</b>/${units.length}</td></tr>`;
+  }
+  if (!rows.length) h += `<tr><td colspan="${units.length + 3}" class="muted">아직 들어온 학생이 없어요</td></tr>`;
+  else h += `<tr class="pg-foot"><td colspan="2">🏁 완주 / 시작</td>${units.map((_, i) => `<td>${done[i]} / ${started[i]}</td>`).join('')}<td></td></tr>`;
+  $('pgTable').innerHTML = h;
+  $('pgTable').querySelectorAll('[data-u]').forEach(td => (td.onclick = () => { PG.sel = { no: td.dataset.no, uid: td.dataset.u }; drawProg(); }));
+  const inG = rows.filter(([, s]) => LEVELS[s.level]?.g === g);
+  const finAll = units.reduce((a, u) => a + inG.filter(([, s]) => passN(s.wonri.u[u.id]) === 5).length, 0);
+  const notesN = rows.reduce((a, [, s]) => a + units.filter(u => s.wonri.u[u.id]?.note).length, 0);
+  $('pgSum').innerHTML = `<div>👥 이 학년 ${inG.length}명</div><div>🏁 완주 칸 ${finAll} / ${units.length * inG.length || 0}</div><div>✍️ 한 줄 설명 ${notesN}개</div>`;
+  drawDetail(); drawNotes();
+}
+
+function drawDetail() {
+  const box = $('pgDetail');
+  if (!PG.sel || !DATA[PG.sel.no]) { box.innerHTML = ''; return; }
+  const s = store.normalize(DATA[PG.sel.no]), u = unitsOf().find(x => x.id === PG.sel.uid), x = s.wonri.u[PG.sel.uid];
+  if (!u) { box.innerHTML = ''; return; }
+  const steps = WST.map(([k, n]) => `<span class="tag ${x?.p?.[k] ? 'step' : ''}">${n} ${x?.p?.[k] ? '✅ ' + x.p[k].slice(5) : '–'}</span>`).join(' ');
+  const best = x?.best ? `드릴 최고 ${x.best.drill ?? '-'}개 맞힘(10문제 중) · 응용 최고 ${x.best.use ?? '-'}개 맞힘(5문제 중)` : '';
+  const note = x?.note ? `<div class="pg-note"><div class="q">${esc(x.note.d)} · 문제: ${esc(x.note.q)}</div><div>답: <b>${esc(x.note.a)}</b></div><div>✍️ ${esc(x.note.w)}</div></div>` : '<p class="muted">고난도 한 줄 설명이 아직 없어요.</p>';
+  box.innerHTML = `<div class="pg-detail"><b>${PG.sel.no}번 ${esc(s.name)}</b> · ${esc(u.title)}<div style="margin:6px 0">${steps}</div><div class="muted">${best}${x?.r?.n ? ` · 오늘 다시 하기 ${x.r.n}번` : ''}</div>${note}</div>`;
+}
+
+function drawNotes() {
+  const units = unitsOf(), only = $('pgToday').checked, td = today();
+  const list = [];
+  for (const [no, s] of stuRows()) for (const u of units) { const n = s.wonri.u[u.id]?.note; if (n && (!only || n.d === td)) list.push({ no, name: s.name, unit: u.title, ...n }); }
+  list.sort((a, b) => (a.d < b.d ? 1 : a.d > b.d ? -1 : a.no - b.no));
+  $('pgNoteSum').textContent = `${list.length}개 (학생·단원마다 가장 최근 것)`;
+  $('pgNotes').innerHTML = list.map(n => `<div class="pg-note"><div><b>${n.no}번 ${esc(n.name)}</b> · ${esc(n.unit)} <span class="muted">${esc(n.d)}</span></div><div class="q">${esc(n.q)}</div><div>답 <b>${esc(n.a)}</b> · ✍️ ${esc(n.w)}</div></div>`).join('') || '<p class="muted">아직 없어요. 학생이 고난도를 풀고 한 줄 설명을 쓰면 여기에 모여요.</p>';
+}
+
+$('pgCsv').onclick = () => {
+  const units = unitsOf(); if (!units.length) return;
+  const L = PG.maps[PG.grade];
+  const lines = [['번호', '이름', '단계', ...units.map(u => `"${u.title}"`), '완주'].join(',')];
+  for (const [no, s] of stuRows()) {
+    const ns = units.map(u => passN(s.wonri.u[u.id]));
+    lines.push([no, `"${s.name.replace(/"/g, '""')}"`, LEVELS[s.level]?.name || '', ...ns.map(n => `${n}/5`), ns.filter(n => n === 5).length].join(','));
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' }));
+  a.download = `원정현황_${CODE}_${L.name}_${PG.term}_${today()}.csv`; a.click();
+};
