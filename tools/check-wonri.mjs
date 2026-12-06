@@ -76,4 +76,13 @@ const [dq] = await E0.deepSet(LU,{seed:sd2, all:true});
 $('wnW').value = '무인 가게는 사람이 없는 가게라는 뜻이야'; $('wnDone').click(); await sleep(300);
 console.log('lit deep:', $('wnBody').textContent.replace(/\s+/g,' ').slice(0,80));
 console.log('earned', JSON.stringify(earned.map(a=>[a[1],a[2],a[3]])), 'caps', JSON.stringify(stu.caps));
+// ---------- 3학년 기초 지도 (적용·고난도 없는 단원) ----------
+$('wnBack').click(); await sleep(200);
+stu.level = 5;
+[...$('wnSubj').children].find(b => b.dataset.s === 'math').click(); await sleep(500);
+console.log('e3 terms:', $('wnTerms').textContent, '| units:', [...document.querySelectorAll('.wn-unit b')].map(b=>b.textContent).join(' | '), '| note:', $('wnInfo').textContent.slice(-30));
+document.querySelector('.wn-unit').click(); await sleep(300);
+for (let i=0;i<4;i++){ const n=$('wnNext'); if(!n) break; n.disabled=false; const t=n.textContent; n.click(); await sleep(200); if(t.includes('끝')) break; }
+await sleep(300);
+console.log('e3 apply:', $('wnBody').textContent.replace(/\s+/g,' ').slice(0,60));
 process.exit();

@@ -115,7 +115,8 @@ async function loadMap() {
   try { W.units = await E.listUnits(g, sub); } catch { if (g !== WONRI.BASE_GRADE) { g = WONRI.BASE_GRADE; W.units = await E.listUnits(g, sub).catch(() => null); } }
   W.grade = g;
   if (!W.units) { $('wnMap').innerHTML = '<p class="lead">원정 지도가 아직 없어요.</p>'; return; }
-  const note = my && my !== g ? `<br><b>${LEVELS[C.stu().level].name}</b> 원정은 준비 중이에요. 지금은 ${W.units.name} 원정을 둘러봐요.` : '';
+  const note = (my && my !== g ? `<br><b>${LEVELS[C.stu().level].name}</b> 원정은 준비 중이에요. 지금은 ${W.units.name} 원정을 둘러봐요.` : '')
+    + (W.units.basic ? '<br>🌱 이 학년은 <b>기초 지도</b>예요. 교과 단원 원정은 곧 늘어나요.' : '');
   $('wnGrade').textContent = W.units.name || '';
   W.note = note;
   if (!W.units.terms[W.term]) W.term = Object.keys(W.units.terms)[0];
@@ -131,7 +132,8 @@ function drawInfo() {
 
 function drawMap() {
   drawInfo();
-  $('wnTerms').innerHTML = Object.keys(W.units.terms).map(t => `<button class="btn mini ${t === W.term ? 'primary' : ''}" data-t="${t}">${t}학기</button>`).join('');
+  const tn = W.units.termNames || {};
+  $('wnTerms').innerHTML = Object.keys(W.units.terms).filter(t => W.units.terms[t].length).map(t => `<button class="btn mini ${t === W.term ? 'primary' : ''}" data-t="${t}">${esc(tn[t] || t + '학기')}</button>`).join('');
   $('wnTerms').querySelectorAll('button').forEach(b => (b.onclick = () => { sfx('tap'); W.term = b.dataset.t; drawMap(); }));
   const map = $('wnMap'); map.innerHTML = '';
   W.units.terms[W.term].forEach((u, idx) => {
@@ -231,6 +233,7 @@ const sayOf = q => String(q.say || q.text || '').replace(/<[^>]+>/g, '');
 // ② 적용 장면: 같은 문제를 '순서대로(기계식)'와 '원리로' 두 번 풀어 보기
 async function apply() {
   const run = W.run;
+  if (W.unit.apply?.from === 'none') return skipStep('apply', '🔍 적용 장면', '이 단원은 적용 장면이 아직 없어요. 바로 드릴로 가요!', 'drill');
   const items = await E.applySet(W.unit.id, bankOpt()).catch(() => []);
   if (stale(run)) return;
   if (!items.length) {
@@ -339,6 +342,7 @@ async function quiz(kind) {
 // ⑤ 생각 고난도: 세 번 묻기 힌트 + 답 쓰기 + 한 줄 설명
 async function deep() {
   const run = W.run;
+  if (W.unit.deep?.from === 'none') return skipStep('deep', '🧠 생각 고난도', '이 단원은 생각 고난도가 아직 없어요. 드릴과 응용을 통과했으니 이 단원은 완주!', null);
   const items = await E.deepSet(W.unit.id, bankOpt()).catch(() => []);
   if (stale(run)) return;
   if (!items.length) {
@@ -423,6 +427,12 @@ async function deep() {
     $('wnAgain').onclick = () => { sfx('tap'); prog(W.unit.id).r.n++; C.save(); go('deep'); };
     $('wnGo').onclick = backToMap;
   };
+}
+
+// 아직 없는 칸(기초 지도 단원): 안내하고 통과로 친다(별사탕 없음)
+function skipStep(k, head, msg, next) {
+  $('wnBody').innerHTML = `<div class="wn-card"><h3 class="wn-h">${head}</h3><p class="lead">${msg}</p><div class="row wn-nav"><button class="btn primary" id="wnGo">${next ? josaRo(STEPS.find(s => s.k === next).n) + ' ▶' : '원정 지도로'}</button></div></div>`;
+  $('wnGo').onclick = () => { sfx('tap'); markPass(k); next ? go(next) : backToMap(); };
 }
 
 function backToMap() {
