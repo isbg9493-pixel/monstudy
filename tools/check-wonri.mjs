@@ -9,6 +9,7 @@ const dom = new JSDOM(html, { url: new URL('../index.html', import.meta.url).hre
 const g = globalThis;
 for (const k of ['window','document','HTMLElement','Node','localStorage','navigator','CustomEvent','Event','getComputedStyle','requestAnimationFrame','SVGElement']) { try { g[k] = dom.window[k]; } catch {} }
 g.speechSynthesis = { getVoices: () => [], speak(){}, cancel(){} };
+g.SpeechSynthesisUtterance = class { constructor(t){ this.text = t; } };
 const { initWonri, openWonri } = await import('../js/wonri.js');
 const { normalize } = await import('../js/store.js');
 const stu = normalize({ name: '민준', level: 7, candy: 0 });
@@ -53,4 +54,26 @@ console.log('earned', JSON.stringify(earned.map(a=>[a[1],a[3]])), 'candy', stu.c
 console.log('progress', JSON.stringify(stu.wonri.u['e5-mix']));
 console.log('caps', JSON.stringify(stu.caps), 'capflag', stu.wonri.u['e5-mix'].cap);
 console.log('normalize roundtrip', JSON.stringify(normalize(JSON.parse(JSON.stringify(stu))).wonri.u['e5-mix'].p), JSON.stringify(normalize(JSON.parse(JSON.stringify(stu))).caps));
+// ---------- 📖 문해 원정 (보기형 고난도) ----------
+$('wnBack').click(); await sleep(200);
+[...$('wnSubj').children].find(b => b.dataset.s === 'lit').click(); await sleep(400);
+console.log('lit units:', [...document.querySelectorAll('.wn-unit b')].map(b=>b.textContent).join(' | '));
+document.querySelector('.wn-unit').click(); await sleep(300);
+for (let i=0;i<8;i++){ const n=$('wnNext'); if(!n) break; n.disabled=false; const t=n.textContent; n.click(); await sleep(200); if(t.includes('끝')) break; }
+await sleep(300);
+const LU='k5-word', sd2=E0.daySeed(LU,{sid:'s07',round:0});
+const ap = await E0.applySet(LU,{seed:sd2, all:true});
+for (const q of ap){ const b=[...$('wnCh').children].find(b=>E0.checkAnswer(q,b.dataset.v)); b.click(); await sleep(20); $('wnNext').click(); await sleep(200); }
+for (const kind of ['drill','use']) {
+  const qs = kind==='drill' ? await E0.drillSet(LU,{seed:sd2}) : await E0.useSet(LU,{seed:sd2, all:true});
+  for (let i=0;i<qs.length;i++){ const q=qs[i]; const b=[...$('wnCh').children].find(b=>E0.checkAnswer(q,b.dataset.v)); b.click(); await sleep(20); $('wnNext').click(); await sleep(150); }
+  await sleep(300);
+  console.log('lit', kind, ':', $('wnBody').textContent.replace(/\s+/g,' ').slice(0,90));
+  $('wnNx')?.click(); await sleep(400);
+}
+const [dq] = await E0.deepSet(LU,{seed:sd2, all:true});
+[...$('wnCh').children].find(b=>E0.checkAnswer(dq,b.dataset.v)).click(); await sleep(50);
+$('wnW').value = '무인 가게는 사람이 없는 가게라는 뜻이야'; $('wnDone').click(); await sleep(300);
+console.log('lit deep:', $('wnBody').textContent.replace(/\s+/g,' ').slice(0,80));
+console.log('earned', JSON.stringify(earned.map(a=>[a[1],a[2],a[3]])), 'caps', JSON.stringify(stu.caps));
 process.exit();

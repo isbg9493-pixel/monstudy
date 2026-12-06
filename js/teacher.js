@@ -157,8 +157,8 @@ async function loadWonri() {
   $('wnAll').checked = CFG.all;
   const sel = $('rvUnit');
   sel.innerHTML = '';
-  for (const g of ['e5']) {
-    const L = await E.listUnits(g).catch(() => null); if (!L) continue;
+  for (const [g, subject] of [['e5', 'math'], ['e5', 'lit']]) {
+    const L = await E.listUnits(g, { subject }).catch(() => null); if (!L) continue;
     for (const [t, us] of Object.entries(L.terms)) for (const u of us) sel.insertAdjacentHTML('beforeend', `<option value="${u.id}">${esc(L.name)} ${t}학기 · ${esc(u.title)}</option>`);
   }
   RV.unit = sel.value;

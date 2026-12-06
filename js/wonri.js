@@ -16,7 +16,7 @@ const LADDER = ['왜 어렵지?', '뭐가 쉽지?', '쉬운 걸로 바꾸자'];
 
 let C = null;      // 앱이 넘겨 준 도구: { stu(), save(now), refreshHud(), sidKey(), hub(), cfg() }
 let E = null;      // 엔진 모듈
-let W = { grade: null, term: '1', units: null, cfg: { all: false, ok: {} }, unit: null, step: null, widget: null, lines: {}, tools: {}, run: 0 };
+let W = { subj: 'math', grade: null, term: '1', units: null, cfg: { all: false, ok: {} }, unit: null, step: null, widget: null, lines: {}, tools: {}, run: 0 };
 
 export function initWonri(ctx) { C = ctx; }
 
@@ -73,7 +73,7 @@ function markPass(k) {
 async function giveMKL(amt, kind) {
   const hub = C.hub();
   if (!hub || !hub.sid) return '';
-  const r = await hub.earn('wonri', amt, `🧭 ${W.unit.title} ${kind === 'use' ? '응용 통과' : '고난도'}`.slice(0, 40), `wonri:${W.unit.id}:${kind}`, { perDay: true });
+  const r = await hub.earn('wonri', amt, `${W.subj === 'lit' ? '📖' : '🧭'} ${W.unit.title} ${kind === 'use' ? '응용 통과' : '고난도'}`.slice(0, 40), `wonri:${W.unit.id}:${kind}`, { perDay: true });
   C.refreshHud();
   if (r.reason === 'ok') { bump('hudMkl'); return `💰 MKL +${r.got}`; }
   if (r.reason === 'cap') return '오늘 원정 MKL은 다 모았어요';
@@ -94,14 +94,25 @@ export async function openWonri() {
     $('wnMap').innerHTML = '<p class="lead">원정 지도를 못 불러왔어요 😢</p><p class="small">인터넷을 확인하고 다시 열어 주세요. 계속 안 되면 선생님께 말씀드려요.</p>';
     return;
   }
-  const [lines, tools, cfg] = await Promise.all([E.lines('math'), E.tools('math'), C.cfg()]);
-  W.lines = Object.fromEntries(lines.map(x => [x.id, x]));
-  W.tools = Object.fromEntries(tools.map(x => [x.id, x]));
+  const [lm, tm, ll, tl, cfg] = await Promise.all([E.lines('math'), E.tools('math'), E.lines('lit'), E.tools('lit'), C.cfg()]);
+  W.lines = Object.fromEntries([...lm, ...ll].map(x => [x.id, x]));
+  W.tools = Object.fromEntries([...tm, ...tl].map(x => [x.id, x]));
   W.cfg = cfg;
+  drawSubj();
+  await loadMap();
+}
+// 과목 고르기: 🔢 수학 원정 / 📖 문해 원정 (같은 5칸 계단·같은 보상)
+function drawSubj() {
+  $('wnSubj').innerHTML = [['math', '🔢 수학 원정'], ['lit', '📖 문해 원정']].map(([k, n]) => `<button class="btn mini ${k === W.subj ? 'primary' : ''}" data-s="${k}">${n}</button>`).join('');
+  $('wnSubj').querySelectorAll('button').forEach(b => (b.onclick = () => { sfx('tap'); W.subj = b.dataset.s; W.grade = null; drawSubj(); loadMap(); }));
+}
+async function loadMap() {
+  $('wnMap').innerHTML = '<p class="small">원정 지도를 펼치는 중… 🗺️</p>'; $('wnTerms').innerHTML = '';
   const my = LEVELS[C.stu().level]?.g || null;
   let g = W.grade || my || WONRI.BASE_GRADE;
   W.units = null;
-  try { W.units = await E.listUnits(g); } catch { if (g !== WONRI.BASE_GRADE) { g = WONRI.BASE_GRADE; W.units = await E.listUnits(g).catch(() => null); } }
+  const sub = { subject: W.subj };
+  try { W.units = await E.listUnits(g, sub); } catch { if (g !== WONRI.BASE_GRADE) { g = WONRI.BASE_GRADE; W.units = await E.listUnits(g, sub).catch(() => null); } }
   W.grade = g;
   if (!W.units) { $('wnMap').innerHTML = '<p class="lead">원정 지도가 아직 없어요.</p>'; return; }
   const note = my && my !== g ? `<br><b>${LEVELS[C.stu().level].name}</b> 원정은 준비 중이에요. 지금은 ${W.units.name} 원정을 둘러봐요.` : '';
@@ -200,7 +211,7 @@ function didim() {
 
 // 보기 단추 그리기 + 정답 확인 (틀리면 그 단추만 흐리게, 다시 고를 수 있음)
 function bindChoices(box, q, onPick) {
-  box.className = 'choices wn-choices';
+  box.className = 'choices wn-choices' + ((q.options || []).some(o => String(o.label ?? o.v).length > 10) ? ' long' : '');
   box.innerHTML = '';
   (q.options || []).forEach(o => {
     const b = document.createElement('button');
@@ -344,7 +355,7 @@ async function deep() {
     <div class="row"><button class="btn mini" id="wnSay">🔊 듣기</button></div>
     <div class="wn-ladder">${LADDER.map((t, k) => `<button class="btn mini" data-k="${k}" ${k ? 'disabled' : ''}>${k + 1}. ${t}</button>`).join('')}</div>
     <div class="wn-hint" id="wnHint"></div>
-    <div class="wn-ans"><input id="wnAns" class="big-input" autocomplete="off" placeholder="답 (예: 12, 3/4, 1 1/2)"><button class="btn primary" id="wnChk">확인</button></div>
+    ${q.options ? '<div id="wnCh"></div>' : '<div class="wn-ans"><input id="wnAns" class="big-input" autocomplete="off" placeholder="답 (예: 12, 3/4, 1 1/2)"><button class="btn primary" id="wnChk">확인</button></div>'}
     <div class="wn-hint" id="wnRes"></div>
     <div id="wnWrite" hidden><p class="wn-ask">✍️ ${q.write || '어떻게 생각했는지 한 줄로 써 봐요.'}</p>
       <textarea id="wnW" class="wn-w" maxlength="200" placeholder="한 줄로 설명해 봐요"></textarea>
@@ -356,7 +367,21 @@ async function deep() {
     $('wnHint').innerHTML = `💡 ${(q.hints || [])[k] || ''}`;
     const nb = $('wnBody').querySelector(`.wn-ladder button[data-k="${k + 1}"]`); if (nb) nb.disabled = false;
   }));
-  let tries = 0;
+  let tries = 0, picked = '';
+  // 보기형 고난도(문해 등): 고르면 바로 확인, 3번 틀리면 같이 보기
+  if (q.options) {
+    bindChoices($('wnCh'), q, (ok, b) => {
+      if (solved) return;
+      tries++; picked = b.dataset.v;
+      if (ok) { solved = true; $('wnRes').innerHTML = `✅ 정답! ${q.explain || ''}`; $('wnWrite').hidden = false; $('wnW').focus(); return; }
+      if (tries < 3) $('wnRes').innerHTML = '아직이에요. 사다리 힌트를 하나 더 올라가 봐요 🪜';
+      else {
+        [...$('wnCh').children].forEach(c => { c.disabled = true; if (E.checkAnswer(q, c.dataset.v)) c.classList.add('right'); });
+        $('wnRes').innerHTML = `🙌 같이 보자! 답은 <b>${esc(q.answer)}</b>. ${q.explain || ''}<br><small>내일 새 문제로 다시 도전해요!</small>`;
+        $('wnWrite').hidden = false;
+      }
+    });
+  }
   const check = () => {
     if (solved) return;
     const v = $('wnAns').value.trim();
@@ -373,13 +398,15 @@ async function deep() {
       if (tries >= 3) { $('wnAns').disabled = $('wnChk').disabled = true; $('wnWrite').hidden = false; }
     }
   };
-  $('wnChk').onclick = check;
-  $('wnAns').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+  if (!q.options) {
+    $('wnChk').onclick = check;
+    $('wnAns').addEventListener('keydown', e => { if (e.key === 'Enter') check(); });
+  }
   $('wnDone').onclick = async () => {
     const w = $('wnW').value.trim().replace(/[<>]/g, '');
     if (w.length < WONRI.WRITE_MIN) return toast(`조금만 더 길게 써 봐요 (${WONRI.WRITE_MIN}글자 이상)`);
     $('wnDone').disabled = true;
-    u.note = { d: today(), q: String(q.say || q.text || '').replace(/<[^>]+>/g, '').slice(0, 200), a: $('wnAns').value.trim().slice(0, 30), w: w.slice(0, 200) };
+    u.note = { d: today(), q: String(q.say || q.text || '').replace(/<[^>]+>/g, '').slice(0, 200), a: (q.options ? picked : $('wnAns').value.trim()).slice(0, 30), w: w.slice(0, 200) };
     let msg = '✍️ 생각을 남겼어요!';
     if (solved) {
       markPass('deep');

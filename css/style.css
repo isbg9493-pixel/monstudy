@@ -415,3 +415,9 @@ body[data-theme="upper"] .wn-text { font-size: 20px; }
 body[data-theme="upper"] .wn-choices button { font-size: 21px; min-height: 64px; border-radius: 14px; }
 body[data-theme="upper"] .wn-steps button.on { background: var(--mint); }
 body[data-theme="upper"] .wn-card { border-radius: 14px; }
+
+/* 문해 원정: 긴 보기·지문 */
+.wn-choices.long { grid-template-columns: 1fr; }
+.wn-choices.long button { font-size: 19px; font-family: 'Gothic A1'; font-weight: 800; text-align: left; min-height: 60px; padding: 10px 16px; line-height: 1.4; }
+body[data-theme="upper"] .wn-choices.long button { font-size: 17px; }
+#wnSubj { margin-bottom: 0; }
