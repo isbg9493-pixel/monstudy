@@ -90,6 +90,13 @@ export async function checkTeacher(code, pin) {
   return ok;
 }
 
+/** 이 기기가 이미 그 반의 교사로 인정돼 있는가 (전에 교사 PIN 으로 들어온 기기 — thosts 열쇠가 맞으면 tcheck 가 읽힌다).
+ *  체크보드 교사 화면의 바로가기로 들어올 때 PIN 을 다시 묻지 않으려고 쓴다 */
+export async function teacherDevice(code) {
+  if (!isOnline() || !code) return false;
+  return fb.api.get(R(`classes/${code}/tcheck`)).then(() => true, () => false);
+}
+
 // ---------- 쓰기 열쇠 (보안 규칙이 확인) ----------
 // 섬 규칙은 교사 PIN·학생 PIN 을 직접 볼 수 없다 → 'PIN 으로 만든 열쇠'를 아무도 못 읽는 칸에 한 번 넣어 두고,
 // 기기마다 같은 열쇠를 binds/{uid}(학생)·thosts/{uid}(교사)에 써서 규칙이 둘을 비교하게 한다 (classcheck bind 와 같은 방식).

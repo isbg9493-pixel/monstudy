@@ -11,12 +11,23 @@ import { watchFrac } from './frac.js';
 let CODE = null, DATA = {}, LINK = '';
 const st = await store.initStore();
 $('tMode').textContent = st.online ? '🌐 온라인 모드 — 서버에 저장된 반 기록을 봐요.' : '💾 로컬 모드 — 이 기기에서 플레이한 기록만 보여요. (로컬 반의 교사 PIN은 0000)';
-$('tCode').value = store.remember.get('code') || '';
+// 체크보드 교사 화면 바로가기: teacher.html?code=반코드 → 반 코드를 채우고, 이 기기가 전에 교사로 들어온 적 있으면 PIN 없이 바로 입장
+const qCode = store.cleanCode(new URLSearchParams(location.search).get('code') || '');
+$('tCode').value = qCode || store.remember.get('tcode') || store.remember.get('code') || '';
 
 $('tGo').onclick = async () => {
   const code = store.cleanCode($('tCode').value), pin = $('tPin').value.trim();
   if (!code || !pin) return toast('반 코드와 PIN을 넣어요');
   if (!(await store.checkTeacher(code, pin))) return toast('반 코드나 PIN이 맞지 않아요');
+  store.remember.set('tcode', code);
+  enter(code);
+};
+{
+  const c0 = store.cleanCode($('tCode').value);
+  if (c0 && await store.teacherDevice(c0)) enter(c0);
+}
+
+async function enter(code) {
   CODE = code;
   const meta = await store.getClassMeta(code);
   $('tTitle').textContent = `${meta?.name || code} (${code})`;
@@ -27,7 +38,7 @@ $('tGo').onclick = async () => {
   $('hubBox').hidden = !st.online; $('wonriBox').hidden = false; $('progBox').hidden = false;
   load().finally(async () => { await loadWonri(); await loadProg(); });   // 학생 학년을 알아야 우리 반 학년을 먼저 보여 줌
   loadHub();
-};
+}
 $('tRefresh').onclick = () => load().then(drawProg);
 
 async function load() {
