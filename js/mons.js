@@ -1,4 +1,4 @@
-// 몽몽이 100종 — 30개 진화 계열(3단계) + 전설 10종. 모두 오리지널.
+// 몽몽이 162종 — 50개 진화 계열(3단계) + 전설 12종. 모두 오리지널.
 // 뽑기에서는 1단계와 전설만 나오고, 2·3단계는 진화로만 만날 수 있다.
 // 모습(2026-12 판타지 야수판): kind(종류)·fx(속성 효과)·c1~c3·ec(눈색) — three/monster.js 가 조립한다
 const STAGE_ATK = [0, 7, 16];        // 단계별 공격력 추가
@@ -42,6 +42,27 @@ const LINES = [
   ['s4', 'star', 2, 17, 'demon', 'shadow', '#4b3080', '#c9a7ff', '#1f1240', '#ff4fd8', ['꼬마그림자', '그림자뿔', '어둠뿔왕'], '어두운 곳을 좋아하지만 친구를 지켜 주는 착한 그림자예요.'],
   ['s5', 'star', 3, 21, 'dragon', 'bolt', '#ffcf33', '#fff6c4', '#6a4a0a', '#2fb8ff', ['꼬마번개룡', '뇌전룡', '천둥룡'], '꼬리에 번개가 흐르는 하늘의 용이에요.'],
   ['s6', 'star', 2, 15, 'lion', 'shadow', '#6a4fb0', '#e6dcff', '#2a1a5a', '#ffd23f', ['달빛사자', '별갈기사자', '은하사자'], '밤마다 갈기에 별을 모아 반짝여요.'],
+  // 🐼 귀여운 동물 친구들 (2026-12 추가 — 20계열 60종)
+  ['f9', 'fire', 1, 10, 'monkey', 'flame', '#c8743a', '#ffd9b0', '#8a4a20', '#1b1f3b', ['불씨원숭이', '불꽃원숭이', '태양원숭이'], '나무 위에서 따끈한 불씨 공으로 저글링을 해요.'],
+  ['f10', 'fire', 1, 11, 'pig', 'flame', '#ff9fb0', '#ffd6de', '#e8708a', '#1b1f3b', ['군밤돼지', '화롯돼지', '용광돼지'], '코가 따끈따끈해서 겨울에 친구 손을 녹여 줘요.'],
+  ['f11', 'fire', 2, 15, 'cat', 'flame', '#ff9a3d', '#fff0dc', '#c25a1a', '#1b1f3b', ['불꽃냥', '화염냥', '해님냥'], '꼬리 끝 불꽃으로 밤길을 밝혀 줘요.'],
+  ['f12', 'fire', 1, 11, 'chick', 'flame', '#ffcf3d', '#fff3c0', '#ff7a1a', '#1b1f3b', ['불병아리', '불꽃꼬꼬', '불새꼬꼬'], '삐약! 할 때마다 작은 불티가 톡 튀어요.'],
+  ['f13', 'fire', 2, 16, 'spirit', 'flame', '#ff6a2a', '#ffd06a', '#ff9f2e', '#1b1f3b', ['불씨정령', '불꽃정령', '화염정령'], '모닥불에서 태어난 작은 불꽃 요정이에요.'],
+  ['w9', 'water', 1, 10, 'penguin', 'ice', '#2f4a7a', '#ffffff', '#ffb02e', '#1b1f3b', ['꼬마펭귄', '얼음펭귄', '빙하펭귄'], '얼음 미끄럼틀을 타면 기분이 최고예요.'],
+  ['w10', 'water', 1, 11, 'frog', 'bubble', '#5ccfb0', '#e8fff4', '#2a8a6a', '#1b1f3b', ['물방울개구리', '연못개구리', '폭포개구리'], '비 오는 날이면 개굴개굴 노래를 불러요.'],
+  ['w11', 'water', 1, 12, 'rabbit', 'ice', '#e8f2ff', '#ffffff', '#ff9fb8', '#1b1f3b', ['눈토끼', '서리토끼', '눈꽃토끼'], '귀를 흔들면 눈송이가 폴폴 날려요.'],
+  ['w12', 'water', 2, 15, 'whale', 'bubble', '#4f9fe8', '#e6f6ff', '#2a6ab0', '#1b1f3b', ['꼬마고래', '물뿜고래', '파도고래'], '등에서 무지개 물줄기를 뿜어요.'],
+  ['w13', 'water', 2, 16, 'slime', 'bubble', '#7fd8ff', '#ffffff', '#3a9ad8', '#1b1f3b', ['물방울슬라임', '출렁슬라임', '바다슬라임'], '톡 건드리면 출렁출렁 젤리 같아요.'],
+  ['l9', 'leaf', 1, 10, 'panda', 'leaf', '#ffffff', '#ffffff', '#2a2a35', '#1b1f3b', ['아기판다', '대숲판다', '죽림판다'], '대나무 잎을 먹으면 기분이 최고예요.'],
+  ['l10', 'leaf', 1, 11, 'deer', 'leaf', '#c88a52', '#fff0dc', '#7a4a22', '#1b1f3b', ['아기사슴', '꽃뿔사슴', '숲사슴'], '뿔 끝에 작은 꽃이 피어나요.'],
+  ['l11', 'leaf', 1, 12, 'turtle', 'leaf', '#8fd07a', '#f4ffd8', '#5a8a3a', '#1b1f3b', ['새싹거북', '이끼거북', '숲거북'], '등에 작은 숲을 지고 천천히 걸어요.'],
+  ['l12', 'leaf', 2, 15, 'raccoon', 'leaf', '#9aa0a8', '#f4f4f4', '#3a3f48', '#1b1f3b', ['꼬마너구리', '숲너구리', '도토리너구리'], '도토리를 깨끗이 씻어 먹는 깔끔쟁이예요.'],
+  ['l13', 'leaf', 2, 16, 'koala', 'leaf', '#a8b0bc', '#f2f4f8', '#5a6270', '#1b1f3b', ['아기코알라', '잎새코알라', '숲코알라'], '나무에 매달려 꾸벅꾸벅 낮잠을 자요.'],
+  ['s7', 'star', 1, 11, 'owl', 'shadow', '#a07850', '#f0dcc0', '#ffb02e', '#1b1f3b', ['부엉별', '밤부엉', '달빛부엉'], '밤새 별을 세다가 낮에는 꾸벅꾸벅 졸아요.'],
+  ['s8', 'star', 1, 12, 'dog', 'bolt', '#f0c070', '#fff6e0', '#a0682a', '#1b1f3b', ['번개멍', '찌릿멍', '천둥멍'], '번개처럼 빨리 달려와 꼬리를 흔들어요.'],
+  ['s9', 'star', 2, 16, 'unicorn', 'sparkle', '#ffffff', '#fff4fb', '#b48cff', '#1b1f3b', ['꼬마유니콘', '별빛유니콘', '무지개유니콘'], '뿔에서 반짝이는 별가루가 쏟아져요.'],
+  ['s10', 'star', 2, 15, 'cat', 'shadow', '#6a6f80', '#e8e8f0', '#2a2f3a', '#ffe066', ['밤고양이', '그림자냥', '달그림자냥'], '어두운 밤에도 눈이 반짝반짝 빛나요.'],
+  ['s11', 'star', 1, 11, 'hippo', 'sparkle', '#c9a7ff', '#f0e6ff', '#7a5ac0', '#1b1f3b', ['별하마', '꿈하마', '은하하마'], '하품을 하면 입에서 별이 퐁퐁 나와요.'],
 ];
 
 // 전설 10종 (진화 없음): [id, 속성, 공격력, 종류, 효과, 색1, 색2, 색3, 눈색, 이름, 설명, {sea, tails}]
@@ -56,6 +77,8 @@ const LEGENDS = [
   ['x8', 'fire', 30, 'bear', 'rock', '#5a2a1a', '#ff8a3d', '#ff5a1f', '#ffcf4a', '용암거곰', '느리지만 누구보다 든든한 섬의 방패.'],
   ['x9', 'leaf', 29, 'tiger', 'leaf', '#f6f3e8', '#ffffff', '#3a5a2a', '#5fd06a', '백호', '지나가는 곳마다 봄이 찾아오는 하얀 호랑이.'],
   ['x10', 'water', 30, 'shark', 'bubble', '#6c7cff', '#ffd6f8', '#2a2f8a', '#ffe066', '하늘상어왕', '하늘을 헤엄치며 무지개를 그려요.'],
+  ['x11', 'star', 29, 'unicorn', 'sparkle', '#fff6fb', '#ffffff', '#ff8ad8', '#1b1f3b', '무지개유니콘왕', '하늘에 무지개 다리를 놓아 친구들을 이어 줘요.'],
+  ['x12', 'water', 29, 'whale', 'bubble', '#3a4fb0', '#cfe0ff', '#ffd23f', '#1b1f3b', '별고래', '밤바다를 헤엄치며 하늘에 별을 뿌려요.', { noWings: true }],
 ];
 
 const jo = w => { const c = w.charCodeAt(w.length - 1); return w + ((c - 0xac00) % 28 > 0 ? '이' : '가'); };
@@ -78,7 +101,7 @@ for (const [id, el, r, atk, kind, fx, c1, c2, c3, ec, names, desc, opt = {}] of 
   });
 }
 for (const [id, el, atk, kind, fx, c1, c2, c3, ec, name, desc, opt = {}] of LEGENDS) {
-  MONS.push({ id, line: id, stage: 0, name, el, r: 4, atk, kind, fx, c1, c2, c3, ec, scale: 1.2, sea: !!opt.sea, tails: opt.tails || 1, wings: true, halo: true, next: null, prev: null, desc });
+  MONS.push({ id, line: id, stage: 0, name, el, r: 4, atk, kind, fx, c1, c2, c3, ec, scale: 1.2, sea: !!opt.sea, tails: opt.tails || 1, wings: !opt.noWings, halo: true, next: null, prev: null, desc });
 }
 
 export const MON = Object.fromEntries(MONS.map(m => [m.id, m]));

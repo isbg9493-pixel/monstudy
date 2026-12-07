@@ -325,7 +325,7 @@ $('hudMklPill').onclick = () => {
   if (!S.hub?.sid) return;
   sfx('tap');
   const h = S.hub;
-  toast(`💰 내 MKL <b>${h.balance()}</b><br><small>오늘 원리 원정 ${h.today('wonri')}/${h.cap('wonri')} · 상점은 체크보드 💰 MKL 탭에서</small>`, 3200);
+  toast(`💰 내 MKL <b>${h.balance()}</b><br><small>오늘 원리 원정 ${h.today('wonri')}/${h.cap('wonri')}${h.cap('study') ? ` · 공부 완료 ${h.today('study')}/${h.cap('study')}` : ''} · 상점은 체크보드 💰 MKL 탭에서</small>`, 3200);
 };
 function ownedIds() { return MONS.filter(m => S.stu.dex[m.id]).map(m => m.id); }
 function refreshResidents() {
@@ -361,10 +361,13 @@ function openStudy() {
     const got = S.stu.daily[sj.key] || 0;
     const b = document.createElement('button');
     b.style.background = sj.color;
-    b.innerHTML = `<i>${sj.icon}</i><span>${sj.name}<small>오늘 별사탕 ${got}/${RULES.DAILY_CAP}${got >= RULES.DAILY_CAP ? ' · 연습 모드' : ''}</small></span><div class="meter"><i style="width:${(got / RULES.DAILY_CAP) * 100}%"></i></div>`;
+    const mkl = S.hub && S.sid ? (got >= RULES.DAILY_CAP ? ' · 💰 MKL 받음' : ' · 다 모으면 💰+1') : '';
+    b.innerHTML = `<i>${sj.icon}</i><span>${sj.name}<small>오늘 별사탕 ${got}/${RULES.DAILY_CAP}${got >= RULES.DAILY_CAP ? ' · 연습 모드' : ''}${mkl}</small></span><div class="meter"><i style="width:${(got / RULES.DAILY_CAP) * 100}%"></i></div>`;
     b.onclick = () => { sfx('tap'); closeSheet('study'); startQuiz(sj.key); };
     list.appendChild(b);
   }
+  // 💰 30개를 다 채웠는데 MKL 을 못 받은 과목(인터넷이 끊겼던 때 등)은 조용히 다시 받기 — 같은 과목은 하루 한 번만 들어간다
+  for (const sj of SUBJECTS) if ((S.stu.daily[sj.key] || 0) >= RULES.DAILY_CAP) studyMKL(sj.key, false);
   $('openLearn').hidden = S.stu.level > RULES.LEARN_MAX_LV; // 배움 숲은 1학년까지만
   if (!canEarn()) toast(PRACTICE_MSG(), 3200);
   openSheet('study');
@@ -446,6 +449,7 @@ function quizAnswer(i, btn) {
       if (QZ.streak % RULES.STREAK_N === 0) gain += RULES.STREAK_BONUS;
       gain = Math.min(gain, RULES.DAILY_CAP - s.daily[QZ.subj]);
       s.daily[QZ.subj] += gain; s.candy += gain; QZ.earned += gain;
+      if (s.daily[QZ.subj] >= RULES.DAILY_CAP) studyMKL(QZ.subj, true);   // 💰 오늘 이 과목 30개 완료 → MKL +1
     }
     sfx('ok'); if (gain) setTimeout(() => sfx('coin'), 250);
   } else {
@@ -483,6 +487,21 @@ function endQuiz() {
   save(true);
 }
 $('qrGacha').onclick = () => { closeSheet('qzResult'); goGacha(); };
+
+/** 💰 과목별 하루 공부 완료(별사탕 30개) → 체크보드 MKL 'study' +1. 과목마다 하루 한 번(ref study:{과목}, perDay).
+ *  허브(체크보드)에 연결된 반만. 앱이 없거나 꺼졌거나 상한이면 조용히 넘어간다(loud 면 한 줄 안내) */
+const studyBusy = new Set();
+async function studyMKL(subj, loud) {
+  const h = S.hub; if (!h || !S.sid || studyBusy.has(subj)) return;
+  studyBusy.add(subj);
+  try {
+    const sj = SUBJECTS.find(x => x.key === subj);
+    const r = await h.earn('study', 1, `📚 ${sj ? sj.name : subj} 오늘 공부 완료`, `study:${subj}`, { perDay: true });
+    if (r?.got) { refreshHud(); bump('hudMklPill'); if (loud) toast(`💰 ${sj ? sj.icon + ' ' + sj.name : ''} 오늘 공부 완료! MKL <b>+${r.got}</b>`, 2600); }
+    else if (loud && r?.reason === 'cap') toast('오늘 공부 MKL은 다 모았어요!');
+  } catch (e) { console.warn('[study mkl]', e); }
+  finally { studyBusy.delete(subj); }
+}
 
 // ======================= 뽑기 =======================
 // capLine: 원리 캡슐의 노선 → 희귀 이상 + 그 노선 속성 몽몽이 (없으면 같은 희귀도 아무나)
