@@ -191,6 +191,8 @@ export function normalize(s) {
     wins: n(s.wins), losses: n(s.losses),
     town: normTown(s.town),
     wonri: normWonri(s.wonri),
+    // 🏅 놀이 최고 기록 {놀이 키: 숫자}
+    gbest: Object.fromEntries(Object.entries(s.gbest && typeof s.gbest === 'object' ? s.gbest : {}).filter(([k, v]) => /^[a-z]{2,10}$/.test(k) && Number.isFinite(+v) && +v >= 0).map(([k, v]) => [k, Math.min(1e6, Math.round(+v))])),
     caps: (Array.isArray(s.caps) ? s.caps : Object.values(s.caps || {})).filter(x => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)).slice(0, 20),
     created: s.created || Date.now(), last: s.last || Date.now(),
   };

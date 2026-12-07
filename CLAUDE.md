@@ -31,7 +31,7 @@ js/quiz/visual.js     시각 힌트 렌더러 (SVG: 점, 10칸, 수직선, 넓�
 js/quiz/knowledge.js  과학·역사·사회·상식 문제은행 (4구간: 유아/1~2/3~4/5~6학년)
 js/quiz/index.js      과목별 문제 뽑기 통합 + 정답 검사
 js/mons.js            몽몽이 100종 (30계열×3단계 + 전설 10), 뽑기 풀, 옛 id 이전표 — 모습은 kind(사자·늑대·호랑이·여우·곰·용·도마뱀·상어·도깨비)·fx(불꽃·얼음·물방울·잎·바위·번개·그림자)·c1~c3·ec(눈색)
-js/games.js           미니게임 3종 (별사탕 받기·짝 맞추기·몽몽 잡기)
+js/games.js           미니게임 5종 (🪜 하늘 계단·🫧 몽몽 합치기·별사탕 받기·짝 맞추기·몽몽 잡기) + 공용 3·2·1·'+n' 글자·반짝이(fxLayer)·원 얼굴 그리기(drawFace)
 js/config.js 의 HUB_DEFAULT  체크보드(허브) 연결 코드 기본값 · ENGINE_URLS 엔진 주소(형제 저장소 → 원본)
 js/frac.js            분수 글자 '3/4'·'2 3/5' → 세로 분수 (watchFrac: 원정 화면·교사 현황판, 엔진 render/frac.js 와 같은 코드)
 js/engine.js          wonri-engine 불러오기(loadEngine: init + widgets.css·q.css) · MKL 은행 도구(loadBankClient = 엔진 v1/bank-client.js)
@@ -97,7 +97,10 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 - 진화: Lv3 이상 + 별가루 (1→2단계 20, 2→3단계 50) → 카드 1장이 다음 단계 Lv1로 바뀜. 2·3단계는 진화로만 얻음
 - 단계별 공격력 +0 / +7 / +16, 몸 크기 1 / 1.12 / 1.25, 2단계 목도리, 3단계 날개
 - 뽑기 풀: 1단계 30종 + 전설 10종 (보통 14 / 희귀 12 / 영웅 4 / 전설 10)
-- 미니게임: 한 판 최대 8, 하루 40 (daily.game)
+- 미니게임: 한 판 최대 8, 하루 40 (daily.game). 별사탕 = 받기 점수÷4 · 잡기 점수÷3 · 짝 수(+빨리 다 찾으면 2) · 계단 점수÷12 · 합치기 점수÷40
+  - 🪜 하늘 계단: 다음 계단 쪽(왼/오) 누르기, 힘 막대(오를 때마다 충전, 높을수록 빨리 닳음)·틀리면 떨어짐 → 끝. 🍬 계단 +3, 50칸마다 축하. 높이 따라 하늘→노을→밤
+  - 🫧 몽몽 합치기: 11단계 몽몽이 공(LADDER), 같은 단계가 닿으면 다음 단계(POINTS), 마지막 둘은 +100. 위 점선 위에 2초 머물면 끝. 원 물리 직접 계산
+  - 🏅 놀이별 최고 기록 stu.gbest{놀이: 숫자}(짝 맞추기는 짝×100+남은 초) — 놀이 목록·결과에 표시
 - 대결 승리 별사탕 +5 (하루 3회까지), 패배 +1
 - 배움 숲: 맞힌 문제 1 (연산 0.5, 진단 1) + 끝까지 마치면 3 → 하루 40 (daily.learn). **1학년(lv3)까지만** 버튼이 보이고 보상도 받음(RULES.LEARN_MAX_LV) — 높은 학년의 쉬운 문제 파밍 막기
 - 🧭 원리 원정(WONRI): 디딤 끝 2 · 적용 장면 끝 2 (단원마다 하루 한 번) · 드릴·응용 첫 시도 정답 1 · 고난도 정답+한 줄 설명 3 → 하루 40 (daily.wonri)
@@ -120,7 +123,7 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 /classes/{classCode}/students/{no}
    {name, pinHash, level, candy, dust, dex:{monId:{n,lv}}, seen:{monId:1}, deck:[id,id,id],
     stats:{math|eng|kor|sci|hist|soc|gen:{c,w}}, daily:{d:'YYYY-MM-DD',과목키..., win, game},
-    wins, losses, last,
+    wins, losses, last, gbest:{stairs|merge|catch|memory|whack: 최고 기록},
     town:{plots:{칸번호:{h, wall, roof, items:[[물건,x,z,방향]]}}},
     caps:['area',…] 원리 캡슐(노선 id),
     wonri:{u:{단원id:{cap:1(캡슐 받음), p:{칸:'첫 통과 날짜'}, t:{d, 칸:1(오늘 보상)}, r:{d, n:회차}, best:{drill,use}, note:{d,q,a,w}}}},

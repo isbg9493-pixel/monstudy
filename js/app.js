@@ -2,7 +2,7 @@
 import * as store from './store.js';
 import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today } from './levels.js';
 import { MONS, MON, GACHA_POOL } from './mons.js';
-import { GAMES, play, rewardFor, stopGame } from './games.js';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js';
 import { makeQuestion } from './quiz/index.js';
 import { renderVisual, fracHTML } from './quiz/visual.js';
 import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js';
@@ -680,8 +680,9 @@ function openGames() {
   const list = $('gmList'); list.innerHTML = '';
   for (const gm of GAMES) {
     const b = document.createElement('button');
-    b.style.background = { catch: '#ffd451', memory: '#ff8aa8', whack: '#6fe0b8' }[gm.key];
-    b.innerHTML = `<i>${gm.icon}</i><span>${gm.name}<small>${gm.desc} · ${gm.time}초</small></span>`;
+    b.style.background = { catch: '#ffd451', memory: '#ff8aa8', whack: '#6fe0b8', stairs: '#8fd3f5', merge: '#ffb37a' }[gm.key];
+    const best = (S.stu.gbest || {})[gm.key];
+    b.innerHTML = `<i>${gm.icon}</i><span>${gm.name}${gm.isNew ? ' <em class="gm-new">NEW</em>' : ''}<small>${gm.desc} · ${gm.time === '∞' ? '끝없이' : gm.time + '초'}${best ? ` · 🏅 최고 ${gm.key === 'memory' ? Math.floor(best / 100) + '짝' : best + '점'}` : ''}</small></span>`;
     b.onclick = () => { sfx('tap'); closeSheet('gameMenu'); startGame(gm); };
     list.appendChild(b);
   }
@@ -700,7 +701,7 @@ function startGame(gm) {
   S.scene?.pause(true);
   $('gpTitle').textContent = `${gm.icon} ${gm.name}`;
   $('gpIcon').textContent = gm.icon; $('gpDesc').textContent = gm.desc;
-  $('gpTime').textContent = gm.time; $('gpScore').textContent = 0;
+  $('gpTime').textContent = gm.time === '∞' ? '∞' : gm.time; $('gpScore').textContent = 0;
   $('gpArea').innerHTML = '';
   $('gpReady').hidden = false;
   $('gpStart').textContent = '시작!';
@@ -711,14 +712,20 @@ function startGame(gm) {
     $('gpReady').hidden = true;
     const hud = { time: t => ($('gpTime').textContent = t), score: v => ($('gpScore').textContent = v) };
     const result = await play(gm.key, $('gpArea'), { mons: gameMons(), thumb, sfx, young: isYoung(S.stu.level) }, hud);
-    if (!$('gamePlay').classList.contains('open')) return; // 중간에 나감
+    if (!$('gamePlay').classList.contains('open') || result.aborted) return; // 중간에 나감
     freshDaily();
+    // 🏅 놀이마다 최고 기록 (학생 데이터에 저장 — 기기가 바뀌어도 남음)
+    const rec = recordOf(gm.key, result), gb = S.stu.gbest = S.stu.gbest || {};
+    const newBest = rec > 0 && rec > (gb[gm.key] || 0); if (newBest) gb[gm.key] = rec;
     const reward = rewardFor(gm.key, result);
     const gain = Math.max(0, Math.min(reward, RULES.GAME_DAILY - S.stu.daily.game));
     S.stu.daily.game += gain; S.stu.candy += gain;
     save(true); refreshHud(); if (gain) bump('hudCandy');
     sfx(gain ? 'win' : 'pop');
-    const score = gm.key === 'memory' ? `짝 ${result.pairs}개${result.cleared ? ' (모두 찾았어요!)' : ''}` : `점수 ${result.score}점`;
+    const score = (gm.key === 'memory' ? `짝 ${result.pairs}개${result.cleared ? ' (모두 찾았어요!)' : ''}`
+      : gm.key === 'stairs' ? `계단 ${result.steps}칸 · 점수 ${result.score}점`
+      : gm.key === 'merge' ? `점수 ${result.score}점 · 가장 큰 몽몽이 Lv ${result.top + 1}`
+      : `점수 ${result.score}점`) + (newBest ? '<br>🏅 <b>새 최고 기록!</b>' : '');
     $('gpIcon').textContent = gain >= 6 ? '🏆' : gain ? '🎉' : '💪';
     $('gpDesc').innerHTML = `${score}<br>별사탕 <b>+${gain}</b>🍬` + (gain < reward ? '<br><small>오늘 놀이 별사탕을 다 모았어요. 내일 또 만나요!</small>' : '');
     $('gpStart').textContent = '한 번 더!';

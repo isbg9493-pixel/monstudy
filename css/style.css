@@ -278,6 +278,15 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
   background: linear-gradient(#bfeaff, #e9fbff 70%, #b8ef9a 70%); }
 .gp-ready { position: absolute; inset: 70px 12px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: rgba(255, 246, 227, .92); border-radius: 20px; }
 .game-canvas { display: block; touch-action: none; }
+/* 놀이 공용 효과: 3·2·1 / +n 글자 / NEW 표시 */
+.gm-count { position: absolute; inset: 0; display: grid; place-items: center; font-family: 'Jua'; font-size: 120px; color: #fff; -webkit-text-stroke: 5px var(--ink); z-index: 5; pointer-events: none; background: rgba(27, 31, 59, .18); }
+.gm-count.beat { animation: gmBeat .55s ease-out; }
+@keyframes gmBeat { 0% { transform: scale(1.8); opacity: 0; } 40% { transform: scale(.95); opacity: 1; } 100% { transform: scale(1); } }
+.gm-float { position: absolute; left: 50%; top: 20%; transform: translateX(-50%); font-family: 'Jua'; font-size: 28px; color: #ffd451; -webkit-text-stroke: 2px var(--ink); pointer-events: none; animation: gmFloat .8s ease-out forwards; z-index: 3; white-space: nowrap; }
+@keyframes gmFloat { to { transform: translate(-50%, -40px); opacity: 0; } }
+.gm-new { font-style: normal; font-size: 12px; background: #ff4f7a; color: #fff; border: 2px solid var(--ink); border-radius: 8px; padding: 0 5px; vertical-align: middle; }
+.mem-card { position: relative; }
+.mem-card.miss .mem-front { background: #ffe0e0; animation: shake .3s; }
 .mem-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(3, 1fr); gap: 10px; padding: 12px; }
 .mem-card { border: 0; padding: 0; background: none; perspective: 600px; cursor: pointer; }
 .mem-in { position: relative; width: 100%; height: 100%; transition: transform .35s; transform-style: preserve-3d; }
