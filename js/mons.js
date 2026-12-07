@@ -1,59 +1,61 @@
 // 몽몽이 100종 — 30개 진화 계열(3단계) + 전설 10종. 모두 오리지널.
 // 뽑기에서는 1단계와 전설만 나오고, 2·3단계는 진화로만 만날 수 있다.
-// body: round | tall | blob | long    ears/tail/pattern/eyes: three/monster.js 부품 이름
+// 모습(2026-12 판타지 야수판): kind(종류)·fx(속성 효과)·c1~c3·ec(눈색) — three/monster.js 가 조립한다
 const STAGE_ATK = [0, 7, 16];        // 단계별 공격력 추가
 const STAGE_SCALE = [1, 1.12, 1.25]; // 단계별 몸 크기
 
-// [계열id, 속성, 희귀도, 기본공격력, 몸, 귀, 꼬리, 색1, 색2, [이름1,이름2,이름3], 설명, {pattern, eyes}]
+// [계열id, 속성, 희귀도, 기본공격력, 종류, 효과, 털색, 배·주둥이색, 갈기·뿔·무늬색, 눈색, [이름1,이름2,이름3], 설명, {sea, tails}]
+// 종류(kind): lion 사자 · wolf 늑대 · tiger 호랑이 · fox 여우 · bear 곰 · dragon 용 · lizard 도마뱀 · shark 상어 · demon 도깨비
+// 효과(fx): flame 불꽃 · ice 얼음 · bubble 물방울 · leaf 잎 · rock 바위 · bolt 번개 · shadow 그림자   (three/monster.js 가 그린다)
 const LINES = [
   // 🔥 불
-  ['f1', 'fire', 1, 10, 'round', 'flame', 'none', '#ff8a5c', '#ffe0b8', ['불콩이', '불콩돌이', '불콩대장'], '콩알만 한 불씨에서 태어났어요. 기분이 좋으면 머리 불꽃이 커져요.'],
-  ['f2', 'fire', 1, 11, 'blob', 'round', 'ball', '#e8633d', '#ffd2a1', ['모닥곰', '화롯곰', '용광곰'], '모닥불 옆에서 낮잠 자는 걸 제일 좋아해요.'],
-  ['f3', 'fire', 1, 12, 'tall', 'sprout', 'none', '#ff4f4f', '#7bd16a', ['고추뿡', '고추뿡뿡', '매운뿡왕'], '매운 걸 먹으면 뿡! 하고 불꽃을 뿜어요.', { eyes: 'sleepy' }],
-  ['f4', 'fire', 2, 15, 'round', 'cat', 'flame', '#ff9f43', '#fff1d6', ['불꼬리냥', '화염냥', '태양냥'], '꼬리 끝 불꽃으로 밤길을 밝혀 줘요.'],
-  ['f5', 'fire', 2, 16, 'long', 'horn', 'flame', '#c2410c', '#fdba74', ['용암뿔', '마그마뿔', '화산뿔룡'], '뿔이 따뜻해서 겨울에 인기 만점이에요.', { pattern: 'spots' }],
-  ['f6', 'fire', 2, 15, 'tall', 'fin', 'flame', '#ff6b6b', '#ffe066', ['성냥새', '불씨새', '불새몽'], '성냥개비만 한 꼬마 새. 날갯짓에 불티가 반짝여요.'],
-  ['f7', 'fire', 1, 11, 'blob', 'none', 'none', '#4a4458', '#ff9b5c', ['숯검댕', '숯돌이', '흑요석몽'], '까맣지만 속은 뜨끈뜨끈, 친구를 데워 줘요.', { pattern: 'spots', eyes: 'big' }],
-  ['f8', 'fire', 3, 20, 'round', 'mane', 'flame', '#ffb020', '#fff3c4', ['꼬마사자', '불갈기', '해님사자'], '아침마다 섬에 해를 불러오는 대장이 될 거예요.'],
+  ['f1', 'fire', 1, 10, 'fox', 'flame', '#f0782d', '#fff1df', '#3a2418', '#ffd23f', ['불씨여우', '불꼬리여우', '화염구미호'], '꼬리 끝에 작은 불씨를 달고 다녀요. 기분이 좋으면 불꽃이 커져요.'],
+  ['f2', 'fire', 1, 11, 'bear', 'flame', '#8b3a1e', '#ffb27a', '#ff6a1a', '#ffcf4a', ['모닥곰', '화롯곰', '용암곰'], '모닥불 옆에서 낮잠 자는 걸 제일 좋아해요. 등이 늘 따끈따끈해요.'],
+  ['f3', 'fire', 1, 12, 'wolf', 'flame', '#b8452a', '#ffd0a3', '#5a1d10', '#ffd23f', ['불씨늑대', '화염늑대', '불꽃늑대왕'], '달 대신 모닥불을 바라보며 우우~ 노래해요.'],
+  ['f4', 'fire', 2, 15, 'tiger', 'flame', '#f28a2e', '#fff3e0', '#2a1a12', '#b6f05a', ['불줄무늬범', '화염범', '태양범'], '줄무늬가 불꽃처럼 일렁여요. 섬에서 달리기가 제일 빨라요.'],
+  ['f5', 'fire', 2, 16, 'dragon', 'flame', '#d9381e', '#ffc773', '#3d1a14', '#ffe066', ['불씨룡', '화염룡', '화산룡'], '따뜻한 입김으로 군고구마를 구워 친구들에게 나눠 줘요.'],
+  ['f6', 'fire', 2, 15, 'lizard', 'flame', '#ff6b3d', '#ffe08a', '#7a1f0c', '#fff2a8', ['불도마뱀', '화염도마뱀', '불꽃살라만더'], '불 속에서도 끄떡없는 도마뱀. 꼬리를 흔들면 불티가 날려요.'],
+  ['f7', 'fire', 1, 11, 'demon', 'flame', '#4a2a3a', '#ff9b5c', '#ff5a1f', '#ffb340', ['불도깨비', '화염도깨비', '도깨비대장'], '장난을 좋아하는 꼬마 도깨비. 숯처럼 까맣지만 마음은 따뜻해요.'],
+  ['f8', 'fire', 3, 20, 'lion', 'flame', '#f29a2e', '#fff0d0', '#d9431a', '#ffe066', ['꼬마사자', '불갈기사자', '해님사자'], '아침마다 섬에 해를 불러오는 대장이 될 거예요.'],
   // 💧 물
-  ['w1', 'water', 1, 10, 'tall', 'drop', 'none', '#5cc8ff', '#e2f6ff', ['방울몽', '물보라몽', '폭포몽'], '빗방울에서 태어났어요. 톡 건드리면 출렁.'],
-  ['w2', 'water', 1, 11, 'long', 'fin', 'fin', '#3fa9f5', '#d6f0ff', ['퐁당어', '첨벙어', '파도어'], '퐁당퐁당 물수제비를 제일 잘 떠요.', { pattern: 'stripes' }],
-  ['w3', 'water', 1, 12, 'blob', 'shell', 'none', '#ffb3c7', '#fff0f4', ['조개찡', '진주찡', '보석조개'], '부끄러우면 껍데기 모자 속에 숨어요.', { eyes: 'big' }],
-  ['w4', 'water', 2, 15, 'round', 'bunny', 'ball', '#6ad0e8', '#f0fdff', ['물결토끼', '파도토끼', '해일토끼'], '귀를 흔들면 작은 물결이 일어나요.'],
-  ['w5', 'water', 2, 16, 'tall', 'horn', 'none', '#a5e4ff', '#ffffff', ['얼음뿔', '눈꽃뿔', '빙하뿔'], '뿔로 여름에도 시원한 바람을 만들어요.', { eyes: 'sleepy' }],
-  ['w6', 'water', 3, 20, 'long', 'spout', 'fin', '#2f7de1', '#cfe6ff', ['꼬마고래', '물뿜고래', '파도고래'], '등에서 무지개 물줄기를 뿜는 바다의 친구.'],
-  ['w7', 'water', 1, 11, 'round', 'jelly', 'none', '#c9a7ff', '#f3eaff', ['해파링', '별해파링', '오로라해파링'], '둥실둥실 떠다니며 밤바다를 밝혀요.', { pattern: 'spots' }],
-  ['w8', 'water', 2, 15, 'blob', 'antenna', 'none', '#ff8f6b', '#ffe3d6', ['문어뽀', '먹물뽀', '심해문어왕'], '여덟 개 다리로 그림을 그리는 화가예요.', { pattern: 'spots', eyes: 'big' }],
+  ['w1', 'water', 1, 10, 'dragon', 'bubble', '#3fb6e8', '#d8f4ff', '#1d5f8a', '#ffe066', ['물방울룡', '물보라룡', '폭포룡'], '빗방울에서 태어난 아기 용. 톡 건드리면 물방울이 퐁!', { sea: true }],
+  ['w2', 'water', 1, 11, 'shark', 'bubble', '#4f8fc9', '#eef7ff', '#22466e', '#1b1f3b', ['꼬마상어', '물살상어', '파도상어'], '지느러미로 파도를 가르며 헤엄쳐요. 사실은 겁이 많아요.'],
+  ['w3', 'water', 1, 12, 'fox', 'ice', '#bfe6ff', '#ffffff', '#5aa7d8', '#2fb8ff', ['서리여우', '눈꽃여우', '빙하여우'], '발자국마다 서리꽃이 피어나요.'],
+  ['w4', 'water', 2, 15, 'wolf', 'bubble', '#3a7fd0', '#cfe8ff', '#1a3c6e', '#7fe8ff', ['물결늑대', '파도늑대', '해일늑대'], '울음소리에 맞춰 바다가 출렁여요.'],
+  ['w5', 'water', 2, 16, 'dragon', 'ice', '#9fd8ff', '#ffffff', '#3f86c6', '#20b8ff', ['얼음뿔룡', '눈꽃뿔룡', '빙하룡'], '뿔로 여름에도 시원한 바람을 만들어요.'],
+  ['w6', 'water', 3, 20, 'dragon', 'bubble', '#2a8fd6', '#cdefff', '#0f4a85', '#ffe066', ['꼬마해룡', '파도해룡', '바다용'], '바다 깊은 곳에서 무지개 물줄기를 뿜어요.', { sea: true }],
+  ['w7', 'water', 1, 11, 'bear', 'ice', '#e6f4ff', '#ffffff', '#7fb6e0', '#3a6ea8', ['눈곰', '서리곰', '빙하곰'], '눈밭에 누우면 어디 있는지 하나도 안 보여요.'],
+  ['w8', 'water', 2, 15, 'shark', 'bubble', '#2c3d73', '#9fb8ff', '#0d1a3d', '#5ef2ff', ['심해상어', '등불상어', '심해왕상어'], '깜깜한 바다에서 눈을 반짝이며 길을 찾아요.'],
   // 🌿 풀
-  ['l1', 'leaf', 1, 10, 'round', 'sprout', 'none', '#7fd45f', '#efffdf', ['새싹콩', '잎새콩', '나무콩'], '물만 주면 하루에 한 뼘씩 쑥쑥 자라요.'],
-  ['l2', 'leaf', 1, 11, 'tall', 'acorn', 'none', '#c58a4a', '#f5deb8', ['도토링', '알밤링', '참나무링'], '도토리 모자를 절대 벗지 않아요.'],
-  ['l3', 'leaf', 1, 12, 'blob', 'none', 'leaf', '#4fae5a', '#c9f2b0', ['이끼몽', '풀숲몽', '정글몽'], '포근한 이끼 이불을 덮고 다녀요.', { eyes: 'sleepy' }],
-  ['l4', 'leaf', 2, 15, 'round', 'flower', 'leaf', '#f9a8d4', '#fff0f8', ['꽃잎냥', '꽃다발냥', '꽃여왕냥'], '지나간 자리에 꽃향기가 남아요.'],
-  ['l5', 'leaf', 2, 16, 'tall', 'mushroom', 'none', '#ef5b5b', '#fff5e8', ['버섯뿔', '알록버섯', '버섯대왕'], '비 오는 날이면 키가 쑥 자라요.'],
-  ['l6', 'leaf', 3, 20, 'long', 'tree', 'leaf', '#3e9b4f', '#b6e59e', ['꼬마거북', '이끼거북', '숲거북'], '등에 작은 숲을 지고 천천히 걸어요.', { pattern: 'spots' }],
-  ['l7', 'leaf', 1, 11, 'round', 'antenna', 'none', '#ff5a5a', '#ffe9e9', ['무당몽', '점박이몽', '칠성몽'], '등의 점이 늘어날수록 행운이 커져요.', { pattern: 'spots' }],
-  ['l8', 'leaf', 2, 15, 'tall', 'spikes', 'none', '#5dbb63', '#ffe17a', ['선인장콕', '가시콕', '사막왕콕'], '가시는 부드러워요. 안아 줘도 괜찮아요!', { pattern: 'stripes' }],
-  // ⭐ 별
-  ['s1', 'star', 1, 11, 'round', 'star', 'none', '#ffe066', '#fffbe0', ['반짝이', '별똥이', '은하별'], '밤하늘에서 굴러떨어진 작은 별이에요.'],
-  ['s2', 'star', 1, 12, 'blob', 'cloud', 'ball', '#e9e4ff', '#ffffff', ['구름솜', '뭉게솜', '무지개솜'], '폭신폭신, 안으면 잠이 솔솔 와요.', { eyes: 'sleepy' }],
-  ['s3', 'star', 2, 16, 'tall', 'bunny', 'ball', '#fff4d6', '#ffd96a', ['달토끼', '반달토끼', '보름달토끼'], '보름달이 뜨면 떡방아를 찧어요.'],
-  ['s4', 'star', 2, 17, 'round', 'antenna', 'star', '#b48cff', '#ffd6f5', ['무지개몽', '오로라몽', '빛무리몽'], '비 온 뒤에만 나타나는 수줍은 친구예요.'],
-  ['s5', 'star', 3, 21, 'long', 'horn', 'star', '#5b4bd6', '#bfb3ff', ['꼬마룡', '별빛룡', '은하수룡'], '꼬리에 은하수가 흐르는 용이에요.'],
-  ['s6', 'star', 2, 15, 'round', 'cat', 'none', '#8a6bd1', '#f1e6ff', ['부엉별', '밤부엉', '달빛부엉'], '밤새 별을 세다가 낮에는 꾸벅꾸벅 졸아요.', { eyes: 'big' }],
+  ['l1', 'leaf', 1, 10, 'dragon', 'leaf', '#6cc24a', '#eaffd6', '#2f6b2a', '#ffd23f', ['새싹룡', '잎새룡', '숲룡'], '물만 주면 하루에 한 뼘씩 쑥쑥 자라요.'],
+  ['l2', 'leaf', 1, 11, 'bear', 'leaf', '#8a5a34', '#e8c9a0', '#4f2f17', '#2a1a10', ['도토리곰', '밤송이곰', '참나무곰'], '가을이면 도토리를 볼 가득 모아 둬요.'],
+  ['l3', 'leaf', 1, 12, 'wolf', 'leaf', '#6f8a5a', '#dfeacb', '#34462a', '#ffd23f', ['이끼늑대', '풀숲늑대', '정글늑대'], '포근한 이끼 털로 숲속에 숨어 지내요.'],
+  ['l4', 'leaf', 2, 15, 'fox', 'leaf', '#e98ab0', '#fff2f7', '#7a3355', '#5fd06a', ['꽃여우', '꽃다발여우', '꽃여왕여우'], '지나간 자리에 꽃향기가 남아요.'],
+  ['l5', 'leaf', 2, 16, 'dragon', 'rock', '#9a8462', '#e6d8b8', '#5a4a32', '#ffb340', ['바위룡', '돌비늘룡', '산맥룡'], '등의 바위 비늘이 비 온 뒤에 반짝여요.'],
+  ['l6', 'leaf', 3, 20, 'dragon', 'leaf', '#3e9b4f', '#c9efb0', '#7a5a2b', '#ffe066', ['꼬마숲룡', '나무뿔룡', '세계숲룡'], '뿔에서 작은 나무가 자라나는 숲의 지킴이.'],
+  ['l7', 'leaf', 1, 11, 'tiger', 'leaf', '#8cc63f', '#f4ffe0', '#2f5a1a', '#ffd23f', ['풀숲범', '대숲범', '밀림범'], '대나무 숲에서 숨바꼭질을 제일 잘해요.'],
+  ['l8', 'leaf', 2, 15, 'lizard', 'leaf', '#5dbb63', '#ffe17a', '#2c6a31', '#ff8a3d', ['가시도마뱀', '선인장도마뱀', '사막가시룡'], '가시는 부드러워요. 안아 줘도 괜찮아요!'],
+  // ⭐ 별 (번개·그림자)
+  ['s1', 'star', 1, 11, 'fox', 'bolt', '#ffd23f', '#fffbe0', '#8a6a10', '#2fb8ff', ['번개여우', '찌릿여우', '천둥여우'], '꼬리를 흔들면 찌릿찌릿 작은 번개가 튀어요.'],
+  ['s2', 'star', 1, 12, 'wolf', 'shadow', '#5b4a8a', '#cbbcff', '#2a1f4a', '#ff5ad1', ['밤늑대', '그림자늑대', '달그림자늑대'], '밤하늘처럼 까만 털 속에 별빛이 숨어 있어요.'],
+  ['s3', 'star', 2, 16, 'tiger', 'bolt', '#ffe066', '#ffffff', '#5a4a10', '#2fb8ff', ['번개범', '천둥범', '뇌우범'], '줄무늬가 번쩍! 할 때마다 천둥이 쳐요.'],
+  ['s4', 'star', 2, 17, 'demon', 'shadow', '#4b3080', '#c9a7ff', '#1f1240', '#ff4fd8', ['꼬마그림자', '그림자뿔', '어둠뿔왕'], '어두운 곳을 좋아하지만 친구를 지켜 주는 착한 그림자예요.'],
+  ['s5', 'star', 3, 21, 'dragon', 'bolt', '#ffcf33', '#fff6c4', '#6a4a0a', '#2fb8ff', ['꼬마번개룡', '뇌전룡', '천둥룡'], '꼬리에 번개가 흐르는 하늘의 용이에요.'],
+  ['s6', 'star', 2, 15, 'lion', 'shadow', '#6a4fb0', '#e6dcff', '#2a1a5a', '#ffd23f', ['달빛사자', '별갈기사자', '은하사자'], '밤마다 갈기에 별을 모아 반짝여요.'],
 ];
 
-// 전설 10종 (진화 없음)
+// 전설 10종 (진화 없음): [id, 속성, 공격력, 종류, 효과, 색1, 색2, 색3, 눈색, 이름, 설명, {sea, tails}]
 const LEGENDS = [
-  ['x1', 'star', 28, 'round', 'crown', 'star', '#ffd23f', '#fff7d1', '별빛왕관', '모든 몽몽이가 존경하는 섬의 수호자.'],
-  ['x2', 'fire', 29, 'long', 'horn', 'flame', '#e0301e', '#ffcf5c', '화산황제', '화산 깊은 곳에서 섬을 따뜻하게 지켜요.'],
-  ['x3', 'water', 28, 'tall', 'crown', 'fin', '#2bb6c9', '#e8fdff', '바다여왕', '파도를 노래로 잠재우는 바다의 여왕.'],
-  ['x4', 'leaf', 28, 'tall', 'tree', 'leaf', '#2e8b3e', '#d8f5c4', '세계수몽', '천 년을 자란 나무의 마음을 가졌어요.'],
-  ['x5', 'star', 29, 'round', 'clock', 'star', '#7ec8e3', '#fdf6e3', '시계몽', '시간을 잠깐 멈출 수 있다는 소문이 있어요.'],
-  ['x6', 'star', 28, 'blob', 'cloud', 'ball', '#9aa5c9', '#fff3a6', '번개구름', '화나면 우르릉, 기쁘면 무지개를 띄워요.'],
-  ['x7', 'water', 29, 'round', 'snow', 'none', '#d8f3ff', '#ffffff', '눈꽃여왕', '숨결 한 번에 눈꽃 천 송이가 피어나요.'],
-  ['x8', 'fire', 30, 'blob', 'spikes', 'flame', '#8c2f1b', '#ff8a3d', '용암거인', '느리지만 누구보다 든든한 섬의 방패.'],
-  ['x9', 'leaf', 29, 'round', 'flower', 'leaf', '#ff9ecf', '#e9ffd9', '꽃바람', '지나가는 곳마다 봄이 찾아와요.'],
-  ['x10', 'water', 30, 'long', 'spout', 'fin', '#6c7cff', '#ffd6f8', '무지개고래', '하늘을 헤엄치며 무지개를 그려요.'],
+  ['x1', 'star', 28, 'lion', 'bolt', '#ffd23f', '#fff7d1', '#e0a10a', '#2fb8ff', '황금사자왕', '모든 몽몽이가 존경하는 섬의 수호자.'],
+  ['x2', 'fire', 29, 'dragon', 'flame', '#e0301e', '#ffcf5c', '#2a0f0a', '#ffe066', '화산황룡', '화산 깊은 곳에서 섬을 따뜻하게 지켜요.'],
+  ['x3', 'water', 28, 'dragon', 'bubble', '#2bb6c9', '#e8fdff', '#106b80', '#ffe066', '바다용왕', '파도를 노래로 잠재우는 바다의 왕.', { sea: true }],
+  ['x4', 'leaf', 28, 'dragon', 'leaf', '#2e8b3e', '#d8f5c4', '#6b4a22', '#ffe066', '세계수룡', '천 년을 자란 나무의 마음을 가진 용이에요.'],
+  ['x5', 'star', 29, 'wolf', 'bolt', '#7ec8e3', '#fdf6e3', '#2d5d8a', '#ffe066', '천둥늑대왕', '번개 구름을 타고 섬을 한 바퀴 돌며 지켜요.'],
+  ['x6', 'star', 28, 'dragon', 'shadow', '#3d2470', '#bfa3ff', '#140a30', '#ff4fd8', '그림자용', '밤하늘을 덮을 만큼 큰 날개를 가졌지만, 별을 지키는 착한 용이에요.'],
+  ['x7', 'water', 29, 'fox', 'ice', '#d8f3ff', '#ffffff', '#6fb7e6', '#2fb8ff', '눈꽃구미호', '숨결 한 번에 눈꽃 천 송이가 피어나요.', { tails: 5 }],
+  ['x8', 'fire', 30, 'bear', 'rock', '#5a2a1a', '#ff8a3d', '#ff5a1f', '#ffcf4a', '용암거곰', '느리지만 누구보다 든든한 섬의 방패.'],
+  ['x9', 'leaf', 29, 'tiger', 'leaf', '#f6f3e8', '#ffffff', '#3a5a2a', '#5fd06a', '백호', '지나가는 곳마다 봄이 찾아오는 하얀 호랑이.'],
+  ['x10', 'water', 30, 'shark', 'bubble', '#6c7cff', '#ffd6f8', '#2a2f8a', '#ffe066', '하늘상어왕', '하늘을 헤엄치며 무지개를 그려요.'],
 ];
 
 const jo = w => { const c = w.charCodeAt(w.length - 1); return w + ((c - 0xac00) % 28 > 0 ? '이' : '가'); };
@@ -63,27 +65,25 @@ const darker = (hex, k) => {
 };
 
 export const MONS = [];
-for (const [id, el, r, atk, body, ears, tail, c1, c2, names, desc, opt = {}] of LINES) {
+for (const [id, el, r, atk, kind, fx, c1, c2, c3, ec, names, desc, opt = {}] of LINES) {
   names.forEach((name, s) => {
     const sid = s === 0 ? id : `${id}_${s + 1}`;
     MONS.push({
-      id: sid, line: id, stage: s + 1, name, el, r, atk: atk + STAGE_ATK[s], body, ears,
-      tail: s >= 1 && tail === 'none' ? ({ fire: 'flame', water: 'fin', leaf: 'leaf', star: 'star' })[el] : tail,
-      c1: s === 2 ? darker(c1, 0.9) : c1, c2, scale: STAGE_SCALE[s],
-      pattern: opt.pattern || 'none', eyes: opt.eyes || 'normal',
-      acc: s >= 1 ? 'scarf' : 'none', wings: s === 2, halo: false,
+      id: sid, line: id, stage: s + 1, name, el, r, atk: atk + STAGE_ATK[s], kind, fx,
+      c1: s === 2 ? darker(c1, 0.92) : c1, c2, c3, ec, scale: STAGE_SCALE[s], sea: !!opt.sea, tails: opt.tails || (kind === 'fox' && s === 2 && name.includes('구미호') ? 3 : 1),
+      wings: false, halo: false,
       next: s < 2 ? `${id}_${s + 2}` : null, prev: s === 0 ? null : s === 1 ? id : `${id}_2`,
       desc: s === 0 ? desc : `${jo(names[s - 1])} 진화한 모습. ${desc}`,
     });
   });
 }
-for (const [id, el, atk, body, ears, tail, c1, c2, name, desc] of LEGENDS) {
-  MONS.push({ id, line: id, stage: 0, name, el, r: 4, atk, body, ears, tail, c1, c2, scale: 1.2, pattern: 'none', eyes: 'normal', acc: 'none', wings: true, halo: true, next: null, prev: null, desc });
+for (const [id, el, atk, kind, fx, c1, c2, c3, ec, name, desc, opt = {}] of LEGENDS) {
+  MONS.push({ id, line: id, stage: 0, name, el, r: 4, atk, kind, fx, c1, c2, c3, ec, scale: 1.2, sea: !!opt.sea, tails: opt.tails || 1, wings: true, halo: true, next: null, prev: null, desc });
 }
 
 export const MON = Object.fromEntries(MONS.map(m => [m.id, m]));
 export const GACHA_POOL = MONS.filter(m => m.stage <= 1); // 1단계 + 전설
-export const PRACTICE = { id: 'p0', line: 'p0', stage: 1, name: '연습몽', el: 'star', r: 1, atk: 9, body: 'blob', c1: '#d9dce6', c2: '#ffffff', ears: 'none', tail: 'none', scale: 1, pattern: 'none', eyes: 'normal', acc: 'none', wings: false, halo: false, desc: '연습 상대용 카드' };
+export const PRACTICE = { id: 'p0', line: 'p0', stage: 1, name: '연습몽', el: 'star', r: 1, atk: 9, kind: 'bear', fx: 'bubble', c1: '#d9dce6', c2: '#ffffff', c3: '#8a90a6', ec: '#1b1f3b', scale: 1, wings: false, halo: false, desc: '연습 상대용 카드' };
 MON.p0 = PRACTICE;
 
 // 첫 버전(24종) 카드 번호 → 지금 번호

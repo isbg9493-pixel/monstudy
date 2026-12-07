@@ -30,7 +30,7 @@ js/quiz/korean.js     국어 문제 데이터/생성기
 js/quiz/visual.js     시각 힌트 렌더러 (SVG: 점, 10칸, 수직선, 넓이, 배열, 분수 막대)
 js/quiz/knowledge.js  과학·역사·사회·상식 문제은행 (4구간: 유아/1~2/3~4/5~6학년)
 js/quiz/index.js      과목별 문제 뽑기 통합 + 정답 검사
-js/mons.js            몽몽이 100종 (30계열×3단계 + 전설 10), 뽑기 풀, 옛 id 이전표
+js/mons.js            몽몽이 100종 (30계열×3단계 + 전설 10), 뽑기 풀, 옛 id 이전표 — 모습은 kind(사자·늑대·호랑이·여우·곰·용·도마뱀·상어·도깨비)·fx(불꽃·얼음·물방울·잎·바위·번개·그림자)·c1~c3·ec(눈색)
 js/games.js           미니게임 3종 (별사탕 받기·짝 맞추기·몽몽 잡기)
 js/config.js 의 HUB_DEFAULT  체크보드(허브) 연결 코드 기본값 · ENGINE_URLS 엔진 주소(형제 저장소 → 원본)
 js/frac.js            분수 글자 '3/4'·'2 3/5' → 세로 분수 (watchFrac: 원정 화면·교사 현황판, 엔진 render/frac.js 와 같은 코드)
@@ -39,7 +39,7 @@ js/wonri.js           🧭 원리 원정: 학년 지도 → 단원 → 5칸 계�
 tools/check-wonri.mjs 원정 화면 jsdom 시뮬레이션 (npm i jsdom 후 node tools/check-wonri.mjs)
 js/learn-bridge.js    배움 숲 서버 대역: google.script.run → 학습 기록 저장/상태 계산/부모 리포트, 보상은 postMessage로 섬에 전달
 js/three/village.js   몽몽 마을 3D: 땅 12칸, 집 5종, 꾸미기 물건 20종, 끌기·핀치 카메라
-js/three/monster.js   몽몽이 3D 절차 생성 (툰 + 외곽선, 무늬·목도리·날개·후광) + 카드 썸네일 렌더
+js/three/monster.js   몽몽이 3D 절차 생성 — 2026-12 판타지 야수판(큰 머리 + 작은 몸, 툰 + 외곽선, 날카로운 눈·송곳니·갈기·뿔, 속성 효과 입자, 2단계 목걸이·3단계 날개/갑옷·전설 후광) + 카드 그림 = 얼굴 초상화(속성색 배경)
 js/three/decor.js     섬 꾸미기 (하늘 돔, 해·달, 무지개, 풍차, 등대, 열기구, 나비, 밤 모드)
 js/three/scene.js     렌더러, 섬(홈), 뽑기 기계(물리), 진화 연출, 대결 무대
 js/battle.js          대결 규칙 엔진 (순수 함수) + AI
@@ -193,4 +193,5 @@ home → 공부(과목→문제 10개) → 별사탕 획득 → home
 ## 10. 작업 규칙
 - 코드는 항상 파일 전체로 수정, 상수는 levels.js에만
 - 문제 생성기는 `node tools/check-quiz.mjs`로 정답 자동 검증 후 반영
-- 몽몽이 이름·외형은 오리지널만 사용 (기존 게임 캐릭터와 닮게 만들지 않기)
+- 몽몽이 이름·외형은 오리지널만 사용 (기존 게임 캐릭터와 닮게 만들지 않기) — 2026-12 판타지 야수판은 '동물·용' 같은 일반 모티브만 쓴다
+- 몽몽이 모습 점검: three 를 받은 폴더에서 sample 페이지로 buildMonster·monsterThumb 를 크롬 헤드리스(--use-angle=swiftshader)로 찍어 본다
