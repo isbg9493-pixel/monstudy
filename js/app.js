@@ -504,7 +504,7 @@ async function studyMKL(subj, loud) {
 }
 
 // ======================= 뽑기 =======================
-// capLine: 원리 캡슐의 노선 → 희귀 이상 + 그 노선 속성 몽몽이 (없으면 같은 희귀도 아무나)
+// capLine: 원리 캡슐의 노선 → 3★ 이상 + 그 노선 속성 몽몽이 (없으면 같은 희귀도 아무나)
 function rollMon(capLine) {
   const W = capLine ? WONRI.CAP_RARITY_W : RULES.RARITY_W, tot = Object.values(W).reduce((a, b) => a + b, 0);
   let x = Math.random() * tot, r = +Object.keys(W)[0];
@@ -524,7 +524,7 @@ async function goGacha() {
     return setTimeout(openStudy, 900);
   }
   S.busy = true;
-  if (capLine) { s.caps.shift(); toast(`🎁 원리 캡슐을 열어요!<br><small>${WONRI.LINE_ICON[capLine] || ''} ${ELEMENTS[WONRI.LINE_EL[capLine]]?.icon || ''} 희귀 이상 몽몽이</small>`, 2400); }
+  if (capLine) { s.caps.shift(); toast(`🎁 원리 캡슐을 열어요!<br><small>${WONRI.LINE_ICON[capLine] || ''} ${ELEMENTS[WONRI.LINE_EL[capLine]]?.icon || ''} 3★ 이상 몽몽이</small>`, 2400); }
   else s.candy -= RULES.GACHA_COST;
   const m = rollMon(capLine);
   const had = s.dex[m.id];
@@ -542,7 +542,7 @@ async function goGacha() {
   const d = s.dex[m.id];
   const mergeTip = had ? (d.n >= RULES.MERGE_N && d.lv < RULES.MAX_CARD_LV ? '<br>🃏 같은 카드 3장! 도감에서 <b>합체 강화</b>할 수 있어요' : `<br>🃏 합체 강화까지 ${d.n}/${RULES.MERGE_N}장`) : '';
   showReveal({
-    m, tag: !had ? (m.r >= 3 ? `${RARITY[m.r].name}! NEW!` : 'NEW!') : '또 만났다!',
+    m, tag: !had ? (m.r >= 3 ? `${RARITY[m.r].stars} ${RARITY[m.r].name}! NEW!` : 'NEW!') : '또 만났다!',
     text: !had ? `<b>${esc(josa(m.name, '이', '가'))}</b> 친구가 됐어요!<br>${esc(m.desc)}` : `별가루 ✨+${dustGain}${mergeTip}`,
     say: !had ? `${m.name}! 새 친구예요` : `${m.name}! 또 만났어요`,
     done: () => { S.scene?.gachaEnd(); if (!had) refreshResidents(); },
@@ -553,7 +553,7 @@ function showReveal({ m, tag, text, say, done }) {
   $('rvTag').textContent = tag;
   $('rvCard').innerHTML = cardHTML(m.id, S.stu.dex[m.id]?.lv || 1, { size: 'big', thumb: thumb(m) });
   $('rvText').innerHTML = text;
-  openSheet('reveal'); sfx(m.r >= 3 ? 'win' : 'pop');
+  openSheet('reveal'); sfx(m.r >= 4 ? 'win' : 'pop');
   if (isYoung(S.stu.level) && say) speak(say);
   $('rvOk').onclick = () => {
     sfx('tap'); closeSheet('reveal');
@@ -564,7 +564,7 @@ function showReveal({ m, tag, text, say, done }) {
   };
 }
 
-// 카드 그림을 조금씩 나눠 그리기 (100장 도감에서 화면이 멈추지 않게)
+// 카드 그림을 조금씩 나눠 그리기 (196장 도감에서 화면이 멈추지 않게)
 let thumbJob = 0;
 function fillThumbs(root) {
   const job = ++thumbJob;
@@ -582,20 +582,27 @@ function fillThumbs(root) {
 
 // ======================= 도감 =======================
 let dexFilter = 'all';
+const EL_ORDER = Object.keys(ELEMENTS);
+const LINE_ORDER = Object.fromEntries([...new Set(MONS.map(m => m.line))].map((l, i) => [l, i]));
+// 도감 순서: 성급 → (전체 보기면) 속성 → 계열 → 진화 단계
+const dexOrder = (a, b) => a.r - b.r || EL_ORDER.indexOf(a.el) - EL_ORDER.indexOf(b.el) || LINE_ORDER[a.line] - LINE_ORDER[b.line] || a.stage - b.stage;
 function openDex() {
   const f = $('dexFilter'); f.innerHTML = '';
-  for (const [k, label] of [['all', '전체'], ...Object.entries(ELEMENTS).map(([k, e]) => [k, e.icon + ' ' + e.name]), ['legend', '👑 전설']]) {
+  for (const [k, label] of [['all', '전체'], ...Object.entries(ELEMENTS).map(([k, e]) => [k, e.icon + ' ' + e.name])]) {
     const b = document.createElement('button'); b.textContent = label; b.className = dexFilter === k ? 'on' : '';
     b.onclick = () => { sfx('tap'); dexFilter = k; openDex(); };
     f.appendChild(b);
   }
   const own = S.stu.dex, seen = S.stu.seen;
-  $('dexCount').textContent = `${Object.keys(seen).length}/${MONS.length}`;
+  $('dexCount').textContent = `${Object.keys(seen).filter(id => MON[id]).length}/${MONS.length}`;
   const g = $('dexGrid'); g.innerHTML = '';
-  let legendHead = false;
-  for (const m of MONS) {
-    if (dexFilter === 'legend' ? m.r !== 4 : dexFilter !== 'all' && m.el !== dexFilter) continue;
-    if (m.r === 4 && !legendHead) { legendHead = true; g.insertAdjacentHTML('beforeend', '<div class="dex-sec">👑 전설의 몽몽이</div>'); }
+  const list = MONS.filter(m => dexFilter === 'all' || m.el === dexFilter).sort(dexOrder);
+  let head = 0;
+  for (const m of list) {
+    if (m.r !== head) { // 성급 머리줄: 👑 6★ 레전드 · 5★ 신화 … (만난 수/전체)
+      head = m.r; const rr = RARITY[m.r], grp = list.filter(x => x.r === m.r);
+      g.insertAdjacentHTML('beforeend', `<div class="dex-sec" style="--rc:${rr.color}"><span class="ds-star">${rr.stars}</span> ${rr.name} 몽몽이 <small>${grp.filter(x => seen[x.id]).length}/${grp.length}</small></div>`);
+    }
     const d = own[m.id], wasSeen = !!seen[m.id];
     const b = document.createElement('button'); b.className = 'card-btn';
     b.innerHTML = (d && d.n > 1 ? `<span class="cnt">×${d.n}</span>` : '') + cardHTML(m.id, d?.lv || 1, { size: 'small', unknown: !wasSeen, gone: wasSeen && !d, thumb: 'lazy' });
@@ -711,7 +718,7 @@ function openGames() {
 
 function gameMons() {
   const own = ownedIds().map(id => MON[id]);
-  const extra = GACHA_POOL.filter(m => m.r <= 2 && !S.stu.dex[m.id]).sort(() => Math.random() - 0.5);
+  const extra = GACHA_POOL.filter(m => m.r <= 3 && !S.stu.dex[m.id]).sort(() => Math.random() - 0.5);
   return [...own.sort(() => Math.random() - 0.5), ...extra].slice(0, Math.max(8, Math.min(own.length, 12)));
 }
 

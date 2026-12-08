@@ -30,8 +30,8 @@ export const RULES = {
   DAILY_CAP: 30,         // 과목별 하루 별사탕 상한
   GACHA_COST: 10,
   START_CANDY: 10,       // 처음 입장 선물 (첫 뽑기 1회)
-  RARITY_W: { 1: 60, 2: 28, 3: 10, 4: 2 },
-  DUST_DUP: { 1: 5, 2: 10, 3: 25, 4: 60 },
+  RARITY_W: { 1: 40, 2: 25, 3: 18, 4: 10, 5: 5, 6: 2 },   // 뽑기 성급 확률(%) — 6★ = 👑 레전드
+  DUST_DUP: { 1: 5, 2: 8, 3: 12, 4: 20, 5: 35, 6: 60 },   // 겹친 카드 → 별가루
   MAX_CARD_LV: 5, LV_ATK: 2, UPGRADE_COST: lv => lv * 10,
   MERGE_N: 3,            // 같은 카드 3장 → 2장을 합쳐 Lv+1
   EVOLVE_LV: 3,          // 진화하려면 Lv3 이상
@@ -56,8 +56,8 @@ export const WONRI = {
   MKL_DEEP: 5,          // ⑤ 고난도 정답 + 한 줄 설명 → MKL
   WRITE_MIN: 8,         // 한 줄 설명 최소 글자
   BASE_GRADE: 'e5',     // 내 학년 원정이 아직 없을 때 둘러볼 학년
-  // 🎁 원리 캡슐: 단원 5칸을 모두 처음 통과하면 1개 (단원마다 한 번). 공짜 뽑기 + 희귀 이상 + 노선 속성 몽몽이
-  CAP_RARITY_W: { 2: 70, 3: 25, 4: 5 },
+  // 🎁 원리 캡슐: 단원 5칸을 모두 처음 통과하면 1개 (단원마다 한 번). 공짜 뽑기 + 3★ 이상 + 노선 속성 몽몽이
+  CAP_RARITY_W: { 3: 60, 4: 25, 5: 11, 6: 4 },
   CAP_MAX: 20,          // 모아 둘 수 있는 캡슐 수
   LINE_EL: { sense: 'star', change: 'water', area: 'leaf', relation: 'fire', shape: 'water', logic: 'star', // 노선 → 몽몽이 속성 (수학)
     word: 'leaf', sentence: 'water', structure: 'fire', infer: 'star', judge: 'fire', express: 'leaf' },     // (문해)
@@ -68,11 +68,14 @@ export const WONRI = {
 // 학년대 화면 테마 (PLAN §9): young 유아~2학년(lv0~4) · mid 3~4학년(lv5~6) · upper 5~6학년(lv7~8)
 export const themeOf = lv => (lv <= 4 ? 'young' : lv <= 6 ? 'mid' : 'upper');
 
+// 성급 1★~6★ — 속성(불·물·풀·별)마다 모든 성급이 있다. 6★ = 👑 레전드
 export const RARITY = {
-  1: { name: '보통', stars: '★', color: '#9aa3b5' },
-  2: { name: '희귀', stars: '★★', color: '#4d9bff' },
-  3: { name: '영웅', stars: '★★★', color: '#a66bff' },
-  4: { name: '전설', stars: '★★★★', color: '#ffb21e' },
+  1: { name: '보통', stars: '1★', color: '#9aa3b5' },
+  2: { name: '고급', stars: '2★', color: '#4fc47a' },
+  3: { name: '희귀', stars: '3★', color: '#4d9bff' },
+  4: { name: '영웅', stars: '4★', color: '#a66bff' },
+  5: { name: '신화', stars: '5★', color: '#ff5a7a' },
+  6: { name: '레전드', stars: '👑6★', color: '#ffb21e' },
 };
 
 export const ELEMENTS = {

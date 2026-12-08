@@ -41,7 +41,7 @@ export function aiDeck(playerDeck) {
   const target = playerDeck.reduce((s, c) => s + cardAtk(c.id, c.lv), 0);
   let best = null;
   for (let t = 0; t < 400; t++) {
-    const pool = MONS.filter(m => m.r <= 3);
+    const pool = MONS.filter(m => m.r <= 5); // 컴퓨터는 레전드(6★)를 안 씀
     const ids = []; while (ids.length < 3) { const m = pool[Math.floor(Math.random() * pool.length)]; if (!ids.includes(m.id)) ids.push(m.id); }
     const deck = ids.map(id => ({ id, lv: 1 }));
     // 레벨로 미세 조정

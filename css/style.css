@@ -153,7 +153,8 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 .card { --c: var(--star); --rc: #9aa3b5; position: relative; width: 150px; aspect-ratio: 5/7; border-radius: 16px; border: 4px solid var(--rc);
   background: linear-gradient(170deg, #fff 0 55%, var(--c) 160%); box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink); overflow: hidden;
   display: flex; flex-direction: column; align-items: center; font-family: 'Jua'; color: var(--ink); flex: none; }
-.card.r4 { animation: legend 2.2s linear infinite; }
+.card.r5 { box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px var(--ink), 0 0 14px 2px #ff5a7a88; }
+.card.r6 { animation: legend 2.2s linear infinite; }
 @keyframes legend { 50% { border-color: #fff3a8; } }
 .card .c-top { width: 100%; display: flex; justify-content: space-between; align-items: center; padding: 4px 7px; background: var(--c); color: #fff;
   -webkit-text-stroke: .8px var(--ink); paint-order: stroke fill; font-size: 15px; }
@@ -265,7 +266,9 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 .btn.evo { background: linear-gradient(90deg, #ffd6f5, #d6ecff, #fff3b0); }
 .card.gone { opacity: .55; }
 .card .gone-tag { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) rotate(-12deg); background: var(--yellow); border: 2px solid var(--ink); border-radius: 8px; padding: 1px 6px; font-size: 13px; white-space: nowrap; }
-.dex-sec { grid-column: 1 / -1; justify-self: start; font-family: 'Jua'; font-size: 20px; margin-top: 6px; }
+.dex-sec { --rc: #9aa3b5; grid-column: 1 / -1; justify-self: stretch; font-family: 'Jua'; font-size: 20px; margin-top: 6px; padding: 4px 12px; border-left: 8px solid var(--rc); border-radius: 10px; background: linear-gradient(90deg, color-mix(in srgb, var(--rc) 22%, #fff), transparent); }
+.dex-sec .ds-star { color: var(--rc); -webkit-text-stroke: .8px var(--ink); paint-order: stroke fill; }
+.dex-sec small { font-family: 'Gothic A1'; font-size: 14px; opacity: .7; margin-left: 4px; }
 
 /* 미니게임 */
 .game-play { padding: 10px; }

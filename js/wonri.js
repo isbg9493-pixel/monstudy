@@ -73,7 +73,7 @@ function markPass(k) {
     s.caps = s.caps || [];
     if (s.caps.length < WONRI.CAP_MAX) s.caps.push(W.unit.line);
     C.refreshHud();
-    setTimeout(() => { toast(`🎁 <b>원리 캡슐</b>을 받았어요!<br><small>${esc(W.unit.title)} 완주 · 뽑기에서 열면 희귀 이상 몽몽이</small>`, 3600); sfx('win'); speak('원리 캡슐을 받았어요!'); }, 1200);
+    setTimeout(() => { toast(`🎁 <b>원리 캡슐</b>을 받았어요!<br><small>${esc(W.unit.title)} 완주 · 뽑기에서 열면 3★ 이상 몽몽이</small>`, 3600); sfx('win'); speak('원리 캡슐을 받았어요!'); }, 1200);
   }
   C.save(true);
 }
