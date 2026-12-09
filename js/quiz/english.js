@@ -1,5 +1,5 @@
 // 영어 문제 — 어린 단계는 듣고 그림 고르기, 높은 단계는 문장
-import { pick, shuffle, choices } from './util.js';
+import { pick, shuffle, choices } from './util.js?v=20261210b';
 
 // [영어, 뜻, 그림, 처음 나오는 단계]
 const W = [
@@ -219,6 +219,8 @@ export function engQuestion(lv) {
     [sentence, sentence, dialog, enToKo, pastForm, wordOrder, readEn, readEn, opposite, spellMiss],
     [sentence, sentence, dialog, dialog, pastForm, wordOrder, readEn, readEn, enToKo, opposite],
   ][lv];
-  return pick(P)(lv);
+  const fn = pick(P), q = fn(lv);
+  if (q) q.kind = q.kind || fn.name;
+  return q;
 }
 export const ENG_WORDS = W;

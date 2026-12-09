@@ -1,17 +1,18 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
-import * as store from './store.js';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js';
-import { MONS, MON, GACHA_POOL } from './mons.js';
-import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js';
-import { makeQuestion } from './quiz/index.js';
-import { renderVisual, fracHTML } from './quiz/visual.js';
-import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js';
-import * as online from './online.js';
-import * as Voice from './voice.js';
-import { initWonri, openWonri } from './wonri.js';
-import { loadBankClient } from './engine.js';
-import { HUB_DEFAULT } from './config.js';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js';
+import * as store from './store.js?v=20261210b';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261210b';
+import { MONS, MON, GACHA_POOL } from './mons.js?v=20261210b';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261210b';
+import { makeQuestion } from './quiz/index.js?v=20261210b';
+import { kindName } from './quiz/kinds.js?v=20261210b';
+import { renderVisual, fracHTML } from './quiz/visual.js?v=20261210b';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261210b';
+import * as online from './online.js?v=20261210b';
+import * as Voice from './voice.js?v=20261210b';
+import { initWonri, openWonri } from './wonri.js?v=20261210b';
+import { loadBankClient } from './engine.js?v=20261210b';
+import { HUB_DEFAULT } from './config.js?v=20261210b';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261210b';
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
@@ -29,7 +30,7 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }] = await Promise.all([import('./three/scene.js')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261210b')]);
     S.scene = await initScene($('world'));
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);
@@ -319,6 +320,7 @@ function refreshHud() {
   const on = !!(S.hub && S.sid);
   $('hudMklPill').hidden = !on;
   if (on) $('hudMkl').textContent = S.hub.balance();
+  refreshQuest();
 }
 $('hudMklPill').onclick = () => {
   if (!S.hub?.sid) return;
@@ -349,6 +351,36 @@ document.querySelectorAll('#dock [data-go]').forEach(b => (b.onclick = () => {
 }));
 $('hudMe').onclick = () => { if (!S.busy) openSettings(); };
 
+// ======================= 📋 오늘의 할 일 =======================
+// 문제 10개 · 두 과목 · 정답 15개 → 모두 하면 별사탕 보너스 (하루 한 번). 홈 왼쪽 위 단추를 누르면 펼쳐짐
+function questList() {
+  const d = S.stu.daily, sj = Object.keys(d.sj || {}).length;
+  return [
+    { icon: '✏️', name: '문제 10개 풀기', now: Math.min(10, d.n || 0), max: 10, go: openStudy },
+    { icon: '📚', name: '두 과목 공부하기', now: Math.min(2, sj), max: 2, go: openStudy },
+    { icon: '⭐', name: '정답 15개 맞히기', now: Math.min(15, d.ok || 0), max: 15, go: openStudy },
+  ];
+}
+function refreshQuest() {
+  const s = S.stu; if (!s) return;
+  freshDaily();
+  const qs = questList(), done = qs.filter(q => q.now >= q.max).length;
+  if (done === qs.length && !s.daily.quest) {   // 모두 끝! 보너스
+    s.daily.quest = 1;
+    const gain = canEarn() ? RULES.QUEST_BONUS : 0;
+    s.candy += gain; save(true);
+    setTimeout(() => { toast(`📋 오늘의 할 일 완료! ${gain ? `별사탕 <b>+${gain}</b>🍬` : '잘했어요!'}`, 2800); sfx('win'); if (gain) bump('hudCandy'); $('hudCandy').textContent = s.candy; }, 600);
+  }
+  $('questBtn').innerHTML = done === qs.length ? '📋 오늘 할 일 <b>완료!</b> 🎉' : `📋 오늘 할 일 <b>${done}/${qs.length}</b>`;
+  $('questBtn').classList.toggle('done', done === qs.length);
+  $('questList').innerHTML = qs.map((q, i) => `<button data-q="${i}" class="${q.now >= q.max ? 'ok' : ''}"><i>${q.now >= q.max ? '✅' : q.icon}</i><span>${q.name}</span><b>${q.now}/${q.max}</b></button>`).join('')
+    + `<p>${s.daily.quest ? '오늘 할 일을 다 했어요!' : `모두 하면 별사탕 +${RULES.QUEST_BONUS}🍬` + (playOpen() ? '' : ` · 문제 ${RULES.GAME_NEED}개를 풀면 🎮 놀이 별사탕이 열려요`)}</p>`;
+  $('questList').querySelectorAll('[data-q]').forEach(b => (b.onclick = () => { if (S.busy) return; sfx('tap'); $('questList').hidden = true; qs[+b.dataset.q].go(); }));
+}
+$('questBtn').onclick = () => { sfx('tap'); $('questList').hidden = !$('questList').hidden; };
+// 🎮 놀이 별사탕은 오늘 공부를 한 뒤에: 문제 10개 · 배움 숲 · 원리 원정 가운데 하나
+const playOpen = () => { const d = S.stu.daily; return (d.n || 0) >= RULES.GAME_NEED || (d.learn || 0) >= 5 || (d.wonri || 0) > 0; };
+
 // ======================= 공부 =======================
 function freshDaily() { if (S.stu.daily.d !== today()) S.stu.daily = { d: today(), win: 0, game: 0 }; for (const sj of SUBJECTS) S.stu.daily[sj.key] ||= 0; S.stu.daily.game ||= 0; }
 
@@ -374,9 +406,35 @@ function openStudy() {
 }
 
 let QZ = null;
+// 🔁 틀린 문제 다시 풀기: 이 기기에 과목마다 최대 12개 기억 (다음 날 공부 첫머리에 다시 나옴)
+const redoKey = () => `mm.redo.${S.code}.${S.no}`;
+function redoLoad() { try { return JSON.parse(localStorage.getItem(redoKey()) || '{}') || {}; } catch { return {}; } }
+function redoSave(o) { try { localStorage.setItem(redoKey(), JSON.stringify(o)); } catch { /* 저장 공간 없음 */ } }
+const Q_KEEP = ['text', 'sub', 'big', 'passage', 'choices', 'answer', 'explain', 'visual', 'kind', 'say', 'lang', 'sayAfter', 'speak', 'bigChoices', 'long', 'key', 'subj'];
+function slimQ(q) { const o = {}; for (const k of Q_KEEP) if (q[k] !== undefined && q[k] !== null) o[k] = q[k]; return o; }
+function reshuffle(q) {   // 보기 순서를 다시 섞어 '자리'를 외우지 못하게
+  const right = q.choices[q.answer], list = [...q.choices].sort(() => Math.random() - 0.5);
+  return { ...q, choices: list, answer: list.indexOf(right), typed: false };
+}
+function redoAdd(subj, q) {
+  const all = redoLoad(), list = all[subj] || (all[subj] = []);
+  if (list.some(x => x.q.key === q.key)) return;
+  list.push({ d: today(), q: slimQ(q) }); if (list.length > 12) list.shift();
+  redoSave(all);
+}
+function redoTake(subj, n) {   // 어제까지 틀린 문제를 n개까지 꺼냄
+  const all = redoLoad(), list = all[subj] || [];
+  const old = list.filter(x => x.d !== today()).slice(0, n);
+  if (!old.length) return [];
+  all[subj] = list.filter(x => !old.includes(x)); redoSave(all);
+  return old.map(x => x.q);
+}
+
 function startQuiz(subj) {
-  QZ = { subj, i: 0, n: RULES.QUIZ_LEN, right: 0, streak: 0, earned: 0, q: null, locked: false };
+  QZ = { subj, i: 0, n: RULES.QUIZ_LEN, right: 0, streak: 0, earned: 0, q: null, locked: false,
+    phase: 'main', old: redoTake(subj, 3), wrongs: [], retry: [], retryN: 0, fixed: 0, kept: 0, rush: 0, slow: false, slowTick: 0, missKinds: {} };
   openSheet('quiz');
+  if (QZ.old.length) toast(`🔁 지난번에 틀린 문제 ${QZ.old.length}개부터 다시 풀어요!`, 2200);
   nextQuestion();
 }
 
@@ -425,68 +483,133 @@ function renderQuestion(q, ids) {
 }
 
 function nextQuestion() {
-  if (QZ.i >= QZ.n) return endQuiz();
+  clearInterval(QZ.lockIv);
+  // 본 문제 10개 → 이번 판에 틀린 문제 한 번씩 다시 → 결과
+  if (QZ.phase === 'main' && QZ.i >= QZ.n) {
+    if (QZ.wrongs.length) { QZ.phase = 'retry'; QZ.retry = QZ.wrongs.splice(0).map(reshuffle); QZ.retryN = QZ.retry.length; toast(`🔁 틀린 문제 ${QZ.retryN}개, 한 번 더!<br><small>맞히면 별사탕 +1</small>`, 2200); }
+    else return endQuiz();
+  }
+  if (QZ.phase === 'retry' && !QZ.retry.length) return endQuiz();
   QZ.locked = false;
-  const q = QZ.q = makeQuestion(QZ.subj, S.stu.level);
-  $('qzCount').textContent = `${QZ.i + 1}/${QZ.n}`;
-  $('qzBar').style.width = (QZ.i / QZ.n) * 100 + '%';
+  let q;
+  if (QZ.phase === 'retry') { q = QZ.retry.shift(); q.redo = 'now'; }
+  else if (QZ.old.length) { q = reshuffle(QZ.old.shift()); q.redo = 'old'; }
+  else {
+    q = makeQuestion(QZ.subj, S.stu.level);
+    // ✍️ 수학(1학년 이상)에서 답이 수 하나면 가끔 직접 써 넣기 — 찍을 수 없게
+    const right = q.choices[q.answer];
+    if (QZ.subj === 'math' && S.stu.level >= 3 && /^\d{1,5}$/.test(right) && q.choices.every(c => /^\d+$/.test(c)) && Math.random() < RULES.TYPE_RATE) q.typed = true;
+  }
+  QZ.q = q;
+  $('qzCount').textContent = QZ.phase === 'retry' ? `🔁 ${QZ.retryN - QZ.retry.length}/${QZ.retryN}` : `${QZ.i + 1}/${QZ.n}`;
+  $('qzBar').style.width = (QZ.phase === 'retry' ? 100 : (QZ.i / QZ.n) * 100) + '%';
   $('qzFeed').hidden = true;
+  $('qzTag').hidden = !q.redo; $('qzTag').textContent = q.redo === 'old' ? '🔁 지난번에 틀린 문제' : '🔁 다시 도전';
   const shown = renderQuestion(q, { big: 'qzBig', text: 'qzText', sub: 'qzSub', vis: 'qzVis', choices: 'qzChoices', say: 'qzSay', onAnswer: quizAnswer });
   $('qzHint').hidden = !q.visual || shown;
   $('qzHint').onclick = () => { sfx('tap'); $('qzVis').innerHTML = renderVisual(q.visual); $('qzHint').hidden = true; QZ.hinted = true; };
   QZ.hinted = false;
+  // 직접 쓰기
+  $('qzChoices').hidden = !!q.typed; $('qzType').hidden = !q.typed;
+  if (q.typed) {
+    let v = '';
+    const draw = () => { $('qzTypeBox').textContent = v || '?'; $('qzTypeBox').classList.toggle('empty', !v); $('qzTypeGo').disabled = !v; };
+    numpad($('qzPad'), { onKey: k => { if (QZ.locked) return; if (k === '지움') v = ''; else if (k === '←') v = v.slice(0, -1); else if (v.length < 6) v = (v === '0' ? '' : v) + k; draw(); } });
+    $('qzTypeGo').onclick = () => { if (v) quizAnswer(-1, null, v); };
+    draw();
+  }
+  // 🐢 천천히 모드: 문제를 읽을 시간(2초) 동안 보기가 잠김
+  QZ.t0 = Date.now();
+  if (QZ.slow && !q.typed) {
+    const ch = $('qzChoices'); ch.classList.add('wait'); [...ch.children].forEach(b => (b.disabled = true));
+    const mine = q;
+    setTimeout(() => { if (QZ && QZ.q === mine && !QZ.locked) { ch.classList.remove('wait'); [...ch.children].forEach(b => (b.disabled = false)); } }, RULES.SLOW_WAIT);
+  } else $('qzChoices').classList.remove('wait');
 }
 
-function quizAnswer(i, btn) {
+function quizAnswer(i, btn, typed) {
   if (QZ.locked) return; QZ.locked = true;
-  const q = QZ.q, ok = i === q.answer, s = S.stu;
+  const q = QZ.q, s = S.stu, right = q.choices[q.answer];
+  const ok = typed !== undefined ? String(typed) === String(right) : i === q.answer;
+  const took = Date.now() - QZ.t0, quick = !q.typed && took < (q.passage ? RULES.RUSH_MS * 2.2 : RULES.RUSH_MS);
   [...$('qzChoices').children].forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add('right'); });
+  if (q.typed) { $('qzTypeBox').classList.add(ok ? 'right' : 'wrong'); $('qzTypeGo').disabled = true; }
   freshDaily();
-  const st = s.stats[QZ.subj] || (s.stats[QZ.subj] = { c: 0, w: 0 });
-  let gain = 0;
+  const first = QZ.phase === 'main';   // 기록(맞음·틀림·유형)은 처음 풀 때만
+  let gain = 0, note = '';
+  if (first) {
+    const st = s.stats[QZ.subj] || (s.stats[QZ.subj] = { c: 0, w: 0 });
+    ok ? st.c++ : st.w++;
+    if (q.kind) { const ts = s.ts || (s.ts = {}), sj = ts[QZ.subj] || (ts[QZ.subj] = {}), t = sj[q.kind] || (sj[q.kind] = [0, 0]); t[ok ? 0 : 1]++; }   // 📊 유형별 기록 [맞음, 틀림]
+    s.daily.n = (s.daily.n || 0) + 1; if (ok) s.daily.ok = (s.daily.ok || 0) + 1;
+    (s.daily.sj || (s.daily.sj = {}))[QZ.subj] = 1;
+  }
+  const room = () => (canEarn() ? Math.max(0, RULES.DAILY_CAP - s.daily[QZ.subj]) : 0);
   if (ok) {
-    st.c++; QZ.right++; QZ.streak++;
-    if (canEarn() && s.daily[QZ.subj] < RULES.DAILY_CAP) {
-      gain = RULES.CANDY_PER_RIGHT;
-      if (QZ.streak % RULES.STREAK_N === 0) gain += RULES.STREAK_BONUS;
-      gain = Math.min(gain, RULES.DAILY_CAP - s.daily[QZ.subj]);
-      s.daily[QZ.subj] += gain; s.candy += gain; QZ.earned += gain;
-      if (s.daily[QZ.subj] >= RULES.DAILY_CAP) studyMKL(QZ.subj, true);   // 💰 오늘 이 과목 30개 완료 → MKL +1
-    }
+    if (first) {
+      QZ.right++; QZ.streak++;
+      if (room()) {
+        gain = RULES.CANDY_PER_RIGHT;
+        if (QZ.slow && ++QZ.slowTick % 2) { gain = 0; note = ' (🐢 천천히 모드: 2개마다 🍬)'; }   // 찍기가 이어진 판은 보상 절반
+        else if (QZ.streak % RULES.STREAK_N === 0) gain += RULES.STREAK_BONUS;
+      }
+    } else { QZ.fixed++; s.daily.fix = (s.daily.fix || 0) + 1; if (room()) gain = RULES.REDO_BONUS; }   // 다시 맞힘 보너스
+    gain = Math.min(gain, room());
+    if (gain) { s.daily[QZ.subj] += gain; s.candy += gain; QZ.earned += gain; if (s.daily[QZ.subj] >= RULES.DAILY_CAP) studyMKL(QZ.subj, true); }
     sfx('ok'); if (gain) setTimeout(() => sfx('coin'), 250);
   } else {
-    st.w++; QZ.streak = 0; btn.classList.add('wrong'); sfx('no');
+    QZ.streak = 0; btn?.classList.add('wrong'); sfx('no');
+    if (q.kind) QZ.missKinds[q.kind] = 1;
+    if (first) {
+      QZ.wrongs.push(slimQ(q));
+      if (quick && ++QZ.rush >= RULES.RUSH_N && !QZ.slow) { QZ.slow = true; setTimeout(() => toast('🐢 <b>천천히 모드</b><br><small>문제를 읽지 않고 누른 것 같아요. 이번 판은 2초 읽고 풀고, 정답 2개마다 별사탕 1개예요.</small>', 3600), 400); }
+    } else { redoAdd(QZ.subj, q); QZ.kept++; }   // 또 틀림 → 다음 날 다시
   }
   refreshHud(); if (gain) bump('hudCandy');
   save();
   const head = $('qzFeedHead');
   head.className = 'feed-head ' + (ok ? 'ok' : 'no');
-  head.innerHTML = ok ? (gain ? `정답! +${gain}🍬${QZ.streak % RULES.STREAK_N === 0 ? ' 🔥연속 보너스' : ''}` : canEarn() ? '정답! (오늘 별사탕은 다 모았어요)' : '정답! (연습 모드)') : '아쉬워요! 다시 보자';
-  $('qzFeedText').innerHTML = fracHTML(esc(q.explain || ''));
+  head.innerHTML = ok
+    ? (!first ? `다시 맞혔어요!${gain ? ` +${gain}🍬` : ''}` : gain ? `정답! +${gain}🍬${gain > RULES.CANDY_PER_RIGHT ? ' 🔥연속 보너스' : ''}` : note ? '정답!' + `<small>${note}</small>` : canEarn() ? '정답! (오늘 별사탕은 다 모았어요)' : '정답! (연습 모드)')
+    : first ? '아쉬워요! 끝나고 다시 나와요' : '괜찮아요, 내일 한 번 더!';
+  $('qzFeedText').innerHTML = (!ok ? `<b class="feed-right">정답: ${fracHTML(esc(right))}</b><br>` : '') + fracHTML(esc(q.explain || ''));
   $('qzFeedVis').innerHTML = !ok && q.visual ? renderVisual(q.visual) : '';
   $('qzFeed').hidden = false;
-  QZ.i++;
+  if (first) QZ.i++;
   const young = isYoung(s.level);
   if (q.sayAfter) setTimeout(() => speak(q.sayAfter, q.lang), 300);
   else if (young) speak(ok ? '정답이에요!' : '아쉬워요. ' + (q.explain || ''));
-  clearTimeout(QZ.auto);
-  if (ok) QZ.auto = setTimeout(() => { if (!$('qzFeed').hidden && QZ) nextQuestion(); }, young ? 2200 : 1500);
+  clearTimeout(QZ.auto); clearInterval(QZ.lockIv);
+  const next = $('qzNext');
+  if (ok) { next.disabled = false; next.textContent = '다음'; QZ.auto = setTimeout(() => { if (!$('qzFeed').hidden && QZ) nextQuestion(); }, young ? 2200 : 1500); }
+  else {   // ⏳ 틀리면 해설을 읽을 시간 동안 '다음'이 잠김
+    let left = Math.ceil(RULES.WRONG_LOCK / 1000); next.disabled = true; next.textContent = `해설을 읽어요 (${left})`;
+    QZ.lockIv = setInterval(() => { if (--left <= 0) { clearInterval(QZ.lockIv); next.disabled = false; next.textContent = '다음'; } else next.textContent = `해설을 읽어요 (${left})`; }, 1000);
+  }
 }
-$('qzNext').onclick = () => { sfx('tap'); clearTimeout(QZ?.auto); nextQuestion(); };
-$('qzQuit').onclick = () => { clearTimeout(QZ?.auto); closeSheet('quiz'); save(true); QZ = null; stopSpeech(); };
+$('qzNext').onclick = () => { if ($('qzNext').disabled) return; sfx('tap'); clearTimeout(QZ?.auto); nextQuestion(); };
+$('qzQuit').onclick = () => {
+  clearTimeout(QZ?.auto); clearInterval(QZ?.lockIv);
+  for (const w of QZ?.wrongs || []) redoAdd(QZ.subj, w); for (const w of QZ?.retry || []) redoAdd(QZ.subj, w);   // 못 다시 푼 오답은 다음에
+  closeSheet('quiz'); save(true); QZ = null; stopSpeech(); refreshQuest();
+};
 
 function endQuiz() {
   closeSheet('quiz');
   const r = QZ.right, n = QZ.n;
   $('qrEmoji').textContent = r === n ? '🏆' : r >= n * 0.7 ? '🎉' : '💪';
   $('qrTitle').textContent = r === n ? '모두 맞혔어요!' : r >= n * 0.7 ? '잘했어요!' : '조금씩 늘고 있어요!';
-  $('qrText').innerHTML = `${n}문제 중 <b>${r}</b>개 정답 · 별사탕 <b>+${QZ.earned}</b>🍬<br>지금 별사탕 ${S.stu.candy}개`;
+  const kinds = Object.keys(QZ.missKinds).map(k => kindName(QZ.subj, k)).slice(0, 4);
+  $('qrText').innerHTML = `${n}문제 중 <b>${r}</b>개 정답 · 별사탕 <b>+${QZ.earned}</b>🍬`
+    + (QZ.retryN ? `<br>🔁 다시 풀어 <b>${QZ.fixed}</b>개 맞힘${QZ.kept ? ` · ${QZ.kept}개는 다음에 또 나와요` : ''}` : '')
+    + (kinds.length && !/^b\d$/.test(Object.keys(QZ.missKinds)[0]) ? `<br><small>더 연습할 것: ${kinds.map(esc).join(' · ')}</small>` : '')
+    + `<br>지금 별사탕 ${S.stu.candy}개`;
   $('qrGacha').disabled = S.stu.candy < RULES.GACHA_COST;
   const subj = QZ.subj;
   $('qrAgain').onclick = () => { sfx('tap'); closeSheet('qzResult'); startQuiz(subj); };
   openSheet('qzResult'); sfx(r >= n * 0.7 ? 'win' : 'pop');
   if (isYoung(S.stu.level)) speak(`${r}개 맞혔어요! 별사탕 ${QZ.earned}개`);
-  save(true);
+  save(true); refreshQuest();
 }
 $('qrGacha').onclick = () => { closeSheet('qzResult'); goGacha(); };
 
@@ -516,31 +639,55 @@ function rollMon(capLine) {
   return pool[Math.floor(Math.random() * pool.length)] || GACHA_POOL[0];
 }
 
-async function goGacha() {
+// 뽑기 한 번의 결과를 학생 기록에 넣기 → {m, had, dust}
+function grantMon(m) {
+  const s = S.stu, had = !!s.dex[m.id];
+  let dust = 0;
+  if (had) { s.dex[m.id].n++; dust = RULES.DUST_DUP[m.r]; s.dust += dust; }
+  else { s.dex[m.id] = { n: 1, lv: 1 }; s.seen[m.id] = 1; if (s.deck.length < 3) s.deck.push(m.id); }
+  return { m, had, dust };
+}
+// 연출 보여 주기 (⏭ 건너뛰기 단추)
+async function playGacha(m) {
+  $('dock').hidden = true; $('homeHint').hidden = true;
+  sfx('crank');
+  if (S.scene) {
+    $('gachaSkip').hidden = false;
+    try { await S.scene.gachaPull(m, m.r); } catch (e) { console.warn(e); }
+    $('gachaSkip').hidden = true;
+  }
+  $('gachaHint').hidden = true;
+}
+$('gachaSkip').onclick = () => { if (S.scene?.gachaSkip()) { sfx('tap'); $('gachaSkip').hidden = true; } };
+
+function goGacha() {
+  if (S.busy) return;
+  const s = S.stu, cap = (s.caps || []).length;
+  // 별사탕이 넉넉하면 1번·10번 고르기 (원리 캡슐이 있으면 캡슐부터 하나씩)
+  if (!cap && s.candy >= RULES.GACHA_COST * RULES.GACHA_MULTI) {
+    $('gpOne').innerHTML = `💎 1번 뽑기<small>${RULES.GACHA_COST}🍬</small>`; $('gpTen').innerHTML = `💎×${RULES.GACHA_MULTI} 한꺼번에 뽑기<small>${RULES.GACHA_COST * RULES.GACHA_MULTI}🍬</small>`;
+    $('gpOne').onclick = () => { sfx('tap'); closeSheet('gachaPick'); gachaOne(); };
+    $('gpTen').onclick = () => { sfx('tap'); closeSheet('gachaPick'); gachaMulti(); };
+    return openSheet('gachaPick');
+  }
+  return gachaOne();
+}
+async function gachaOne() {
   if (S.busy) return;
   const s = S.stu;
   const capLine = (s.caps || [])[0] || null; // 원리 캡슐이 있으면 먼저 연다 (별사탕 안 씀)
   if (!capLine && s.candy < RULES.GACHA_COST) {
-    toast(`별사탕이 ${RULES.GACHA_COST - s.candy}개 더 필요해요 🍬<br>공부하거나 놀이터에서 모아 와요!`, 2400);
-    if (isYoung(s.level)) speak('별사탕이 모자라요. 공부하거나 놀이를 해요!');
+    toast(`별사탕이 ${RULES.GACHA_COST - s.candy}개 더 필요해요 🍬<br>공부해서 모아 와요!`, 2400);
+    if (isYoung(s.level)) speak('별사탕이 모자라요. 공부를 해요!');
     return setTimeout(openStudy, 900);
   }
   S.busy = true;
   if (capLine) { s.caps.shift(); toast(`🎁 원리 캡슐을 열어요!<br><small>${WONRI.LINE_ICON[capLine] || ''} ${ELEMENTS[WONRI.LINE_EL[capLine]]?.icon || ''} 3★ 이상 몽몽이</small>`, 2400); }
   else s.candy -= RULES.GACHA_COST;
-  const m = rollMon(capLine);
-  const had = s.dex[m.id];
-  let dustGain = 0;
-  if (had) { had.n++; dustGain = RULES.DUST_DUP[m.r]; s.dust += dustGain; }
-  else { s.dex[m.id] = { n: 1, lv: 1 }; s.seen[m.id] = 1; if (s.deck.length < 3) s.deck.push(m.id); }
+  const { m, had, dust: dustGain } = grantMon(rollMon(capLine));
   await save(true); // 새로고침으로 다시 뽑기 막기: 결과 먼저 저장
   refreshHud();
-  $('dock').hidden = true; $('homeHint').hidden = true;
-  sfx('crank');
-  if (S.scene) {
-    try { await S.scene.gachaPull(m, m.r); } catch (e) { console.warn(e); }
-  }
-  $('gachaHint').hidden = true;
+  await playGacha(m);
   const d = s.dex[m.id];
   const mergeTip = had ? (d.n >= RULES.MERGE_N && d.lv < RULES.MAX_CARD_LV ? '<br>🃏 같은 카드 3장! 도감에서 <b>합체 강화</b>할 수 있어요' : `<br>🃏 합체 강화까지 ${d.n}/${RULES.MERGE_N}장`) : '';
   showReveal({
@@ -549,6 +696,26 @@ async function goGacha() {
     say: !had ? `${m.name}! 새 친구예요` : `${m.name}! 또 만났어요`,
     done: () => { S.scene?.gachaEnd(); if (!had) refreshResidents(); },
   });
+}
+// 💎×10: 한꺼번에 굴리고, 연출은 가장 높은 성급 보석으로 한 번, 결과는 카드 10장 한눈에
+async function gachaMulti() {
+  if (S.busy) return;
+  const s = S.stu, N = RULES.GACHA_MULTI, cost = RULES.GACHA_COST * N;
+  if (s.candy < cost) return gachaOne();
+  S.busy = true; s.candy -= cost;
+  const got = []; for (let i = 0; i < N; i++) got.push(grantMon(rollMon(null)));
+  await save(true); refreshHud();
+  const best = got.reduce((a, b) => (b.m.r > a.m.r ? b : a));
+  await playGacha(best.m);
+  const dust = got.reduce((a, g) => a + g.dust, 0), fresh = got.filter(g => !g.had).length;
+  $('gmTitle').innerHTML = `💎 ${N}번 뽑기 결과`;
+  $('gmCards').innerHTML = got.sort((a, b) => b.m.r - a.m.r).map(g => `<div class="gm-card">${cardHTML(g.m.id, s.dex[g.m.id]?.lv || 1, { size: 'small', thumb: thumb(g.m) })}${g.had ? '' : '<em>NEW</em>'}</div>`).join('');
+  $('gmSum').innerHTML = `새 친구 <b>${fresh}</b>명 · 별가루 ✨<b>+${dust}</b>`;
+  openSheet('gachaMulti'); sfx(best.m.r >= 4 ? 'win' : 'pop');
+  $('gmOk').onclick = () => {
+    sfx('tap'); closeSheet('gachaMulti'); S.scene?.gachaEnd(); if (fresh) refreshResidents();
+    $('dock').hidden = false; $('homeHint').hidden = !S.scene; refreshHud(); bump('hudDust'); S.busy = false;
+  };
 }
 
 function showReveal({ m, tag, text, say, done }) {
@@ -705,6 +872,8 @@ async function evolve(id) {
 function openGames() {
   freshDaily();
   $('gmMax').textContent = RULES.GAME_MAX; $('gmToday').textContent = S.stu.daily.game; $('gmCap').textContent = RULES.GAME_DAILY;
+  $('gmLock').hidden = playOpen();
+  $('gmLock').innerHTML = `🔒 놀이는 할 수 있지만, <b>별사탕은 오늘 문제 ${RULES.GAME_NEED}개를 푼 뒤</b>부터 받아요 (지금 ${S.stu.daily.n || 0}/${RULES.GAME_NEED})`;
   const list = $('gmList'); list.innerHTML = '';
   for (const gm of GAMES) {
     const b = document.createElement('button');
@@ -746,7 +915,8 @@ function startGame(gm) {
     const rec = recordOf(gm.key, result), gb = S.stu.gbest = S.stu.gbest || {};
     const newBest = rec > 0 && rec > (gb[gm.key] || 0); if (newBest) gb[gm.key] = rec;
     const reward = rewardFor(gm.key, result);
-    const gain = Math.max(0, Math.min(reward, RULES.GAME_DAILY - S.stu.daily.game));
+    const open = playOpen();
+    const gain = open ? Math.max(0, Math.min(reward, RULES.GAME_DAILY - S.stu.daily.game)) : 0;
     S.stu.daily.game += gain; S.stu.candy += gain;
     save(true); refreshHud(); if (gain) bump('hudCandy');
     sfx(gain ? 'win' : 'pop');
@@ -755,7 +925,7 @@ function startGame(gm) {
       : gm.key === 'merge' ? `점수 ${result.score}점 · 가장 큰 몽몽이 Lv ${result.top + 1}`
       : `점수 ${result.score}점`) + (newBest ? '<br>🏅 <b>새 최고 기록!</b>' : '');
     $('gpIcon').textContent = gain >= 6 ? '🏆' : gain ? '🎉' : '💪';
-    $('gpDesc').innerHTML = `${score}<br>별사탕 <b>+${gain}</b>🍬` + (gain < reward ? '<br><small>오늘 놀이 별사탕을 다 모았어요. 내일 또 만나요!</small>' : '');
+    $('gpDesc').innerHTML = `${score}<br>별사탕 <b>+${gain}</b>🍬` + (!open ? `<br><small>🔒 오늘 문제 ${RULES.GAME_NEED}개를 풀면 놀이 별사탕을 받을 수 있어요</small>` : gain < reward ? '<br><small>오늘 놀이 별사탕을 다 모았어요. 내일 또 만나요!</small>' : '');
     $('gpStart').textContent = '한 번 더!';
     $('gpReady').hidden = false;
     if (isYoung(S.stu.level)) speak(`별사탕 ${gain}개!`);
@@ -1295,6 +1465,7 @@ function openSettings() {
   const tot = k => s.stats[k].c + s.stats[k].w;
   $('setStats').textContent = SUBJECTS.map(sj => `${sj.icon}${s.stats[sj.key].c}/${tot(sj.key)}`).join(' · ') + ` · 대결 ${s.wins}승 ${s.losses}패`;
   $('setMode').textContent = (S.online ? `온라인 (${S.code} ${S.no}번)` : `로컬 (${S.code} ${S.no}번, 이 기기에만)`) + (S.hub && S.sid ? ' · 💰 MKL 학급 연결' : '');
+  $('setHub').hidden = !(S.hub && S.sid);   // 🏠 우리반 체크보드(MKL 상점·오늘 할 일)로
   openSheet('settings');
 }
 $('setVoice').onchange = e => { Voice.setVoice(e.target.value); speak([['안녕! 나는 몽몽이야. 같이 공부하자!', 'ko'], ['Hello, nice to meet you!', 'en']]); };

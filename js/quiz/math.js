@@ -1,5 +1,5 @@
 // 수학 문제 생성기 — 수는 움직이고(수직선), 곱셈은 넓이이고, 분수는 나눈 것
-import { ri, pick, choices, nearNums, gcd, lcm, simplify, frac, dec, shuffle } from './util.js';
+import { ri, pick, choices, nearNums, gcd, lcm, simplify, frac, dec, shuffle } from './util.js?v=20261210b';
 
 const THINGS = ['🍎', '🐥', '⭐', '🍓', '🐟', '🎈', '🍪', '🐸', '🌸', '🚗'];
 const THING_NAME = { '🍎': '사과', '🐥': '병아리', '⭐': '별', '🍓': '딸기', '🐟': '물고기', '🎈': '풍선', '🍪': '쿠키', '🐸': '개구리', '🌸': '꽃', '🚗': '자동차' };
@@ -461,5 +461,7 @@ export function mathQuestion(lv) {
   // 아래 단계 복습도 15% 섞기 (lv3 이상)
   const useLower = lv >= 3 && Math.random() < 0.15;
   const g = useLower ? pick(MATH[lv - 1]) : pick(gens);
-  return g();
+  const q = g();
+  if (q) q.kind = g.name.replace('bound ', '');   // 유형 이름
+  return q;
 }

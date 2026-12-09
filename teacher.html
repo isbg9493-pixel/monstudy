@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MKL WORLD · 교사 현황판</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261210b">
 <style>
   html, body { overflow: auto; height: auto; min-height: 100%; user-select: text; -webkit-user-select: text; }
   .wrap { max-width: 1180px; margin: 0 auto; padding: 24px 16px 60px; }
@@ -22,6 +22,15 @@
   .sum { display: flex; gap: 12px; flex-wrap: wrap; margin: 12px 0; }
   .sum div { background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 8px 14px; font-family: 'Jua'; font-size: 18px; }
   .scroll { overflow-x: auto; }
+  .kd-list { display: flex; flex-direction: column; gap: 6px; }
+  .kd-row { display: grid; grid-template-columns: minmax(120px, 230px) 1fr 108px; gap: 10px; align-items: center; background: #fff; border: 2px solid var(--ink); border-radius: 14px; padding: 6px 12px; cursor: pointer; font: inherit; color: inherit; text-align: left; width: 100%; }
+  .kd-row.on { background: #fff3c4; }
+  .kd-bar { height: 16px; background: #eceef6; border-radius: 9px; overflow: hidden; } .kd-bar i { display: block; height: 100%; border-radius: 9px; }
+  .kd-row b { text-align: right; font-family: 'Jua'; font-weight: 400; } .kd-row b small { color: #7c8198; font-size: 12px; }
+  .kd-who { background: #fff; border: 2px dashed var(--ink); border-radius: 14px; padding: 10px 12px; margin-top: 8px; line-height: 1.9; }
+  .kd-who span { display: inline-block; border: 2px solid var(--ink); border-radius: 12px; padding: 0 8px; margin: 2px 3px; background: var(--cream); font-size: 14px; }
+  .kd-who span.low { background: #ffd9d9; } .kd-who span.mid { background: #fff3c4; }
+  @media (max-width: 560px) { .kd-row { grid-template-columns: 1fr 84px; } .kd-row .kd-bar { grid-column: 1 / -1; order: 3; } }
   .muted { color: #6a6f8f; font-size: 14px; }
   .set-line { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
   .set-line input[type=text] { flex: 1; min-width: 260px; font-size: 15px; padding: 8px 10px; border: 2px solid var(--ink); border-radius: 10px; font-family: monospace; }
@@ -101,6 +110,12 @@
     <div class="scroll"><table id="tTable"></table></div>
     <p class="muted">· 🧭 원정 = 5칸 계단을 모두 통과한 단원 수 / 한 칸이라도 통과한 단원 수. · 단계를 바꾸면 학생이 다음 문제부터 바뀐 단계로 풀어요. · 비밀 숫자 초기화 뒤 학생이 처음 누른 4자리가 새 비밀 숫자가 돼요. · 허브 연결 반: 체크보드에서 학생 비밀번호를 초기화했다면 여기서 <b>섬 열쇠 초기화</b>도 눌러 주세요.</p>
   </div>
+  <div class="card-box" id="kindBox" hidden>
+    <h2 style="margin:0 0 6px">🎯 유형별 정답률 <small class="muted" style="font-size:14px">— 어떤 문제에서 막히는지 (처음 풀 때 기록, 2026-12-10부터 쌓임)</small></h2>
+    <div class="set-line"><select id="kdSubj"></select><label class="muted"><input type="checkbox" id="kdMin" checked> 10번 이상 푼 유형만</label></div>
+    <div id="kdList" class="kd-list"></div>
+    <div id="kdDetail"></div>
+  </div>
   <div class="card-box" id="progBox" hidden>
     <h2 style="margin:0 0 6px">📊 원정 학습 현황</h2>
     <p class="muted">칸 5개 = 디딤 · 적용 · 드릴 · 응용 · 고난도(노란색). 칸을 누르면 그 학생의 단원 기록과 고난도 한 줄 설명이 보여요.</p>
@@ -128,6 +143,6 @@
   </div>
 </div>
 <div id="toast" class="toast"></div>
-<script type="module" src="js/teacher.js"></script>
+<script type="module" src="js/teacher.js?v=20261210b"></script>
 </body>
 </html>

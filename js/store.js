@@ -1,7 +1,7 @@
 // 저장 계층 — Firebase(온라인)와 localStorage(로컬 모드)를 같은 함수로 다룬다
-import { FIREBASE_CONFIG } from './config.js';
-import { RULES, today, SUBJ_KEYS } from './levels.js';
-import { MON, OLD_ID } from './mons.js';
+import { FIREBASE_CONFIG } from './config.js?v=20261210b';
+import { RULES, today, SUBJ_KEYS } from './levels.js?v=20261210b';
+import { MON, OLD_ID } from './mons.js?v=20261210b';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let fb = null;          // { db, auth, uid, api:{ref,get,set,update,...} }
@@ -200,6 +200,8 @@ export function normalize(s) {
     wonri: normWonri(s.wonri),
     // 🏅 놀이 최고 기록 {놀이 키: 숫자}
     gbest: Object.fromEntries(Object.entries(s.gbest && typeof s.gbest === 'object' ? s.gbest : {}).filter(([k, v]) => /^[a-z]{2,10}$/.test(k) && Number.isFinite(+v) && +v >= 0).map(([k, v]) => [k, Math.min(1e6, Math.round(+v))])),
+    // 📊 유형별 기록 {과목: {유형: [맞음, 틀림]}}
+    ts: Object.fromEntries(Object.entries(s.ts && typeof s.ts === 'object' ? s.ts : {}).filter(([k]) => /^[a-z]{2,6}$/.test(k)).map(([k, v]) => [k, Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([kk]) => /^[A-Za-z0-9]{1,24}$/.test(kk)).map(([kk, a]) => [kk, [n(a && a[0]), n(a && a[1])]]))])),
     caps: (Array.isArray(s.caps) ? s.caps : Object.values(s.caps || {})).filter(x => typeof x === 'string' && /^[a-z]{2,12}$/.test(x)).slice(0, 20),
     created: s.created || Date.now(), last: s.last || Date.now(),
   };

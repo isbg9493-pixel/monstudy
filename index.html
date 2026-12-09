@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=20261210b">
 <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -43,6 +43,9 @@
   <button data-go="battle"><i>⚔️</i>대결</button>
 </nav>
 <p id="homeHint" class="home-hint" hidden>뽑기 기계나 몽몽이를 눌러 봐요!</p>
+<!-- 📋 오늘의 할 일 (메뉴가 보일 때만) -->
+<div id="quest" class="quest"><button id="questBtn" class="quest-btn">📋 오늘 할 일</button><div id="questList" class="quest-list" hidden></div></div>
+<button id="gachaSkip" class="gacha-skip" hidden>건너뛰기 ⏭</button>
 
 <!-- 로딩 -->
 <div id="boot" class="boot"><div class="boot-logo"><small>MKL WORLD</small>몽몽<br>카드섬</div><div class="boot-bar"><i id="bootBar"></i></div><p id="bootMsg">섬을 만들고 있어요…</p></div>
@@ -106,6 +109,7 @@
     </div>
     <div class="qz-body">
       <div id="qzTimer" class="qz-timer" hidden><i></i></div>
+      <span id="qzTag" class="qz-tag" hidden></span>
       <div id="qzBig" class="qz-big"></div>
       <h3 id="qzText" class="qz-text"></h3>
       <p id="qzSub" class="qz-sub"></p>
@@ -115,6 +119,10 @@
         <button id="qzHint" class="btn mini">💡 그림 힌트</button>
       </div>
       <div id="qzChoices" class="choices"></div>
+      <div id="qzType" class="qz-type" hidden>
+        <div class="type-row"><div id="qzTypeBox" class="type-box empty">?</div><button id="qzTypeGo" class="btn primary">확인</button></div>
+        <div id="qzPad" class="numpad"></div>
+      </div>
     </div>
     <div id="qzFeed" class="qz-feed" hidden>
       <div class="feed-card">
@@ -143,6 +151,21 @@
 
 <!-- 뽑기 안내 / 결과 -->
 <p id="gachaHint" class="gacha-hint" hidden>💎 보석을 톡! 눌러 열어요</p>
+<section id="gachaPick" class="sheet">
+  <div class="panel center">
+    <button class="x" data-close>✕</button>
+    <h2>몇 번 뽑을까요?</h2>
+    <div class="pick-row"><button class="btn big-pick" id="gpOne"></button><button class="btn primary big-pick" id="gpTen"></button></div>
+  </div>
+</section>
+<section id="gachaMulti" class="sheet">
+  <div class="panel center">
+    <h2 id="gmTitle"></h2>
+    <div id="gmCards" class="gm-cards"></div>
+    <p class="lead" id="gmSum"></p>
+    <button id="gmOk" class="btn primary">좋아요!</button>
+  </div>
+</section>
 <section id="reveal" class="sheet reveal">
   <div class="reveal-inner">
     <div id="rvTag" class="rv-tag">NEW!</div>
@@ -224,6 +247,7 @@
     <button class="x" data-close>✕</button>
     <h2>놀이터 🎮</h2>
     <p class="small">놀이로도 별사탕을 모아요! 한 판 최대 <b id="gmMax">8</b>개, 오늘 <b id="gmToday">0</b>/<b id="gmCap">40</b>개</p>
+    <p id="gmLock" class="gm-lock" hidden></p>
     <div id="gmList" class="subj-list"></div>
   </div>
 </section>
@@ -314,12 +338,13 @@
     <div id="setLvGrid" class="lv-grid" hidden></div>
     <div class="set-row"><span>기록</span><span class="small" id="setStats"></span></div>
     <div class="set-row"><span>저장 방식</span><span class="small" id="setMode"></span></div>
+    <a class="btn" id="setHub" href="../classcheck/" hidden>🏠 우리반 체크보드로 (💰 MKL 상점)</a>
     <button class="btn" id="setLogout">로그아웃</button>
   </div>
 </section>
 
 <div id="toast" class="toast"></div>
 
-<script type="module" src="js/app.js"></script>
+<script type="module" src="js/app.js?v=20261210b"></script>
 </body>
 </html>

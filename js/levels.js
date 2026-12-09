@@ -25,6 +25,16 @@ export const SUBJ_KEYS = SUBJECTS.map(s => s.key);
 
 export const RULES = {
   QUIZ_LEN: 10,          // 한 번 공부할 때 문제 수
+  // 찍기 막기·오답 다시 (2026-12-10)
+  WRONG_LOCK: 3000,      // 틀리면 '다음'이 잠기는 시간(ms) — 해설 읽기
+  RUSH_MS: 1500,         // 이보다 빨리 눌러 틀리면 '찍기'로 셈 (지문 문제는 2.2배)
+  RUSH_N: 2,             // 한 판에 찍기가 이만큼이면 천천히 모드(보기 2초 잠금 · 정답 2개마다 별사탕 1)
+  SLOW_WAIT: 2000,
+  REDO_BONUS: 1,         // 틀린 문제를 다시 맞히면
+  TYPE_RATE: 0.4,        // 수학에서 답을 직접 써 넣는 문제 비율
+  GAME_NEED: 10,         // 놀이 별사탕은 오늘 문제를 이만큼 푼 뒤부터
+  QUEST_BONUS: 5,        // 오늘의 할 일 3개를 모두 하면
+  GACHA_MULTI: 10,       // 한꺼번에 뽑기
   CANDY_PER_RIGHT: 1,
   STREAK_N: 5, STREAK_BONUS: 2,
   DAILY_CAP: 30,         // 과목별 하루 별사탕 상한

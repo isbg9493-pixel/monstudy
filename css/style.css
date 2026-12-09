@@ -152,6 +152,16 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 .qz-passage u { text-decoration-thickness: 3px; text-decoration-color: var(--pink); text-underline-offset: 4px; }
 body[data-theme="young"] .qz-passage { font-size: 22px; }
 @media (max-width: 560px) { .qz-passage { font-size: 16px; padding: 10px 13px; line-height: 1.65; } .choices.one button { font-size: 16px; min-height: 52px; } }
+.choices.wait button { opacity: .55; }
+.qz-tag { font-family: 'Jua'; font-size: 16px; background: var(--yellow, #ffd451); border: 2px solid var(--ink); border-radius: 14px; padding: 2px 12px; }
+.qz-type { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
+.type-row { display: flex; gap: 10px; align-items: stretch; width: 100%; justify-content: center; }
+.type-box { min-width: 150px; min-height: 64px; padding: 6px 18px; border: var(--line); border-radius: 18px; background: #fff; font-family: 'Jua'; font-size: 40px; text-align: center; box-shadow: inset 0 3px 0 rgba(27,31,59,.08); }
+.type-box.empty { color: #b9bdd3; } .type-box.right { background: var(--mint); } .type-box.wrong { background: #ffd0d0; animation: shake .35s; }
+.qz-type .numpad { grid-template-columns: repeat(3, minmax(64px, 96px)); margin: 0; } .qz-type .numpad button { height: 56px; font-size: 26px; }
+.feed-right { color: #1a9b6c; font-size: 22px; }
+.feed-head small { display: block; font-size: 15px; color: #5b6080; }
+#qzNext:disabled { opacity: .6; }
 .choices button.right { background: var(--mint); animation: bump .4s; }
 .choices button.wrong { background: #ffd0d0; animation: shake .35s; }
 .choices button:disabled { cursor: default; }
@@ -483,3 +493,29 @@ body[data-theme="upper"] .wn-choices.long button { font-size: 17px; }
 .type-chart .tc-row b { font-family: 'Jua'; font-weight: 400; min-width: 72px; }
 .type-chart .tc-row em { font-style: normal; background: #fff; border-radius: 8px; padding: 0 6px; }
 .type-chart .tc-note { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; color: #6a6f8f; }
+
+/* 📋 오늘의 할 일 · 뽑기 고르기/10번 결과 · 놀이 잠금 (2026-12-10) */
+.quest { position: fixed; top: calc(62px + var(--safe-t)); left: 12px; z-index: 19; max-width: min(300px, 78vw); }
+#dock[hidden] ~ .quest { display: none; }
+.quest-btn { border: var(--line); border-radius: 22px; background: var(--cream); box-shadow: 0 4px 0 var(--ink); padding: 5px 14px; font-size: 18px; cursor: pointer; color: var(--ink); }
+.quest-btn b { color: #e2406c; } .quest-btn.done { background: var(--mint); } .quest-btn.done b { color: var(--ink); }
+.quest-list { margin-top: 8px; background: #fff; border: var(--line); border-radius: 20px; box-shadow: var(--shadow); padding: 8px; display: flex; flex-direction: column; gap: 6px; animation: pop .2s; }
+.quest-list[hidden] { display: none; }
+.quest-list button { display: flex; align-items: center; gap: 8px; min-height: 48px; border: 2px solid var(--ink); border-radius: 14px; background: var(--cream); font-size: 17px; padding: 4px 10px; cursor: pointer; color: var(--ink); text-align: left; }
+.quest-list button i { font-style: normal; font-size: 22px; } .quest-list button span { flex: 1; } .quest-list button b { font-family: 'Jua'; font-weight: 400; color: #5b6080; }
+.quest-list button.ok { background: #dff8ee; } .quest-list button.ok span { text-decoration: line-through; color: #7c8198; }
+.quest-list p { margin: 2px 4px; font-size: 13px; color: #5b6080; line-height: 1.4; }
+.gacha-skip { position: fixed; right: 14px; bottom: calc(22px + var(--safe-b)); z-index: 25; border: var(--line); border-radius: 22px; background: rgba(255,246,227,.92); box-shadow: 0 4px 0 var(--ink); font-size: 18px; padding: 8px 16px; min-height: 48px; cursor: pointer; color: var(--ink); }
+.pick-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.big-pick { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 190px; font-size: 22px; padding: 16px; }
+.big-pick small { font-size: 16px; opacity: .8; }
+.gm-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px 8px; margin: 16px 0 10px; }
+.gm-card { position: relative; } .gm-card .card { width: 100%; }
+.gm-card em { position: absolute; top: -11px; left: 50%; margin-left: -20px; font-style: normal; font-family: 'Jua'; font-size: 12px; background: var(--pink); border: 2px solid var(--ink); border-radius: 10px; padding: 0 6px; z-index: 2; }
+.gm-lock { background: #fff3c4; border: 2px solid var(--ink); border-radius: 14px; padding: 8px 12px; font-size: 15px; line-height: 1.45; margin: 0 0 8px; }
+a.btn { text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+@media (max-width: 560px) {
+  .quest { top: calc(50px + var(--safe-t)); } .quest-btn { font-size: 15px; padding: 4px 11px; }
+  .gm-cards { grid-template-columns: repeat(3, 1fr); } .big-pick { min-width: 0; width: 100%; font-size: 19px; }
+  .qz-type .numpad button { height: 50px; } .type-box { font-size: 32px; min-height: 54px; }
+}

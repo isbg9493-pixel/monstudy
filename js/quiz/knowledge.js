@@ -1,8 +1,8 @@
 // 과학·역사·사회·상식 문제은행 — 4구간(유아 / 1~2학년 / 3~4학년 / 5~6학년)
 // [문제, 정답, [오답 3개], 설명(선택), 큰 그림(선택)]
 // 보기가 모두 그림 이모지면 그림 보기로 크게 보여 준다
-import { pick, choices } from './util.js';
-import { EXTRA } from './knowledge-extra.js';
+import { pick, choices } from './util.js?v=20261210b';
+import { EXTRA } from './knowledge-extra.js?v=20261210b';
 
 const BANK = {
   sci: [
@@ -237,7 +237,7 @@ export function knowQuestion(subj, lv) {
   const [q, a, wrong, explain, big] = pick(bank[b]);
   const ch = choices(a, wrong);
   const pic = ch.choices.every(isPic);
-  return { text: q, ...ch, explain: explain || `정답: ${a}`, big: big || '', bigChoices: pic, readChoices: !pic };
+  return { text: q, ...ch, explain: explain || `정답: ${a}`, big: big || '', bigChoices: pic, readChoices: !pic, kind: 'b' + b };
 }
 export const KNOW_SUBJECTS = Object.keys(BANK);
 export const KNOW_BANK = BANK;

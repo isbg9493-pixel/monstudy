@@ -1,12 +1,13 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
 // + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
-import * as store from './store.js';
-import { LEVELS, SUBJECTS, today } from './levels.js';
-import { MONS } from './mons.js';
-import { HUB_DEFAULT } from './config.js';
-import { loadEngine, loadBankClient } from './engine.js';
-import { $, esc, toast } from './ui.js';
-import { watchFrac } from './frac.js';
+import * as store from './store.js?v=20261210b';
+import { LEVELS, SUBJECTS, today } from './levels.js?v=20261210b';
+import { MONS } from './mons.js?v=20261210b';
+import { HUB_DEFAULT } from './config.js?v=20261210b';
+import { loadEngine, loadBankClient } from './engine.js?v=20261210b';
+import { $, esc, toast } from './ui.js?v=20261210b';
+import { watchFrac } from './frac.js?v=20261210b';
+import { kindName } from './quiz/kinds.js?v=20261210b';
 
 let CODE = null, DATA = {}, LINK = '';
 const st = await store.initStore();
@@ -63,7 +64,31 @@ const wonriCount = s => {
   return [us.filter(u => Object.keys(u.p || {}).length >= 5).length, us.filter(u => Object.keys(u.p || {}).length).length];
 };
 
+// ---------- 🎯 유형별 정답률: 반 전체 + 유형을 누르면 학생별 ----------
+const KD = { subj: 'math', sel: null };
+function drawKinds() {
+  const rows = Object.entries(DATA).map(([no, s]) => [no, store.normalize(s)]).sort((a, b) => a[0] - b[0]);
+  $('kindBox').hidden = false;
+  const sel = $('kdSubj');
+  if (!sel.options.length) { sel.innerHTML = SUBJECTS.map(sj => `<option value="${sj.key}">${sj.icon} ${sj.name}</option>`).join(''); sel.onchange = () => { KD.subj = sel.value; KD.sel = null; drawKinds(); }; $('kdMin').onchange = drawKinds; }
+  const agg = {};   // 유형 → {c, w, who: [[번호, 이름, c, w]]}
+  for (const [no, s] of rows) for (const [k, a] of Object.entries(s.ts?.[KD.subj] || {})) {
+    const o = agg[k] || (agg[k] = { c: 0, w: 0, who: [] });
+    o.c += a[0]; o.w += a[1]; if (a[0] + a[1]) o.who.push([no, s.name, a[0], a[1]]);
+  }
+  const min = $('kdMin').checked ? 10 : 1;
+  const list = Object.entries(agg).map(([k, o]) => ({ k, ...o, n: o.c + o.w, p: Math.round((o.c / Math.max(1, o.c + o.w)) * 100) })).filter(o => o.n >= min).sort((a, b) => a.p - b.p);
+  const col = p => (p < 50 ? '#ff7a7a' : p < 75 ? '#ffc94d' : '#5fcf9a');
+  $('kdList').innerHTML = list.length ? list.map(o => `<button class="kd-row ${KD.sel === o.k ? 'on' : ''}" data-k="${o.k}"><span>${esc(kindName(KD.subj, o.k))}</span><div class="kd-bar"><i style="width:${o.p}%;background:${col(o.p)}"></i></div><b>${o.p}% <small>${o.c}/${o.n}</small></b></button>`).join('')
+    : '<p class="muted">아직 기록이 없어요. 학생이 이 과목을 풀면 유형마다 맞음·틀림이 쌓여요. (정답률이 낮은 유형부터 보여 줘요)</p>';
+  $('kdList').querySelectorAll('[data-k]').forEach(b => (b.onclick = () => { KD.sel = KD.sel === b.dataset.k ? null : b.dataset.k; drawKinds(); }));
+  const o = KD.sel && agg[KD.sel];
+  $('kdDetail').innerHTML = o ? `<div class="kd-who"><b>${esc(kindName(KD.subj, KD.sel))}</b> — 학생별 (정답률 낮은 순)<br>` + o.who.map(([no, nm, c, w]) => [no, nm, c, w, Math.round((c / (c + w)) * 100)]).sort((a, b) => a[4] - b[4])
+    .map(([no, nm, c, w, p]) => `<span class="${p < 50 ? 'low' : p < 75 ? 'mid' : ''}">${no}번 ${esc(nm)} ${p}% (${c}/${c + w})</span>`).join('') + '</div>' : '';
+}
+
 function render() {
+  drawKinds();
   const rows = Object.entries(DATA).map(([no, s]) => [no, store.normalize(s), s]).sort((a, b) => a[0] - b[0]);
   const active = rows.filter(([, s]) => s.daily.d === today()).length;
   const tot = k => rows.reduce((a, [, s]) => a + s.stats[k].c + s.stats[k].w, 0);

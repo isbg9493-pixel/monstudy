@@ -1,8 +1,8 @@
 // 공용 UI 도구 — 시트, 토스트, 음성, 효과음, 카드 DOM, 숫자패드
-import { MON } from './mons.js';
-import { ELEMENTS, RARITY } from './levels.js';
-import { cardAtk } from './battle.js';
-import * as V from './voice.js';
+import { MON } from './mons.js?v=20261210b';
+import { ELEMENTS, RARITY } from './levels.js?v=20261210b';
+import { cardAtk } from './battle.js?v=20261210b';
+import * as V from './voice.js?v=20261210b';
 
 export const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

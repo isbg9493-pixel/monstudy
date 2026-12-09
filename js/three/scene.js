@@ -1,10 +1,10 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js';
-import { RARITY } from '../levels.js';
-import { decorate, machineBulbs, isNight } from './decor.js';
-import { createVillage } from './village.js';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210b';
+import { RARITY } from '../levels.js?v=20261210b';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261210b';
+import { createVillage } from './village.js?v=20261210b';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -181,16 +181,47 @@ export async function initScene(canvas) {
       residents.push({ g, tgt: freeSpot(), wait: rnd(0, 3) });
     });
   }
-  function freeSpot() {
-    for (let k = 0; k < 30; k++) {
+  // 🌊 배경 그림의 강·연못 위로는 걷지 않게: 그림을 작게 읽어 '물' 지도를 만들고, 땅 위 자리를 화면→그림 좌표로 옮겨 확인
+  const water = { ok: false, w: 96, h: 64, d: null, iw: 3, ih: 2 };
+  { const im = new Image(); im.onload = () => {
+      try {
+        const c = document.createElement('canvas'); c.width = water.w; c.height = water.h;
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, water.w, water.h);
+        const px = g.getImageData(0, 0, water.w, water.h).data; water.d = new Uint8Array(water.w * water.h);
+        for (let i = 0; i < water.w * water.h; i++) { const r = px[i * 4], gg = px[i * 4 + 1], b = px[i * 4 + 2]; water.d[i] = b > r + 28 && b > gg - 6 && b > 110 ? 1 : 0; }
+        water.iw = im.naturalWidth; water.ih = im.naturalHeight; water.ok = true;
+        for (const r of residents) if (r.g.userData.gait !== 'fly') { const sp = freeSpot(); r.g.position.set(sp.x, 0, sp.z); r.tgt = freeSpot(); }   // 이미 물 위에 선 몽몽이 옮기기
+      } catch { /* 그림을 못 읽으면 예전처럼 어디든 */ }
+    }; im.src = 'assets/bg/village-s.webp'; }
+  const homeCam = new THREE.PerspectiveCamera(40, 1, 0.1, 200), _v = new THREE.Vector3();
+  function onWater(x, z) {
+    if (!water.ok) return false;
+    const W = canvas.clientWidth || innerWidth, H = canvas.clientHeight || innerHeight;
+    homeCam.fov = camera.fov; homeCam.aspect = W / H; homeCam.position.copy(camHome.pos); homeCam.lookAt(camHome.look); homeCam.updateProjectionMatrix(); homeCam.updateMatrixWorld();
+    _v.set(x, 0, z).project(homeCam);
+    const sx = (_v.x + 1) / 2 * W, sy = (1 - _v.y) / 2 * H;
+    const sc = Math.max(W / water.iw, H / water.ih), u = (sx - (W - water.iw * sc) / 2) / (water.iw * sc), v = (sy - (H - water.ih * sc) / 2) / (water.ih * sc);   // background: center / cover
+    if (u < 0 || u > 1 || v < 0 || v > 1) return false;
+    const cx = Math.min(water.w - 1, Math.floor(u * water.w)), cy = Math.min(water.h - 1, Math.floor(v * water.h));
+    let n = 0; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) n += water.d[Math.max(0, Math.min(water.h - 1, cy + dy)) * water.w + Math.max(0, Math.min(water.w - 1, cx + dx))];
+    return n >= 4;
+  }
+  function freeSpot(from) {
+    let last = { x: 4, z: 3 };
+    for (let k = 0; k < 60; k++) {
       const a = rnd(0, Math.PI * 2), r = rnd(2.6, 7.3), x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(x) < 2.6 && z > -3.2 && z < 2.8) continue;   // 기계·마법진 자리 비우기
+      last = { x, z };
+      if (onWater(x, z)) continue;
+      if (from && (onWater((from.x + x) / 2, (from.z + z) / 2) || onWater(from.x + (x - from.x) * 0.25, from.z + (z - from.z) * 0.25) || onWater(from.x + (x - from.x) * 0.75, from.z + (z - from.z) * 0.75))) continue;   // 가는 길이 물을 건너면 다른 곳
       return { x, z };
     }
-    return { x: 4, z: 3 };
+    return from ? { x: from.x, z: from.z } : last;
   }
   // 걷기·뒤뚱·깡총·기기·날기 — 몽몽이마다 걸음새가 달라요 (monster.js stepWalker)
-  function updateResidents(dt) { for (const r of residents) stepWalker(r, dt, freeSpot, 0, 1); }
+  // 나는 몽몽이는 물 위도 지나가고, 걷는 몽몽이는 땅으로만
+  function updateResidents(dt) { for (const r of residents) stepWalker(r, dt, r.g.userData.gait === 'fly' ? freeSpotAny : () => freeSpot(r.g.position), 0, 1); }
+  const freeSpotAny = () => { const w = water.ok; water.ok = false; const p = freeSpot(); water.ok = w; return p; };
 
   // ---------- 대결 무대 ----------
   const arena = new THREE.Scene();
@@ -270,6 +301,7 @@ export async function initScene(canvas) {
       flyCam(new THREE.Vector3(0, 3.9, 11.2), new THREE.Vector3(0, 2.6, 0), 0.9);
       const col = GEM_BY_R[rarity] || '#ffffff';
       const tl = gsap.timeline({ delay: 0.5 });
+      gachaRun = { tl, resolve };
       tl.to(circle.material, { opacity: 1, duration: 0.5 }, 0)
         .to(circle.rotation, { z: '+=' + Math.PI * 2, duration: 2.2, ease: 'power1.inOut' }, 0)
         .to(inner.material, { opacity: 1, duration: 0.6 }, 0)
@@ -278,6 +310,7 @@ export async function initScene(canvas) {
         .to(glass.scale, { x: 1.04, y: 1.04, z: 1.04, duration: 0.16, yoyo: true, repeat: 7 }, 0.3);
       let n = 0;
       const iv = setInterval(() => { swirlGems(1.1); if (++n > 9) clearInterval(iv); }, 160);
+      gachaRun.iv = iv;
       tl.add(() => {
         removeOneCapsule();
         const gem = makeGem(col, rarity === 1 ? 'marble' : 'gem');
@@ -287,7 +320,7 @@ export async function initScene(canvas) {
         home.add(gem);
         gachaState = { cap: gem, halo, mon, rarity, resolve, opened: false, spin: 3 };
         burst(home, new THREE.Vector3(DOME.x, DOME.y + DOME.r + 0.4, DOME.z), col, 50, 3.5);
-        gsap.timeline()
+        gachaRun.tl2 = gsap.timeline()
           .to(gem.position, { y: DOME.y + DOME.r + 1.1, duration: 0.6, ease: 'power2.out' })
           .add(() => burst(home, gem.position.clone(), '#ffffff', 40, 3))
           .to(gem.position, { z: 1.9, duration: 0.9, ease: 'power1.inOut' })
@@ -303,9 +336,22 @@ export async function initScene(canvas) {
       });
     });
   }
+  // ⏭ 건너뛰기: 연출을 멈추고 바로 결과로 (보석을 누르기 전까지만)
+  let gachaRun = null;
+  function gachaSkip() {
+    const r = gachaRun, st = gachaState;
+    if (!r || st?.opened) return false;
+    gachaRun = null;
+    r.tl?.kill(); r.tl2?.kill(); clearInterval(r.iv); st?.wobble?.kill();
+    if (st?.cap?.parent) home.remove(st.cap); else removeOneCapsule();
+    gachaState = { skipped: true };
+    circle.material.opacity = 0.35; inner.material.opacity = 0.55; orbLight.intensity = 4; orbLight.color.set(0xfff0c0); glass.scale.setScalar(1);
+    r.resolve();
+    return true;
+  }
   function openCapsule() {
     const s = gachaState; if (!s || !s.ready || s.opened) return;
-    s.opened = true; s.wobble?.kill();
+    s.opened = true; s.wobble?.kill(); gachaRun = null;
     const { cap, mon, rarity } = s, col = GEM_BY_R[rarity] || '#ffffff';
     s.spin = 14;   // 빙글빙글 빨라지며
     gsap.timeline()
@@ -442,7 +488,7 @@ export async function initScene(canvas) {
     topStar.position.y = DOME.y + DOME.r + 0.36 + Math.sin(clock.elapsedTime * 2) * 0.06;
     circle.rotation.z += dt * 0.15;
     inner.material.rotation += dt * 0.3;
-    if (gachaState?.cap?.parent) { gachaState.cap.rotation.y += dt * gachaState.spin; gachaState.halo.material.opacity = 0.7 + Math.sin(clock.elapsedTime * 5) * 0.25; }
+    if (gachaState?.cap?.parent && gachaState.halo) { gachaState.cap.rotation.y += dt * gachaState.spin; gachaState.halo.material.opacity = 0.7 + Math.sin(clock.elapsedTime * 5) * 0.25; }
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 35) c.position.x = -35; }
     updDecor(dt, clock.elapsedTime); updBulbs(dt, clock.elapsedTime);
     if (evoState?.g) animateMonster(evoState.g, dt); if (evoState?.g2) animateMonster(evoState.g2, dt);
@@ -457,7 +503,7 @@ export async function initScene(canvas) {
   return {
     physics: !!world,
     setResidents,
-    gachaPull, gachaEnd, openCapsule, evolve, evolveEnd, night: isNight(),
+    gachaPull, gachaEnd, gachaSkip, openCapsule, evolve, evolveEnd, night: isNight(),
     village,
     villageEnter() { mode = 'village'; village.setActive(true); camera.fov = 40; resize(); },
     villageExit() { village.setActive(false); mode = 'home'; camera.position.copy(camHome.pos); camLook.copy(camHome.look); resize(); },
