@@ -69,12 +69,17 @@ export const stopSpeech = () => V.stop();
 export function cardHTML(id, lv = 1, { size = '', unknown = false, gone = false, thumb = '' } = {}) {
   const m = MON[id]; if (!m) return '';
   const el = ELEMENTS[m.el], rr = RARITY[m.r];
-  const img = thumb === 'lazy' ? `<img data-mid="${id}" alt="" draggable="false">` : thumb ? `<img src="${thumb}" alt="" draggable="false">` : '';
-  if (unknown) return `<div class="card unknown ${size}" style="--c:#b8bccb;--rc:#9aa3b5"><div class="c-top"><span>?</span><span></span></div><div class="c-img">${img || '?'}</div><div class="c-name">???</div><div class="c-stat"><span>${rr.stars}</span></div></div>`;
+  // 그림: 그림판에서 자른 그림(m.img). 'lazy' = 화면에 보일 때 불러오기 (도감 560장)
+  const src = thumb && thumb !== 'lazy' ? thumb : m.img;
+  const img = src ? `<img src="${src}" alt=""${thumb === 'lazy' ? ' loading="lazy"' : ''} draggable="false">` : '';
+  // 못 만난 카드: 그림자(실루엣)만 보여 줌 — 어떤 친구일지 궁금하게
+  if (unknown) return `<div class="card unknown ${size}" style="--c:${el.color};--rc:#9aa3b5"><div class="c-top"><span>${el.icon}</span><span>${rr.stars}</span></div><div class="c-img sil">${img || '?'}</div><div class="c-name">???</div><div class="c-stat"><span>${rr.stars}</span></div></div>`;
   const stg = m.stage >= 2 ? ` · ${m.stage}단계` : '';
-  return `<div class="card r${m.r} ${size}${gone ? ' gone' : ''}" style="--c:${el.color};--rc:${rr.color}">
+  // 단계 꾸미기: 2단계 ✨ 반짝이, 3단계 👑 왕관, 레전드는 금빛 배경
+  const deco = m.stage === 3 ? '<i class="c-deco">👑</i>' : m.stage === 2 ? '<i class="c-deco">✨</i>' : '';   // 레전드는 성급 칸에 👑 이 있어서 따로 안 붙임
+  return `<div class="card r${m.r} st${m.stage} ${size}${gone ? ' gone' : ''}" style="--c:${el.color};--rc:${rr.color}">
     <div class="c-top"><span>${el.icon} ${el.name}${stg}</span><span>${rr.stars}</span></div>
-    <div class="c-img">${img}</div>
+    <div class="c-img">${img}${deco}</div>
     <div class="c-name">${esc(m.name)}</div>${gone ? '<span class="gone-tag">진화함 🌟</span>' : ''}
     <div class="c-stat"><span>⚔️ <b>${cardAtk(id, lv)}</b></span><span class="c-lv">Lv${lv}</span></div></div>`;
 }

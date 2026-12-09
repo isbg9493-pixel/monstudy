@@ -97,10 +97,24 @@ function buildItem(id) {
 }
 
 // ---------------- 마을 ----------------
+/** 풀밭 무늬: 밝은 풀색 바탕에 진한·연한 풀잎 점 (그림 배경의 들판 느낌) */
+function grassTex(W, D) {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#9fd56b'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 1400; i++) {
+    const x = Math.random() * 512, y = Math.random() * 512, k = Math.random();
+    g.fillStyle = k < 0.45 ? '#8cc75c' : k < 0.8 ? '#b4e07e' : k < 0.93 ? '#7fbb52' : ['#ffffff', '#ffe066', '#ff9ec4', '#c9a7ff'][i % 4];
+    if (k < 0.93) { g.fillRect(x, y, 2, 6); g.fillRect(x + 3, y + 1, 2, 5); } else { g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(W / 10, D / 10);
+  return t;
+}
+
 export function createVillage({ camera, canvas }) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9fdcf7);
-  scene.fog = new THREE.Fog(0x9fdcf7, 45, 110);
+  scene.background = null;   // 마을 그림 배경 (CSS #world[data-bg=village]) — 땅판만 3D
   scene.add(new THREE.HemisphereLight(0xffffff, 0x7fa0c8, 1.3));
   const sun = new THREE.DirectionalLight(0xffffff, 1.8);
   sun.position.set(12, 25, 14); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
@@ -108,12 +122,13 @@ export function createVillage({ camera, canvas }) {
   scene.add(sun);
 
   const W = VILLAGE.COLS * (PS + GAP) + 10, D = VILLAGE.ROWS * (PS + GAP) + 10;
-  const ground = new THREE.Mesh(new RoundedBoxGeometry(W, 1, D, 4, 0.5), new THREE.MeshToonMaterial({ color: 0x8ad86b }));
+  // 땅: 그림 배경과 어울리는 밝은 풀색 + 풀 무늬(캔버스로 그린 점·풀잎)
+  const ground = new THREE.Mesh(new RoundedBoxGeometry(W, 1, D, 4, 0.5), new THREE.MeshLambertMaterial({ color: 0xffffff, map: grassTex(W, D) }));
   ground.position.y = -0.5; ground.receiveShadow = true; scene.add(ground);
   const sea = new THREE.Mesh(new THREE.CircleGeometry(120, 48), new THREE.MeshToonMaterial({ color: 0x5ec4ef }));
-  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.9; scene.add(sea);
+  sea.rotation.x = -Math.PI / 2; sea.position.y = -0.9;   // (바다 대신 그림 배경)
   // 길
-  const roadM = new THREE.MeshToonMaterial({ color: 0xf1e2bd });
+  const roadM = new THREE.MeshLambertMaterial({ color: 0xead2a0 });   // 그림 속 흙길 색
   for (let c = 0; c <= VILLAGE.COLS; c++) { const m = new THREE.Mesh(new THREE.BoxGeometry(GAP * 0.8, 0.04, D - 4), roadM); m.position.set((c - VILLAGE.COLS / 2) * (PS + GAP), 0.01, 0); m.receiveShadow = true; scene.add(m); }
   for (let r = 0; r <= VILLAGE.ROWS; r++) { const m = new THREE.Mesh(new THREE.BoxGeometry(W - 4, 0.04, GAP * 0.8), roadM); m.position.set(0, 0.012, (r - VILLAGE.ROWS / 2) * (PS + GAP)); m.receiveShadow = true; scene.add(m); }
   // 가장자리 나무
@@ -164,7 +179,7 @@ export function createVillage({ camera, canvas }) {
     if (plots[i]) { scene.remove(plots[i]); disposeGroup(plots[i]); }
     const P = data.plots[i], g = new THREE.Group(), c = plotCenter(i);
     g.position.copy(c);
-    const tile = new THREE.Mesh(new RoundedBoxGeometry(PS, 0.12, PS, 2, 0.1), new THREE.MeshToonMaterial({ color: P ? 0xa6e88a : 0xc9b48a }));
+    const tile = new THREE.Mesh(new RoundedBoxGeometry(PS, 0.12, PS, 2, 0.1), new THREE.MeshLambertMaterial({ color: P ? 0xb5e889 : 0xd9c39a }));
     tile.position.y = 0.04; tile.receiveShadow = true; g.add(tile);
     if (!P) { const s = forSaleSign(); s.position.set(0, 0, 0.5); g.add(s); }
     else {

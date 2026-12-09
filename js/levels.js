@@ -59,8 +59,8 @@ export const WONRI = {
   // 🎁 원리 캡슐: 단원 5칸을 모두 처음 통과하면 1개 (단원마다 한 번). 공짜 뽑기 + 3★ 이상 + 노선 속성 몽몽이
   CAP_RARITY_W: { 3: 60, 4: 25, 5: 11, 6: 4 },
   CAP_MAX: 20,          // 모아 둘 수 있는 캡슐 수
-  LINE_EL: { sense: 'star', change: 'water', area: 'leaf', relation: 'fire', shape: 'water', logic: 'star', // 노선 → 몽몽이 속성 (수학)
-    word: 'leaf', sentence: 'water', structure: 'fire', infer: 'star', judge: 'fire', express: 'leaf' },     // (문해)
+  LINE_EL: { sense: 'light', change: 'time', area: 'earth', relation: 'elec', shape: 'crystal', logic: 'metal', // 노선 → 몽몽이 속성 (수학) — 원리 캡슐은 이 속성 몽몽이가 먼저
+    word: 'flower', sentence: 'sound', structure: 'steam', infer: 'star', judge: 'fire', express: 'rainbow' },     // (문해)
   LINE_ICON: { sense: '🔢', change: '📈', area: '🟩', relation: '🔗', shape: '🔷', logic: '🧠',
     word: '🧩', sentence: '🦴', structure: '🏠', infer: '🔍', judge: '⚖️', express: '✍️' },
 };
@@ -78,12 +78,34 @@ export const RARITY = {
   6: { name: '레전드', stars: '👑6★', color: '#ffb21e' },
 };
 
+// 속성 20개 (2026-12-10 그림판) — beats: 이 속성이 강한 두 속성 (대결 힘 ×1.5, 거꾸로면 ×0.75)
+// 순서 = 그림판 줄 순서(mons.js EL_ORDER). 옛 키 fire·water·leaf·star 는 그대로(leaf=풀·자연, star=우주)
 export const ELEMENTS = {
-  fire: { name: '불', icon: '🔥', color: '#ff7a4d', beats: 'leaf' },
-  leaf: { name: '풀', icon: '🌿', color: '#5fcf6a', beats: 'water' },
-  water: { name: '물', icon: '💧', color: '#4db3ff', beats: 'fire' },
-  star: { name: '별', icon: '⭐', color: '#b48cff', beats: null },
+  fire:    { name: '불',     icon: '🔥', color: '#ff7a4d', beats: ['leaf', 'ice'] },
+  water:   { name: '물',     icon: '💧', color: '#4db3ff', beats: ['fire', 'earth'] },
+  leaf:    { name: '풀',     icon: '🌿', color: '#5fcf6a', beats: ['water', 'earth'] },
+  elec:    { name: '전기',   icon: '⚡', color: '#f5c518', beats: ['water', 'metal'] },
+  earth:   { name: '대지',   icon: '🪨', color: '#b4804e', beats: ['elec', 'fire'] },
+  ice:     { name: '얼음',   icon: '❄️', color: '#7fd6f5', beats: ['leaf', 'wind'] },
+  wind:    { name: '바람',   icon: '🌬️', color: '#5fd3bf', beats: ['flower', 'steam'] },
+  light:   { name: '빛',     icon: '✨', color: '#f2c94c', beats: ['dark', 'ghost'] },
+  dark:    { name: '어둠',   icon: '🌙', color: '#6b5bb5', beats: ['crystal', 'rainbow'] },
+  star:    { name: '우주',   icon: '🌌', color: '#8a6bff', beats: ['time', 'poison'] },
+  metal:   { name: '강철',   icon: '⚙️', color: '#8c97ab', beats: ['ice', 'crystal'] },
+  poison:  { name: '독',     icon: '🧪', color: '#a35fd6', beats: ['leaf', 'flower'] },
+  crystal: { name: '보석',   icon: '💎', color: '#56b8e8', beats: ['light', 'sweet'] },
+  sound:   { name: '소리',   icon: '🎵', color: '#ff8fc8', beats: ['crystal', 'ghost'] },
+  time:    { name: '시간',   icon: '⏰', color: '#3fb6a8', beats: ['flower', 'sweet'] },
+  ghost:   { name: '유령',   icon: '👻', color: '#9aa8f0', beats: ['time', 'metal'] },
+  sweet:   { name: '달콤',   icon: '🍭', color: '#ff86ad', beats: ['poison', 'sound'] },
+  flower:  { name: '꽃',     icon: '🌸', color: '#f07fb0', beats: ['earth', 'sweet'] },
+  rainbow: { name: '무지개', icon: '🌈', color: '#c084fc', beats: ['dark', 'steam'] },
+  steam:   { name: '증기',   icon: '♨️', color: '#c0874f', beats: ['metal', 'ice'] },
 };
+/** a 속성이 b 속성에 강한가 */
+export const beats = (a, b) => !!(ELEMENTS[a] && ELEMENTS[a].beats.includes(b));
+/** a 속성에 강한 속성들 (a 가 약한 상대) */
+export const weakTo = a => Object.keys(ELEMENTS).filter(k => ELEMENTS[k].beats.includes(a));
 
 export const today = () => {
   const d = new Date(Date.now() + 9 * 3600e3); // 한국 시간 기준 날짜

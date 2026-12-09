@@ -13,7 +13,11 @@ const CAP_R = 0.3;
 const CAP_COLORS = ['#ff8aa8', '#ffd451', '#6fe0b8', '#8fb8ff', '#b48cff', '#ffa45c'];
 
 export async function initScene(canvas) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  // 배경은 그림(CSS: #world[data-bg]) — 3D 는 투명하게 그 위에 몽몽이·뽑기 기계만 그린다 (2026-12-10)
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
+  canvas.dataset.bg = 'home';
+  if (isNight()) canvas.classList.add('night');
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -26,25 +30,22 @@ export async function initScene(canvas) {
 
   // ---------- 홈 섬 ----------
   const home = new THREE.Scene();
-  home.background = new THREE.Color(SKY);
-  home.fog = new THREE.Fog(SKY, 30, 70);
+  home.background = null;   // 마을 그림 배경 (CSS)
   const hemi = new THREE.HemisphereLight(0xffffff, 0x7fa0c8, 1.25); home.add(hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.9);
   sun.position.set(6, 14, 8); sun.castShadow = true;
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
   home.add(sun);
-  const updDecor = decorate(home, { hemi, sun });
-
-  const water = new THREE.Mesh(new THREE.CircleGeometry(80, 48), new THREE.MeshToonMaterial({ color: 0x5ec4ef }));
-  water.rotation.x = -Math.PI / 2; water.position.y = -0.55; home.add(water);
-  const sand = part(new THREE.CylinderGeometry(10, 10.6, 0.7, 48), '#ffe4a8', { pos: [0, -0.4, 0], shadow: false });
-  sand.children[0].receiveShadow = true; home.add(sand);
-  const ground = part(new THREE.CylinderGeometry(9, 9.3, 0.6, 48), '#8ad86b', { pos: [0, -0.3, 0], shadow: false });
-  ground.children[0].receiveShadow = true; home.add(ground);
+  // 하늘·바다·섬 꾸미기는 그림 배경이 대신한다 → 밤이면 빛만 어둡게
+  if (isNight()) { hemi.intensity = 0.9; sun.intensity = 1.2; }
+  const updDecor = () => {};
+  // 땅: 보이지 않고 그림자만 받는 판 (몽몽이·기계가 그림 속 풀밭에 서 있는 것처럼)
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(11, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; home.add(ground);
 
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const decor = new THREE.Group(); home.add(decor);
+  const decor = new THREE.Group();   // (예전 섬 나무·꽃·돌 — 그림 배경에 있어서 장면에 넣지 않음)
   const tree = (x, z, s = 1) => {
     const t = new THREE.Group();
     t.add(part(new THREE.CylinderGeometry(0.18, 0.25, 1.2, 10), '#9b6a3c', { pos: [0, 0.6, 0] }));
@@ -60,7 +61,7 @@ export async function initScene(canvas) {
     decor.add(part(new THREE.SphereGeometry(0.14, 10, 8), pickColor(['#ff8aa8', '#ffd451', '#ffffff', '#b48cff']), { pos: [x, 0.12, z], outline: false }));
   }
   for (const [x, z, s] of [[-4.5, 5.5, 0.6], [5, 6, 0.45], [-7.5, -5, 0.7]]) decor.add(part(new RoundedBoxGeometry(1, 0.7, 0.9, 3, 0.25), '#c9ccd6', { pos: [x, 0.2, z], scale: [s, s, s], rot: [0, rnd(0, 3), 0] }));
-  const clouds = new THREE.Group(); home.add(clouds);
+  const clouds = new THREE.Group();   // (구름도 그림에 있음)
   for (let i = 0; i < 6; i++) {
     const c = new THREE.Group();
     for (let k = 0; k < 4; k++) c.add(part(new THREE.SphereGeometry(1, 14, 10), '#ffffff', { pos: [k * 0.9 - 1.3, Math.sin(k) * 0.3, 0], scale: [1, 0.7, 0.8].map(v => v * rnd(0.7, 1.1)), outline: false, shadow: false }));
@@ -184,28 +185,24 @@ export async function initScene(canvas) {
 
   // ---------- 대결 무대 ----------
   const arena = new THREE.Scene();
-  arena.background = new THREE.Color(0x2d2a5e);
-  arena.fog = new THREE.Fog(0x2d2a5e, 18, 45);
+  arena.background = null;   // 하늘 경기장 그림 배경 (CSS)
   arena.add(new THREE.HemisphereLight(0xc8d6ff, 0x403070, 1.3));
   const spot = new THREE.DirectionalLight(0xffffff, 2); spot.position.set(3, 10, 6); spot.castShadow = true;
   spot.shadow.mapSize.set(1024, 1024); Object.assign(spot.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
   arena.add(spot);
-  const stage = part(new THREE.CylinderGeometry(6, 6.4, 0.8, 48), '#6b5fd6', { pos: [0, -0.4, 0], shadow: false });
-  stage.children[0].receiveShadow = true; arena.add(stage);
-  arena.add(part(new THREE.CylinderGeometry(5.2, 5.2, 0.05, 48), '#8c80ff', { pos: [0, 0.02, 0], outline: false, shadow: false }));
-  const padL = part(new THREE.CylinderGeometry(1.2, 1.2, 0.2, 32), '#4db3ff', { pos: [-2.6, 0.1, 0] });
-  const padR = part(new THREE.CylinderGeometry(1.2, 1.2, 0.2, 32), '#ff7a4d', { pos: [2.6, 0.1, 0] });
-  arena.add(padL, padR);
-  const starsGeo = new THREE.BufferGeometry();
-  const sp = new Float32Array(600 * 3); for (let i = 0; i < sp.length; i += 3) { sp[i] = rnd(-40, 40); sp[i + 1] = rnd(4, 30); sp[i + 2] = rnd(-40, -10); }
-  starsGeo.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  arena.add(new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.15 })));
+  // 경기장 바닥은 그림 — 그림자만 받는 판 + 두 자리 표시(빛 원)
+  const aGround = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.25 }));
+  aGround.rotation.x = -Math.PI / 2; aGround.receiveShadow = true; arena.add(aGround);
+  for (const [x, c] of [[-2.6, '#4db3ff'], [2.6, '#ff7a4d']]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false }));
+    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.02, 0); arena.add(ring);
+  }
   let fighters = { L: null, R: null };
 
   function battleSetup(lMon, rMon) {
     for (const k of ['L', 'R']) if (fighters[k]) { arena.remove(fighters[k]); disposeGroup(fighters[k]); fighters[k] = null; }
-    if (lMon) { const g = buildMonster(lMon); g.position.set(-2.6, 0.2, 0); g.rotation.y = 0.9; arena.add(g); fighters.L = g; popIn(g); }
-    if (rMon) { const g = buildMonster(rMon); g.position.set(2.6, 0.2, 0); g.rotation.y = -0.9; arena.add(g); fighters.R = g; popIn(g); }
+    if (lMon) { const g = buildMonster(lMon); g.position.set(-2.6, 0.05, 0); g.rotation.y = 0.9; arena.add(g); fighters.L = g; popIn(g); }
+    if (rMon) { const g = buildMonster(rMon); g.position.set(2.6, 0.05, 0); g.rotation.y = -0.9; arena.add(g); fighters.R = g; popIn(g); }
   }
   function popIn(g) { g.scale.setScalar(0.01); gsap.to(g.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'back.out(2.2)' }); }
 
@@ -226,7 +223,7 @@ export async function initScene(canvas) {
         .add(() => burst(arena, Lo.position.clone().add(new THREE.Vector3(0, 1, 0)), '#ffd451'))
         .to(Lo.position, { x: Lo.position.x + dir * 1.2, duration: 0.3, ease: 'power2.out' }, '<')
         .to(Lo.rotation, { z: -dir * 0.6, duration: 0.15, yoyo: true, repeat: 3 }, '<')
-        .to(W.position, { x: home0, y: 0.2, duration: 0.5, ease: 'power2.out' })
+        .to(W.position, { x: home0, y: 0.05, duration: 0.5, ease: 'power2.out' })
         .to(Lo.position, { x: result === 'L' ? 2.6 : -2.6, duration: 0.5 }, '<')
         .to(W.scale, { x: 1.15, y: 1.15, z: 1.15, duration: 0.18, yoyo: true, repeat: 1 });
     });
@@ -395,6 +392,8 @@ export async function initScene(canvas) {
     if (!running) return;
     requestAnimationFrame(loop);
     const dt = Math.min(clock.getDelta(), 0.05);
+    const bg = mode === 'village' ? 'village' : mode === 'battle' ? 'arena' : 'home';
+    if (canvas.dataset.bg !== bg) canvas.dataset.bg = bg;
     if (mode === 'village') {
       village.update(dt, clock.elapsedTime); updateBursts(dt);
       renderer.render(village.scene, camera);

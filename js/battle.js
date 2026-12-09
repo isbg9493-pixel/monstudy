@@ -8,9 +8,11 @@ export function cardAtk(id, lv = 1) {
 }
 export function typeMult(a, b) {
   const ea = MON[a]?.el, eb = MON[b]?.el;
-  if (!ea || !eb || ea === 'star' || eb === 'star' || ea === eb) return 1;
-  if (ELEMENTS[ea].beats === eb) return 1.5;
-  if (ELEMENTS[eb].beats === ea) return 0.75;
+  if (!ea || !eb || ea === eb) return 1;
+  // 20속성: 속성마다 강한 상대가 둘 (levels.js ELEMENTS.beats). 연습 카드는 상성 없음
+  if (MON[a].practice || MON[b].practice) return 1;
+  if ((ELEMENTS[ea].beats || []).includes(eb)) return 1.5;
+  if ((ELEMENTS[eb].beats || []).includes(ea)) return 0.75;
   return 1;
 }
 // 카드 하나의 이번 라운드 힘

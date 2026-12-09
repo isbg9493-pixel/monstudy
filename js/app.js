@@ -1,6 +1,6 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
 import * as store from './store.js';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today } from './levels.js';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js';
 import { MONS, MON, GACHA_POOL } from './mons.js';
 import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js';
 import { makeQuestion } from './quiz/index.js';
@@ -15,7 +15,7 @@ import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, g
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
-let thumbFn = () => '';
+let thumbFn = m => m.img || '';   // 카드 그림 = 그림판에서 자른 그림 (3D 를 못 켜도 그대로 보임)
 const thumb = m => thumbFn(m);
 
 // ======================= 부팅 =======================
@@ -29,9 +29,8 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }, mon] = await Promise.all([import('./three/scene.js'), import('./three/monster.js')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js')]);
     S.scene = await initScene($('world'));
-    thumbFn = mon.monsterThumb;
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);
   } catch (e) {
@@ -662,7 +661,7 @@ function openCard(id) {
     ev.onclick = () => evolve(id);
   }
   const el = ELEMENTS[m.el];
-  $('cdInfo').innerHTML = `가진 수 ${d.n}장 · 내 별가루 ✨${s.dust}${why ? '<br>' + why : ''}<br>${el.beats ? `${el.icon}${el.name} 카드는 ${ELEMENTS[el.beats].icon}${ELEMENTS[el.beats].name} 카드에게 강해요` : '⭐ 별 카드는 상성이 없어 언제나 공평해요'}`;
+  $('cdInfo').innerHTML = `가진 수 ${d.n}장 · 내 별가루 ✨${s.dust}${why ? '<br>' + why : ''}<br>${el.icon}${el.name} 카드는 ${el.beats.map(k => ELEMENTS[k].icon + ELEMENTS[k].name).join('·')} 카드에게 강하고, ${weakTo(m.el).map(k => ELEMENTS[k].icon + ELEMENTS[k].name).join('·') || '없음'} 카드에게 약해요`;
   const inDeck = s.deck.includes(id);
   $('cdDeck').textContent = inDeck ? '덱에서 빼기' : '덱에 넣기';
   $('cdDeck').onclick = () => {
@@ -766,7 +765,14 @@ $('gpQuit').onclick = () => {
 };
 
 // ======================= 대결 메뉴 =======================
+// 📖 속성 상성표 (20속성): 줄마다 '이 속성 › 강한 상대 둘', 누르면 펼치고 접기
+function drawTypeChart() {
+  const box = $('typeChart'); if (!box) return;
+  box.innerHTML = Object.entries(ELEMENTS).map(([k, e]) => `<div class="tc-row" style="--c:${e.color}"><b>${e.icon} ${e.name}</b><span>›</span>${e.beats.map(b => `<em>${ELEMENTS[b].icon} ${ELEMENTS[b].name}</em>`).join('')}</div>`).join('') +
+    '<p class="tc-note">강한 상대에게는 힘 ×1.5, 약한 상대에게는 ×0.75</p>';
+}
 function openBattleMenu() {
+  if ($('typeChartBtn') && !$('typeChartBtn').onclick) $('typeChartBtn').onclick = () => { sfx('tap'); const b = $('typeChart'); if (b.hidden) drawTypeChart(); b.hidden = !b.hidden; };
   renderDeckUI();
   $('bmHost').disabled = $('bmJoin').disabled = $('bmCode').disabled = !online.canPlayOnline();
   $('bmOnlineNote').textContent = online.canPlayOnline() ? '친구와 같은 방 번호로 만나요. 각자 자기 단계 문제를 풀어서 공평해요!' : '💾 로컬 모드라 온라인 대결은 꺼져 있어요. (setup.html에서 Firebase를 연결하면 켜져요)';
