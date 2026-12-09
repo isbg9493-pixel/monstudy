@@ -1,10 +1,14 @@
 // 몽몽이 3D — 2026-12-10 그림판 판: 그림판에서 자른 그림을 3D 공간에 '세운 판'(Sprite)으로 보여 준다
 // 판은 늘 카메라를 보고, 숨쉬듯 통통·살랑거린다. 발밑에 둥근 그림자.
+// 🧸 2026-12-10 새벽: 그림을 볼록하게 부풀린 입체(puppet.js puffShape) + 고무판 휘기(다리·머리·꼬리·날개가 따로 움직임)
+//    모양이 만들어지기 전(그림 받는 중)이나 실패하면 예전처럼 세운 판(Sprite)을 보여 준다
+//    돌아서기 = 몸을 반 바퀴 돌림(뒷면은 좌우가 뒤집힌 그림 → 반대쪽을 보는 모습)
 // 움직임(2026-12-10 밤): 동물마다 걸음새가 다르다 — 걷기(뒤뚱 살짝) · 뒤뚱(펭귄·오리) · 깡총(토끼·개구리) · 기기(거북·도마뱀·물범) · 날기(새·박쥐·유령)
 //   가는 쪽을 보고(그림을 종이처럼 뒤집어 돌아섬), 멈추면 두리번·폴짝 같은 쉬는 몸짓을 한다. → stepWalker()
 // 단계: 2단계 = 속성색 빛 + 반짝이, 3단계 = 더 큰 빛 + 왕관, 레전드 = 금빛 후광 + 반짝이 + 왕관
 // part()·toon() 은 섬·마을·꾸미기가 함께 쓰는 공용 도구라 그대로 둔다.
 import * as THREE from 'three';
+import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js';
 
 const OUT = 0x1b1f3b;
 let gradTex = null;
@@ -137,7 +141,19 @@ export function buildMonster(m) {
     gait: gaitOf(m), sw: H, sh: H, face: 1, faceT: 1, ph: Math.random() * 6, act: null, actT: 0 };
   u.speed = GAIT_SPEED[u.gait];
   whenReady(tex, () => { const a = tex.image.width / tex.image.height; u.sw = H * Math.min(1.25, a); u.sh = u.sw / a; spr.scale.set(u.sw * u.face, u.sh, 1); root.userData.height = u.sh * (m.scale || 1) + 0.2; if (u.crown) u.crown.position.y = u.sh + 0.12; });
-  body.add(spr);
+  const turn = new THREE.Group(); body.add(turn); turn.add(spr);
+  u.turn = turn; u.rotY = 0;
+  // 부풀린 입체로 바꾸기 (그림이 오면)
+  puffShape(m.img || 'assets/mons/star4.webp').then(({ geo, tex: t2, aspect }) => {
+    if (u.dead) return;
+    const pm = puppetMaterial(t2); pm.userData.u.uGait.value = GAIT_NO[u.gait] ?? 0; pm.userData.u.uAspect.value = aspect;
+    const mesh = new THREE.Mesh(geo, pm); mesh.renderOrder = 2;
+    const sw = H * Math.min(1.25, aspect), shh = sw / aspect;   // 판과 같은 크기 (세로 1 → shh)
+    mesh.scale.setScalar(shh);
+    turn.remove(spr); spr.material.dispose(); turn.add(mesh);
+    u.sprite = null; u.puff = mesh; u.pu = pm.userData.u; u.sw = sw; u.sh = shh;
+    root.userData.height = shh * (m.scale || 1) + 0.2; if (u.crown) u.crown.position.y = shh + 0.12;
+  }).catch(() => { /* 그림판 판 그대로 */ });
   // 3단계·레전드 왕관
   if (st === 3 || st === 0) {
     const cr = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('👑'), transparent: true, depthWrite: false }));
@@ -160,9 +176,11 @@ export function animateMonster(g, dt, move = 0) {
   const u = g.userData; if (!u?.body) return;
   u.t += dt;
   const B = u.body, S = u.sprite;
-  // 돌아서기: 종이를 뒤집듯 가로 폭이 줄었다가 반대로
+  // 돌아서기: 입체는 몸을 반 바퀴 돌리고(앞 = 왼쪽을 봄, 뒤 = 오른쪽을 봄), 판은 종이처럼 뒤집는다
   u.face += (u.faceT - u.face) * Math.min(1, dt * 9);
   if (Math.abs(u.face) < 0.06) u.face = 0.06 * Math.sign(u.faceT);
+  const wantY = u.faceT > 0 ? 0 : Math.PI;
+  u.rotY += (wantY - u.rotY) * Math.min(1, dt * 7);
   let y = 0, sx = 1, sy = 1, rot = 0;
   const moving = move > 0.01;
   switch (u.gait) {
@@ -212,11 +230,14 @@ export function animateMonster(g, dt, move = 0) {
     u.actT += dt;
     if (u.act === 'jump') { const q = u.actT / 0.55; if (q >= 1) u.act = null; else { y += Math.sin(q * Math.PI) * 0.55; sy *= q < 0.15 || q > 0.85 ? 0.88 : 1.07; } }
     else if (u.act === 'look') { if (u.actT > 1.6) u.act = null; else if (u.actT > 0.5 && u.actT - dt <= 0.5) u.faceT *= -1; else if (u.actT > 1.1 && u.actT - dt <= 1.1) u.faceT *= -1; }
-    else if (u.act === 'spin') { const q = u.actT / 0.7; if (q >= 1) { u.act = null; } else { u.face = Math.cos(q * Math.PI * 2) * u.faceT; y += Math.sin(q * Math.PI) * 0.25; } }
+    else if (u.act === 'spin') { const q = u.actT / 0.8; if (q >= 1) { u.act = null; u.spinY = 0; } else { u.face = Math.cos(q * Math.PI * 2) * u.faceT; u.spinY = q * Math.PI * 2; y += Math.sin(q * Math.PI) * 0.25; } }
   }
   B.position.y = y;
   B.scale.set(sx, sy, 1);
-  if (S) { S.scale.x = u.sw * u.face; S.material.rotation = rot; }
+  if (u.puff) {   // 입체: 기울기는 몸 전체(발밑 기준), 돌기는 turn, 부분 움직임은 셰이더
+    B.rotation.z = rot; B.rotation.x = u.lean || 0; u.turn.rotation.y = u.rotY + (u.spinY || 0) + Math.sin(u.t * 0.7) * 0.1;
+    u.pu.uTime.value = u.t; u.pu.uMove.value += ((moving ? 1 : 0) - u.pu.uMove.value) * Math.min(1, dt * 5);
+  } else if (S) { S.scale.x = u.sw * u.face; S.material.rotation = rot; }
   if (u.crown) { u.crown.position.x = Math.sin(rot) * u.sh * 0.9; }
   const shk = Math.max(0.45, 1 - y * 0.7); u.shadow.scale.set(1.5 * shk, 1.1 * shk, 1); u.shadow.material.opacity = 1;
   for (const e of u.fx || []) {
@@ -248,7 +269,8 @@ export function stepWalker(w, dt, spot, y0 = 0, k = 1) {
 }
 
 export function disposeGroup(g) {
-  g.traverse(o => { if (o.isSprite && o.material && !o.material.map?.userData?.shared) o.material.dispose(); });
+  if (g.userData) g.userData.dead = true;   // 아직 오지 않은 입체 모양은 붙이지 않음
+  g.traverse(o => { if ((o.isSprite || o.isMesh) && o.material && o.material !== shadowMat && !o.material.map?.userData?.shared && o.material.dispose) { if (o.isMesh && !o.material.userData?.u) return; o.material.dispose(); } });   // 모양(geometry)은 그림마다 함께 쓰므로 두고, 몸마다 만든 재료만 정리
 }
 
 // 카드 그림: 이제 그림판 그림 그대로 (app.js 는 m.img 를 바로 씀 — 예전 이름 호환용)

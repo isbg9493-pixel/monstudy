@@ -204,6 +204,7 @@ export function createVillage({ camera, canvas }) {
     walkers.length = 0;
     mons.slice(0, 8).forEach(m => {
       const g = buildMonster(m); g.scale.setScalar(0.55);
+      g.userData.lean = -0.6;   // 위에서 내려다보는 카메라 쪽으로 몸을 살짝 젖혀 납작해 보이지 않게
       g.position.set(rnd(-W / 3, W / 3), 0.05, rnd(-D / 3, D / 3)); scene.add(g);
       walkers.push({ g, tgt: roadSpot(), wait: rnd(0, 2), hop: 0 });
     });

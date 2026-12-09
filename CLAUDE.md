@@ -41,7 +41,8 @@ js/wonri.js           🧭 원리 원정: 학년 지도 → 단원 → 5칸 계�
 tools/check-wonri.mjs 원정 화면 jsdom 시뮬레이션 (npm i jsdom 후 node tools/check-wonri.mjs)
 js/learn-bridge.js    배움 숲 서버 대역: google.script.run → 학습 기록 저장/상태 계산/부모 리포트, 보상은 postMessage로 섬에 전달
 js/three/village.js   몽몽 마을 3D: 땅 12칸, 집 5종, 꾸미기 물건 20종, 끌기·핀치 카메라
-js/three/monster.js   몽몽이 3D = 그림판 그림을 세운 판(Sprite, 늘 카메라를 봄) + 발밑 그림자. 걸음새(이름으로 정함 gaitOf): 걷기·뒤뚱(펭귄·오리·곰)·깡총(토끼·개구리·다람쥐)·기기(거북·도마뱀·물범)·날기(새·박쥐·용·유령 속성). 가는 쪽으로 그림을 뒤집어 돌아섬(setFace, 그림은 대부분 왼쪽을 봄), 쉬는 동안 두리번·폴짝·빙그르(idleAct). 섬·마을 돌아다니기는 stepWalker 하나로. 2단계 속성색 빛·반짝이, 3단계 큰 빛·👑, 레전드 금빛. part()·toon() 은 섬·마을 공용 도구 · 카드 그림 = m.img 그대로
+js/three/puppet.js    🧸 그림 → 부풀린 입체(puffShape: 투명도 지도 → 거리 변환 → 둥근 두께, 앞면 그림·뒷면 뒤집힌 그림, 그림마다 한 번 만들어 같이 씀) + 고무판 휘기 재료(puppetMaterial: 셰이더로 다리·머리·꼬리·날개·몸통 물결)
+js/three/monster.js   몽몽이 3D = puppet.js 부풀린 입체(그림 받기 전·실패하면 세운 판 Sprite) + 발밑 그림자. 돌아서기 = 몸 반 바퀴(뒷면이 반대쪽을 봄), 마을처럼 위에서 보는 카메라는 userData.lean 으로 몸을 젖힘. 걸음새(이름으로 정함 gaitOf): 걷기·뒤뚱(펭귄·오리·곰)·깡총(토끼·개구리·다람쥐)·기기(거북·도마뱀·물범)·날기(새·박쥐·용·유령 속성). 가는 쪽으로 그림을 뒤집어 돌아섬(setFace, 그림은 대부분 왼쪽을 봄), 쉬는 동안 두리번·폴짝·빙그르(idleAct). 섬·마을 돌아다니기는 stepWalker 하나로. 2단계 속성색 빛·반짝이, 3단계 큰 빛·👑, 레전드 금빛. part()·toon() 은 섬·마을 공용 도구 · 카드 그림 = m.img 그대로
 js/three/decor.js     (예전 섬 꾸미기 — 지금은 machineBulbs·isNight 만 씀. 하늘·바다는 그림 배경이 대신)
 assets/mons/          몽몽이 그림 200장 (선생님이 준 그림판에서 잘라 배경을 지운 것, webp)
 assets/bg/            배경 그림: village(홈·뽑기·몽몽 마을) · arena(대결) · classroom(공부 화면들), -s.webp 는 폰용 작은 판
