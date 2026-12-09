@@ -338,7 +338,7 @@ function refreshResidents() {
 function onSceneEvent(type, data) {
   if (type === 'machine' && !anyBlocking()) { sfx('tap'); goGacha(); }
   if (type === 'resident' && data) { sfx('pop'); toast(`${ELEMENTS[data.el].icon} <b>${esc(data.name)}</b><br><small>${esc(data.desc)}</small>`, 2400); if (isYoung(S.stu?.level)) speak(data.name); }
-  if (type === 'capsuleReady') { $('gachaHint').hidden = false; if (isYoung(S.stu?.level)) speak('캡슐을 눌러요!'); }
+  if (type === 'capsuleReady') { $('gachaHint').hidden = false; if (isYoung(S.stu?.level)) speak('보석을 눌러요!'); }
 }
 const anyBlocking = () => S.busy || document.querySelector('.sheet.open');
 

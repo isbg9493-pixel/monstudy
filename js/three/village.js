@@ -1,7 +1,7 @@
 // 몽몽 마을 3D — 땅 12칸, 집 5종(벽·지붕 색), 꾸미기 물건 20종, 끌어서 둘러보기·핀치 확대
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { part, buildMonster, animateMonster, disposeGroup } from './monster.js';
+import { part, buildMonster, stepWalker, disposeGroup } from './monster.js';
 import { VILLAGE, isHouseCell } from '../levels.js';
 
 const gsap = window.gsap;
@@ -282,15 +282,7 @@ export function createVillage({ camera, canvas }) {
     for (const k of ['x', 'z', 'd']) cam[k] += (camT[k] - cam[k]) * Math.min(1, dt * 6);
     camera.position.set(cam.x, cam.d * 0.78, cam.z + cam.d * 0.72);
     camera.lookAt(cam.x, 0, cam.z);
-    for (const w of walkers) {
-      animateMonster(w.g, dt);
-      if (w.wait > 0) { w.wait -= dt; w.g.position.y = 0.05; continue; }
-      const dx = w.tgt.x - w.g.position.x, dz = w.tgt.z - w.g.position.z, d = Math.hypot(dx, dz);
-      if (d < 0.2) { w.tgt = roadSpot(); w.wait = rnd(1, 3); continue; }
-      const st = Math.min(d, 1.4 * dt); w.g.position.x += (dx / d) * st; w.g.position.z += (dz / d) * st;
-      w.hop += dt * 9; w.g.position.y = 0.05 + Math.abs(Math.sin(w.hop)) * 0.15;
-      w.g.rotation.y = Math.atan2(dx, dz);
-    }
+    for (const w of walkers) stepWalker(w, dt, roadSpot, 0.05, 1.5);   // 걸음새마다 다르게 (monster.js)
     selRing.material.opacity = 0.6 + Math.sin(t * 4) * 0.35;
     for (const g of plots) g?.traverse(o => {
       if (o.userData.flicker) o.userData.flicker.scale.y = 1 + Math.sin(t * 12) * 0.12;

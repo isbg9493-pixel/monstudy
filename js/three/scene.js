@@ -1,7 +1,7 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, part, toon, disposeGroup } from './monster.js';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js';
 import { RARITY } from '../levels.js';
 import { decorate, machineBulbs, isNight } from './decor.js';
 import { createVillage } from './village.js';
@@ -9,8 +9,10 @@ import { createVillage } from './village.js';
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
 const DOME = { x: 0, y: 3.55, z: -1, r: 1.45 };
-const CAP_R = 0.3;
-const CAP_COLORS = ['#ff8aa8', '#ffd451', '#6fe0b8', '#8fb8ff', '#b48cff', '#ffa45c'];
+const CAP_R = 0.27;   // 보석·구슬 크기(물리 공 반지름)
+// 💎 보석 색 — 성급별로 나오는 보석 색 (1★ 아쿠아 구슬 · 2★ 에메랄드 · 3★ 사파이어 · 4★ 자수정 · 5★ 루비 · 6★ 황금)
+const GEM_BY_R = { 1: '#7fe3ff', 2: '#3ddc84', 3: '#4d8bff', 4: '#b06bff', 5: '#ff4d6d', 6: '#ffcf33' };
+const GEM_COLORS = ['#ff5c8a', '#ffcf33', '#3ddc84', '#4d8bff', '#b06bff', '#4fe3e0', '#ff9a4d', '#ff8ad8'];
 
 export async function initScene(canvas) {
   // 배경은 그림(CSS: #world[data-bg]) — 3D 는 투명하게 그 위에 몽몽이·뽑기 기계만 그린다 (2026-12-10)
@@ -37,8 +39,8 @@ export async function initScene(canvas) {
   sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
   home.add(sun);
-  // 하늘·바다·섬 꾸미기는 그림 배경이 대신한다 → 밤이면 빛만 어둡게
-  if (isNight()) { hemi.intensity = 0.9; sun.intensity = 1.2; }
+  // 하늘·바다·섬 꾸미기는 그림 배경이 대신한다 → 밤에도 몽몽이·기계는 밝게 (배경만 살짝 푸른 막, CSS)
+  if (isNight()) { hemi.intensity = 1.15; sun.intensity = 1.7; }
   const updDecor = () => {};
   // 땅: 보이지 않고 그림자만 받는 판 (몽몽이·기계가 그림 속 풀밭에 서 있는 것처럼)
   const ground = new THREE.Mesh(new THREE.CircleGeometry(11, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
@@ -69,40 +71,48 @@ export async function initScene(canvas) {
     clouds.add(c);
   }
 
-  // ---------- 뽑기 기계 ----------
+  // ---------- 💎 보석 뽑기 기계 (2026-12-10 밤): 나무 받침 + 금테 + 커다란 수정 구슬 속 보석·구슬 ----------
   const machine = new THREE.Group(); home.add(machine);
   machine.position.set(DOME.x, 0, DOME.z);
-  machine.add(part(new RoundedBoxGeometry(2.8, 2.3, 2.6, 4, 0.35), '#ff8aa8', { pos: [0, 1.15, 0] }));
-  machine.add(part(new RoundedBoxGeometry(2.3, 0.6, 0.2, 3, 0.08), '#fff6e3', { pos: [0, 1.75, 1.3] }));
-  machine.add(part(new THREE.CylinderGeometry(1.3, 1.45, 0.35, 32), '#ffd451', { pos: [0, 2.45, 0] }));
-  const chute = part(new RoundedBoxGeometry(0.9, 0.75, 0.3, 3, 0.12), '#1b1f3b', { pos: [0, 0.75, 1.22], outline: false });
-  machine.add(chute);
-  machine.add(part(new RoundedBoxGeometry(1.2, 0.18, 0.9, 3, 0.08), '#ffd451', { pos: [0, 0.18, 1.6] }));
-  const crank = new THREE.Group(); crank.position.set(0.95, 1.4, 1.32); machine.add(crank);
-  crank.add(part(new THREE.CylinderGeometry(0.35, 0.35, 0.15, 24), '#fff6e3', { rot: [Math.PI / 2, 0, 0] }));
-  crank.add(part(new RoundedBoxGeometry(0.7, 0.16, 0.12, 2, 0.05), '#6fe0b8', { pos: [0, 0, 0.12] }));
-  crank.add(part(new THREE.SphereGeometry(0.11, 12, 10), '#ff8aa8', { pos: [0.3, 0, 0.22] }));
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(DOME.r, 40, 28), new THREE.MeshPhysicalMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0, depthWrite: false }));
+  machine.add(part(new THREE.CylinderGeometry(1.3, 1.5, 0.3, 40), '#b07a4f', { pos: [0, 0.15, 0] }));             // 나무 받침 (두 단)
+  machine.add(part(new THREE.CylinderGeometry(1.05, 1.2, 0.26, 40), '#c99566', { pos: [0, 0.42, 0] }));
+  machine.add(part(new THREE.CylinderGeometry(0.62, 0.8, 1.15, 32), '#fff6e3', { pos: [0, 1.1, 0] }));          // 크림 기둥
+  machine.add(part(new THREE.TorusGeometry(0.66, 0.07, 10, 40), '#ffd451', { pos: [0, 1.62, 0], rot: [Math.PI / 2, 0, 0] }));
+  machine.add(part(new THREE.TorusGeometry(0.8, 0.07, 10, 40), '#ffd451', { pos: [0, 0.58, 0], rot: [Math.PI / 2, 0, 0] }));
+  machine.add(part(new THREE.CylinderGeometry(1.0, 0.7, 0.42, 40), '#ffd451', { pos: [0, 1.9, 0] }));            // 금 받침 그릇
+  for (let i = 0; i < 4; i++) {   // 구슬을 감싸 쥔 금 발톱 넷
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, cl = new THREE.Group();
+    cl.add(part(new THREE.CylinderGeometry(0.07, 0.11, 1.0, 10), '#ffd451', { pos: [0, 0.45, 0] }));
+    cl.add(part(new THREE.SphereGeometry(0.12, 12, 10), '#ff8aa8', { pos: [0, 0.98, 0] }));
+    cl.position.set(Math.cos(a) * 0.92, 2.0, Math.sin(a) * 0.92); cl.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+    machine.add(cl);
+  }
+  const glass = new THREE.Mesh(new THREE.SphereGeometry(DOME.r, 48, 32), new THREE.MeshPhongMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.26, shininess: 140, specular: 0xffffff, depthWrite: false }));
   glass.position.set(0, DOME.y, 0); machine.add(glass);
-  machine.add(part(new THREE.CylinderGeometry(0.45, 0.55, 0.3, 24), '#ffd451', { pos: [0, DOME.y + DOME.r - 0.05, 0] }));
-  const topStar = part(new THREE.SphereGeometry(0.22, 14, 10), '#ff8aa8', { pos: [0, DOME.y + DOME.r + 0.3, 0] });
+  // 만화 같은 유리 테두리 + 하얀 반사 — 투명한 구슬이 잘 보이게 (늘 카메라를 보는 판)
+  const rim = new THREE.Sprite(new THREE.SpriteMaterial({ map: glassRimTex(), transparent: true, depthWrite: false }));
+  rim.position.set(0, DOME.y, 0); rim.scale.setScalar(DOME.r * 2.12); rim.renderOrder = 5; machine.add(rim);
+  const inner = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('#fff6c8'), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  inner.position.set(0, DOME.y - 0.1, 0); inner.scale.setScalar(3.2); machine.add(inner);
+  const orbLight = new THREE.PointLight(0xfff0c0, 4, 7); orbLight.position.set(0, DOME.y, 0.3); machine.add(orbLight);
+  machine.add(part(new THREE.CylinderGeometry(0.38, 0.5, 0.26, 24), '#ffd451', { pos: [0, DOME.y + DOME.r - 0.06, 0] }));
+  const topStar = part(new THREE.OctahedronGeometry(0.28, 0), '#ffd451', { pos: [0, DOME.y + DOME.r + 0.36, 0], scale: [1, 1.35, 1], mat: gemMat('#ffd451') });
   machine.add(topStar);
-  const updBulbs = machineBulbs(machine, 2.62, 1.38);
-  // 기계에 붙은 '뽑기' 글씨 패널
-  const label = makeLabel('뽑기 10🍬');
-  label.position.set(0, 1.75, 1.42); label.scale.set(2.1, 0.55, 1); machine.add(label);
+  const updBulbs = machineBulbs(machine, 2.08, 1.02);
+  const label = makeLabel('보석 뽑기');
+  label.position.set(0, 1.12, 0.82); label.scale.set(1.25, 0.34, 1); machine.add(label);
+  // 마법진: 바닥에 빛나는 원 (뽑을 때 밝게 돌아감)
+  const circle = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: magicCircleTex(), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+  circle.rotation.x = -Math.PI / 2; circle.position.set(0, 0.03, 0); machine.add(circle);
 
-  // 캡슐 메시
-  const capTop = new THREE.SphereGeometry(CAP_R, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2);
-  const capBot = new THREE.SphereGeometry(CAP_R, 20, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
-  function makeCapsule(color) {
-    const g = new THREE.Group();
-    const top = part(capTop, color); const bot = part(capBot, '#fff6e3');
-    const band = part(new THREE.CylinderGeometry(CAP_R * 1.02, CAP_R * 1.02, 0.05, 20), '#1b1f3b', { outline: false });
-    g.add(top, bot, band); g.userData = { top, bot };
+  // 보석·구슬 메시: 반은 각진 보석, 반은 동그란 구슬
+  const GEO = { gem: new THREE.OctahedronGeometry(CAP_R, 0), ico: new THREE.IcosahedronGeometry(CAP_R * 0.95, 0), marble: new THREE.SphereGeometry(CAP_R * 0.92, 20, 14) };
+  function makeGem(color, kind) {
+    kind = kind || ['gem', 'ico', 'marble'][Math.floor(Math.random() * 3)];
+    const g = part(GEO[kind], color, { mat: gemMat(color, kind === 'marble'), scale: kind === 'gem' ? [1, 1.3, 1] : [1, 1, 1] });
+    g.userData.kind = kind;
     return g;
   }
-
   // ---------- 물리 (Rapier) ----------
   let RAPIER = null, world = null;
   const caps = []; // {mesh, body}
@@ -116,11 +126,11 @@ export async function initScene(canvas) {
     for (let i = 0; i < verts.length; i += 3) { verts[i] += DOME.x; verts[i + 1] += DOME.y; verts[i + 2] += DOME.z; }
     const idx = new Uint32Array(verts.length / 3).map((_, i) => i);
     world.createCollider(RAPIER.ColliderDesc.trimesh(verts, idx).setRestitution(0.35).setFriction(0.4));
-    world.createCollider(RAPIER.ColliderDesc.cuboid(1.4, 0.05, 1.4).setTranslation(DOME.x, DOME.y - 0.95, DOME.z));
+    world.createCollider(RAPIER.ColliderDesc.cuboid(1.4, 0.05, 1.4).setTranslation(DOME.x, DOME.y - DOME.r + 0.12, DOME.z));   // 안전 바닥 (구슬 바닥 가까이)
   } catch (e) { console.warn('[scene] 물리 엔진 없이 진행', e); world = null; }
 
   function addCapsule(i, fromTop = false) {
-    const mesh = makeCapsule(CAP_COLORS[i % CAP_COLORS.length]);
+    const mesh = makeGem(GEM_COLORS[i % GEM_COLORS.length]);
     const a = i * 2.4, rr = 0.25 + (i % 3) * 0.33;
     const p = fromTop ? { x: DOME.x + rnd(-0.3, 0.3), y: DOME.y + 0.8, z: DOME.z + rnd(-0.3, 0.3) }
       : { x: DOME.x + Math.cos(a) * rr, y: DOME.y - 0.6 + Math.floor(i / 6) * 0.5, z: DOME.z + Math.sin(a) * rr };
@@ -134,12 +144,22 @@ export async function initScene(canvas) {
     }
     caps.push({ mesh, body });
   }
-  for (let i = 0; i < 14; i++) addCapsule(i);
+  for (let i = 0; i < 16; i++) addCapsule(i);
 
   function shakeCapsules(strength = 1) {
     for (const c of caps) {
       if (c.body) { c.body.wakeUp(); c.body.applyImpulse({ x: rnd(-0.25, 0.25) * strength, y: rnd(0.3, 0.75) * strength, z: rnd(-0.25, 0.25) * strength }, true); c.body.applyTorqueImpulse({ x: rnd(-0.02, 0.02), y: rnd(-0.02, 0.02), z: rnd(-0.02, 0.02) }, true); }
-      else gsap.to(c.mesh.position, { y: '+=' + rnd(0.1, 0.4), yoyo: true, repeat: 1, duration: 0.15 });
+      else { const y0 = c.mesh.userData.y0 ??= c.mesh.position.y; gsap.killTweensOf(c.mesh.position); gsap.fromTo(c.mesh.position, { y: y0 }, { y: y0 + rnd(0.1, 0.4), yoyo: true, repeat: 1, duration: 0.15 }); }
+    }
+  }
+  // 보석을 구슬 안에서 빙글빙글 돌리기 (뽑을 때)
+  function swirlGems(k = 1) {
+    for (const c of caps) {
+      if (!c.body) { const y0 = c.mesh.userData.y0 ??= c.mesh.position.y; gsap.killTweensOf(c.mesh.position); gsap.fromTo(c.mesh.position, { y: y0 }, { y: y0 + rnd(0.1, 0.35), yoyo: true, repeat: 1, duration: 0.18 }); continue; }
+      const t = c.body.translation(), dx = t.x - DOME.x, dz = t.z - DOME.z, d = Math.hypot(dx, dz) || 0.01;
+      c.body.wakeUp();
+      c.body.applyImpulse({ x: (-dz / d) * 0.16 * k, y: rnd(0.12, 0.3) * k, z: (dx / d) * 0.16 * k }, true);
+      c.body.applyTorqueImpulse({ x: rnd(-0.02, 0.02), y: rnd(-0.03, 0.03), z: rnd(-0.02, 0.02) }, true);
     }
   }
   function removeOneCapsule() {
@@ -153,35 +173,24 @@ export async function initScene(canvas) {
   function setResidents(list) {
     for (const r of residents) { home.remove(r.g); disposeGroup(r.g); }
     residents.length = 0;
-    list.slice(0, 8).forEach((m, i) => {
+    list.slice(0, 8).forEach(m => {
       const g = buildMonster(m); g.scale.setScalar(0.62);
       const spot = freeSpot(); g.position.set(spot.x, 0, spot.z);
+      setFace(g, Math.random() - 0.5);
       home.add(g);
-      residents.push({ g, target: freeSpot(), wait: rnd(0, 3), speed: rnd(0.7, 1.1), hop: 0 });
+      residents.push({ g, tgt: freeSpot(), wait: rnd(0, 3) });
     });
   }
   function freeSpot() {
     for (let k = 0; k < 30; k++) {
-      const a = rnd(0, Math.PI * 2), r = rnd(2.5, 7.3), x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.abs(x) < 2.3 && z > -3 && z < 2.6) continue;
+      const a = rnd(0, Math.PI * 2), r = rnd(2.6, 7.3), x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 2.6 && z > -3.2 && z < 2.8) continue;   // 기계·마법진 자리 비우기
       return { x, z };
     }
     return { x: 4, z: 3 };
   }
-  function updateResidents(dt) {
-    for (const r of residents) {
-      animateMonster(r.g, dt);
-      if (r.wait > 0) { r.wait -= dt; r.g.position.y = 0; continue; }
-      const dx = r.target.x - r.g.position.x, dz = r.target.z - r.g.position.z, d = Math.hypot(dx, dz);
-      if (d < 0.15) { r.target = freeSpot(); r.wait = rnd(1.5, 4); continue; }
-      const step = Math.min(d, r.speed * dt);
-      r.g.position.x += (dx / d) * step; r.g.position.z += (dz / d) * step;
-      r.hop += dt * 9; r.g.position.y = Math.abs(Math.sin(r.hop)) * 0.18;
-      const want = Math.atan2(dx, dz);
-      let diff = want - r.g.rotation.y; diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-      r.g.rotation.y += diff * Math.min(1, dt * 6);
-    }
-  }
+  // 걷기·뒤뚱·깡총·기기·날기 — 몽몽이마다 걸음새가 달라요 (monster.js stepWalker)
+  function updateResidents(dt) { for (const r of residents) stepWalker(r, dt, freeSpot, 0, 1); }
 
   // ---------- 대결 무대 ----------
   const arena = new THREE.Scene();
@@ -201,8 +210,8 @@ export async function initScene(canvas) {
 
   function battleSetup(lMon, rMon) {
     for (const k of ['L', 'R']) if (fighters[k]) { arena.remove(fighters[k]); disposeGroup(fighters[k]); fighters[k] = null; }
-    if (lMon) { const g = buildMonster(lMon); g.position.set(-2.6, 0.05, 0); g.rotation.y = 0.9; arena.add(g); fighters.L = g; popIn(g); }
-    if (rMon) { const g = buildMonster(rMon); g.position.set(2.6, 0.05, 0); g.rotation.y = -0.9; arena.add(g); fighters.R = g; popIn(g); }
+    if (lMon) { const g = buildMonster(lMon); g.position.set(-2.6, 0.05, 0); setFace(g, 1); arena.add(g); fighters.L = g; popIn(g); }
+    if (rMon) { const g = buildMonster(rMon); g.position.set(2.6, 0.05, 0); setFace(g, -1); arena.add(g); fighters.R = g; popIn(g); }
   }
   function popIn(g) { g.scale.setScalar(0.01); gsap.to(g.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'back.out(2.2)' }); }
 
@@ -222,10 +231,10 @@ export async function initScene(canvas) {
         .to(W.position, { x: Lo.position.x - dir * 1.4, y: 0.4, duration: 0.25, ease: 'power3.in' })
         .add(() => burst(arena, Lo.position.clone().add(new THREE.Vector3(0, 1, 0)), '#ffd451'))
         .to(Lo.position, { x: Lo.position.x + dir * 1.2, duration: 0.3, ease: 'power2.out' }, '<')
-        .to(Lo.rotation, { z: -dir * 0.6, duration: 0.15, yoyo: true, repeat: 3 }, '<')
+        .add(() => idleAct(Lo, 'spin'), '<')
         .to(W.position, { x: home0, y: 0.05, duration: 0.5, ease: 'power2.out' })
         .to(Lo.position, { x: result === 'L' ? 2.6 : -2.6, duration: 0.5 }, '<')
-        .to(W.scale, { x: 1.15, y: 1.15, z: 1.15, duration: 0.18, yoyo: true, repeat: 1 });
+        .add(() => idleAct(W, 'jump'));
     });
   }
 
@@ -254,30 +263,41 @@ export async function initScene(canvas) {
     gsap.to(camera.position, { x: pos.x, y: pos.y, z: pos.z, duration: dur, ease: 'power2.inOut' });
     gsap.to(camLook, { x: look.x, y: look.y, z: look.z, duration: dur, ease: 'power2.inOut' });
   }
+  // 💎 뽑기: 마법진이 빛나고 → 구슬 속 보석이 빙글빙글 → 보석 하나가 위로 솟아 → 앞에 둥실 내려와 반짝 → 톡! 누르면 깨지며 몽몽이
   function gachaPull(mon, rarity) {
     return new Promise(resolve => {
       mode = 'gacha';
-      flyCam(new THREE.Vector3(0.6, 3.2, 7.2), new THREE.Vector3(0, 1.8, 0.2), 0.9);
-      const tl = gsap.timeline();
-      tl.to(crank.rotation, { z: '-=' + Math.PI * 4, duration: 1.6, ease: 'power1.inOut', delay: 0.6 });
-      let shakes = 0;
-      const shakeIv = setInterval(() => { shakeCapsules(1.1); if (++shakes > 8) clearInterval(shakeIv); }, 170);
+      flyCam(new THREE.Vector3(0, 3.9, 11.2), new THREE.Vector3(0, 2.6, 0), 0.9);
+      const col = GEM_BY_R[rarity] || '#ffffff';
+      const tl = gsap.timeline({ delay: 0.5 });
+      tl.to(circle.material, { opacity: 1, duration: 0.5 }, 0)
+        .to(circle.rotation, { z: '+=' + Math.PI * 2, duration: 2.2, ease: 'power1.inOut' }, 0)
+        .to(inner.material, { opacity: 1, duration: 0.6 }, 0)
+        .to(orbLight, { intensity: 14, duration: 1.4 }, 0)
+        .add(() => orbLight.color.set(col), 1.0)
+        .to(glass.scale, { x: 1.04, y: 1.04, z: 1.04, duration: 0.16, yoyo: true, repeat: 7 }, 0.3);
+      let n = 0;
+      const iv = setInterval(() => { swirlGems(1.1); if (++n > 9) clearInterval(iv); }, 160);
       tl.add(() => {
         removeOneCapsule();
-        const cap = makeCapsule(rarity >= 4 ? '#ffc21a' : rarity === 3 ? '#a66bff' : rarity === 2 ? '#4d9bff' : pickColor(CAP_COLORS));
-        cap.position.set(DOME.x, 0.75, DOME.z + 1.2); cap.scale.setScalar(0.8);
-        home.add(cap);
-        gachaState = { cap, mon, rarity, resolve, opened: false };
+        const gem = makeGem(col, rarity === 1 ? 'marble' : 'gem');
+        gem.position.set(DOME.x, DOME.y + 0.6, DOME.z); gem.scale.setScalar(0.9);
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(col), transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
+        halo.scale.setScalar(2.2); gem.add(halo);
+        home.add(gem);
+        gachaState = { cap: gem, halo, mon, rarity, resolve, opened: false, spin: 3 };
+        burst(home, new THREE.Vector3(DOME.x, DOME.y + DOME.r + 0.4, DOME.z), col, 50, 3.5);
         gsap.timeline()
-          .to(cap.position, { z: DOME.z + 2.7, y: 0.45, duration: 0.45, ease: 'power2.in' })
-          .to(cap.position, { y: 1.15, duration: 0.3, ease: 'power2.out' })
-          .to(cap.position, { y: 0.5, z: 2.1, duration: 0.35, ease: 'bounce.out' })
-          .to(cap.scale, { x: 1.5, y: 1.5, z: 1.5, duration: 0.4, ease: 'back.out(2)' }, '<')
-          .to(cap.rotation, { x: 0.2, y: 0, z: 0.15, duration: 0.4 }, '<')
+          .to(gem.position, { y: DOME.y + DOME.r + 1.1, duration: 0.6, ease: 'power2.out' })
+          .add(() => burst(home, gem.position.clone(), '#ffffff', 40, 3))
+          .to(gem.position, { z: 1.9, duration: 0.9, ease: 'power1.inOut' })
+          .to(gem.position, { y: 1.35, duration: 0.9, ease: 'power2.inOut' }, '<')
+          .to(gem.scale, { x: 2.1, y: 2.1, z: 2.1, duration: 0.9, ease: 'back.out(1.6)' }, '<')
           .add(() => {
-            gachaState.ready = true;
-            gachaState.wobble = gsap.to(cap.rotation, { z: -0.15, duration: 0.35, yoyo: true, repeat: -1, ease: 'sine.inOut' });
-            flyCam(new THREE.Vector3(0, 2.9, 8.2), new THREE.Vector3(0, 1.3, 1.2), 0.6);
+            gachaState.ready = true; gachaState.spin = 1.2;
+            gachaState.wobble = gsap.to(gem.position, { y: 1.55, duration: 0.9, yoyo: true, repeat: -1, ease: 'sine.inOut' });
+            flyCam(new THREE.Vector3(0, 2.9, 10.2), new THREE.Vector3(0, 1.9, 1.0), 0.6);
+            if (rarity >= 4) burst(home, gem.position.clone(), col, 60, 4);
             if (onEvent) onEvent('capsuleReady');
           });
       });
@@ -286,27 +306,28 @@ export async function initScene(canvas) {
   function openCapsule() {
     const s = gachaState; if (!s || !s.ready || s.opened) return;
     s.opened = true; s.wobble?.kill();
-    const { cap, mon, rarity } = s;
-    const col = RARITY[rarity]?.color || '#ffffff';
+    const { cap, mon, rarity } = s, col = GEM_BY_R[rarity] || '#ffffff';
+    s.spin = 14;   // 빙글빙글 빨라지며
     gsap.timeline()
-      .to(cap.rotation, { z: 0.35, duration: 0.07, yoyo: true, repeat: 5 })
+      .to(cap.scale, { x: 2.5, y: 2.5, z: 2.5, duration: 0.45, ease: 'power2.in' })
+      .to(cap.position, { x: '+=0.06', duration: 0.04, yoyo: true, repeat: 7 }, '<')
       .add(() => {
-        burst(home, cap.position.clone().add(new THREE.Vector3(0, 0.4, 0)), col, 70, 5);
-        burst(home, cap.position.clone().add(new THREE.Vector3(0, 0.4, 0)), '#ffffff', 40, 3.5);
-        flash.position.copy(cap.position).add(new THREE.Vector3(0, 0.6, 0.5));
-        gsap.fromTo(flash, { intensity: 25 }, { intensity: 0, duration: 0.9 });
+        burst(home, cap.position.clone(), col, 90, 5.5);
+        burst(home, cap.position.clone(), '#ffffff', 50, 4);
+        if (rarity >= 5) burst(home, cap.position.clone(), '#ffe680', 70, 6.5);
+        flash.color.set(col); flash.position.copy(cap.position).add(new THREE.Vector3(0, 0.3, 0.6));
+        gsap.fromTo(flash, { intensity: 30 }, { intensity: 0, duration: 1.0 });
       })
-      .to(cap.userData.top.position, { y: 1.2, x: -0.4, duration: 0.5, ease: 'power2.out' }, '<')
-      .to(cap.userData.top.rotation, { z: 1.4, duration: 0.5 }, '<')
-      .to(cap.userData.bot.position, { y: -0.4, duration: 0.4 }, '<')
-      .to(cap.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.4, delay: 0.15 })
+      .to(cap.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.18 })
       .add(() => {
         home.remove(cap);
-        const g = buildMonster(mon); g.position.set(cap.position.x, 0.15, cap.position.z); g.scale.setScalar(0.01);
+        const g = buildMonster(mon); g.position.set(0, 0.15, 1.9); g.scale.setScalar(0.01);
         home.add(g); s.monG = g;
         gsap.to(g.scale, { x: 0.75, y: 0.75, z: 0.75, duration: 0.8, ease: 'elastic.out(1, 0.5)' });
-        gsap.fromTo(g.rotation, { y: -Math.PI * 2 }, { y: 0, duration: 1, ease: 'power3.out' });
-        setTimeout(() => s.resolve(), 1400);
+        idleAct(g, 'jump');
+        gsap.to(circle.material, { opacity: 0.35, duration: 1.2 }); gsap.to(inner.material, { opacity: 0.55, duration: 1.2 });
+        gsap.to(orbLight, { intensity: 4, duration: 1.2, onComplete: () => orbLight.color.set(0xfff0c0) });
+        setTimeout(() => s.resolve(), 1300);
       });
   }
   const flash = new THREE.PointLight(0xffffff, 0, 12); home.add(flash);
@@ -314,7 +335,7 @@ export async function initScene(canvas) {
     const s = gachaState; gachaState = null;
     if (s?.monG) { const g = s.monG; gsap.to(g.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, onComplete: () => { home.remove(g); disposeGroup(g); } }); }
     if (s?.cap?.parent) home.remove(s.cap);
-    addCapsule(Math.floor(Math.random() * 6), true);
+    addCapsule(Math.floor(Math.random() * 8), true);
     flyCam(camHome.pos, camHome.look, 0.9);
     mode = 'home';
   }
@@ -413,12 +434,15 @@ export async function initScene(canvas) {
       for (const c of caps) {
         const t = c.body.translation(), q = c.body.rotation();
         // 혹시 돔 밖으로 빠져나간 캡슐은 다시 넣기
-        if (Math.hypot(t.x - DOME.x, t.y - DOME.y, t.z - DOME.z) > DOME.r + 0.5) { c.body.setTranslation({ x: DOME.x, y: DOME.y, z: DOME.z }, true); c.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
+        if (Math.hypot(t.x - DOME.x, t.y - DOME.y, t.z - DOME.z) > DOME.r - CAP_R * 0.4) { c.body.setTranslation({ x: DOME.x + rnd(-0.3, 0.3), y: DOME.y - 0.3, z: DOME.z + rnd(-0.3, 0.3) }, true); c.body.setLinvel({ x: 0, y: 0, z: 0 }, true); }
         c.mesh.position.set(t.x, t.y, t.z); c.mesh.quaternion.set(q.x, q.y, q.z, q.w);
       }
     }
     topStar.rotation.y += dt * 1.5;
-    topStar.position.y = DOME.y + DOME.r + 0.3 + Math.sin(clock.elapsedTime * 2) * 0.06;
+    topStar.position.y = DOME.y + DOME.r + 0.36 + Math.sin(clock.elapsedTime * 2) * 0.06;
+    circle.rotation.z += dt * 0.15;
+    inner.material.rotation += dt * 0.3;
+    if (gachaState?.cap?.parent) { gachaState.cap.rotation.y += dt * gachaState.spin; gachaState.halo.material.opacity = 0.7 + Math.sin(clock.elapsedTime * 5) * 0.25; }
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 35) c.position.x = -35; }
     updDecor(dt, clock.elapsedTime); updBulbs(dt, clock.elapsedTime);
     if (evoState?.g) animateMonster(evoState.g, dt); if (evoState?.g2) animateMonster(evoState.g2, dt);
@@ -453,4 +477,48 @@ function makeLabel(txt) {
   x.fillText(txt, 256, 68);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t }));
+}
+
+// 보석 재료: 반짝이는 퐁(각진 면) — 환경맵 없이도 하이라이트가 잘 보이게, 살짝 스스로 빛남
+const gemCache = new Map();
+function gemMat(color, round = false) {
+  const k = color + round;
+  if (!gemCache.has(k)) {
+    const c = new THREE.Color(color);
+    gemCache.set(k, new THREE.MeshPhongMaterial({ color: c, emissive: c.clone().multiplyScalar(round ? 0.22 : 0.3), specular: 0xffffff, shininess: round ? 140 : 90, flatShading: !round }));
+  }
+  return gemCache.get(k);
+}
+// 둥근 빛 그림
+const radCache2 = new Map();
+function radialTex(color) {
+  if (radCache2.has(color)) return radCache2.get(color);
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  const n = new THREE.Color(color), rgb = `${Math.round(n.r * 255)},${Math.round(n.g * 255)},${Math.round(n.b * 255)}`;
+  gr.addColorStop(0, `rgba(${rgb},0.9)`); gr.addColorStop(0.35, `rgba(${rgb},0.35)`); gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; radCache2.set(color, t); return t;
+}
+// 유리 구슬 테두리: 남색 외곽선 + 왼쪽 위 하얀 반사
+function glassRimTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.strokeStyle = 'rgba(27,31,59,0.85)'; g.lineWidth = 9; g.beginPath(); g.arc(256, 256, 236, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 16; g.lineCap = 'round';
+  g.beginPath(); g.arc(256, 256, 196, Math.PI * 1.08, Math.PI * 1.42); g.stroke();
+  g.fillStyle = 'rgba(255,255,255,0.85)'; g.beginPath(); g.ellipse(176, 130, 18, 11, -0.6, 0, Math.PI * 2); g.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// 마법진 그림: 동그라미 두 겹 + 별 + 작은 점
+function magicCircleTex() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d'); g.translate(256, 256);
+  g.strokeStyle = 'rgba(255,226,140,0.95)'; g.lineWidth = 7;
+  g.beginPath(); g.arc(0, 0, 236, 0, Math.PI * 2); g.stroke();
+  g.lineWidth = 4; g.beginPath(); g.arc(0, 0, 200, 0, Math.PI * 2); g.stroke();
+  g.beginPath(); for (let i = 0; i <= 5; i++) { const a = -Math.PI / 2 + i * (Math.PI * 4 / 5); g.lineTo(Math.cos(a) * 196, Math.sin(a) * 196); } g.stroke();
+  g.fillStyle = 'rgba(255,240,200,0.95)';
+  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * 218, Math.sin(a) * 218, i % 3 ? 4 : 8, 0, Math.PI * 2); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

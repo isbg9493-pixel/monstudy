@@ -14,10 +14,14 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 /* 🎨 배경 그림 (2026-12-10): 3D 는 투명하게 그 위에 — 홈·뽑기 = 마을, 대결 = 하늘 경기장, 몽몽 마을 = 마을 */
 #world[data-bg="home"], #world[data-bg="village"] { background-image: url(../assets/bg/village.webp); }
 #world[data-bg="arena"] { background-image: url(../assets/bg/arena.webp); }
-#world.night { filter: brightness(.62) saturate(.85) hue-rotate(-12deg); }
+/* 밤(19~6시): 화면 전체를 어둡게 하지 않고 배경 그림에만 옅은 저녁빛 막 — 몽몽이·뽑기 기계는 밝게 */
+#world.night[data-bg="home"], #world.night[data-bg="village"] { background-image: linear-gradient(rgba(70,80,170,.16), rgba(255,170,120,.10)), url(../assets/bg/village.webp); }
+#world.night[data-bg="arena"] { background-image: linear-gradient(rgba(70,80,170,.14), rgba(70,80,170,.14)), url(../assets/bg/arena.webp); }
 @media (max-width: 900px) {
   #world[data-bg="home"], #world[data-bg="village"] { background-image: url(../assets/bg/village-s.webp); }
   #world[data-bg="arena"] { background-image: url(../assets/bg/arena-s.webp); }
+  #world.night[data-bg="home"], #world.night[data-bg="village"] { background-image: linear-gradient(rgba(70,80,170,.16), rgba(255,170,120,.10)), url(../assets/bg/village-s.webp); }
+  #world.night[data-bg="arena"] { background-image: linear-gradient(rgba(70,80,170,.14), rgba(70,80,170,.14)), url(../assets/bg/arena-s.webp); }
 }
 .world2d { position: fixed; inset: 0; display: grid; place-items: center; font-size: 30vmin; background: url(../assets/bg/village-s.webp) center / cover, #bfe6c8; }
 /* 📚 공부 화면 배경 = 나무 아래 교실 그림 (어두운 막 대신) */
