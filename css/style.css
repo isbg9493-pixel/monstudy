@@ -141,6 +141,13 @@ h1, h2, h3, button, .pill, .logo { font-family: 'Jua', 'Gothic A1', sans-serif; 
 .choices button { min-height: 76px; border: var(--line); border-radius: 20px; background: #fff; font-size: 28px; font-family: 'Jua'; box-shadow: var(--shadow); cursor: pointer; padding: 8px; color: var(--ink); }
 .choices.pics button { font-size: 54px; min-height: 110px; }
 .choices.long button { font-size: 20px; font-family: 'Gothic A1'; font-weight: 800; }
+.choices.one { grid-template-columns: 1fr; }
+.choices.one button { min-height: 58px; text-align: left; padding: 10px 18px; line-height: 1.4; }
+.qz-big.has-passage { font-size: inherit; line-height: inherit; font-family: inherit; width: 100%; display: flex; justify-content: center; }
+.qz-passage { width: min(640px, 100%); background: #fffdf4; border: var(--line); border-radius: 18px; padding: 14px 18px; font-family: 'Gothic A1'; font-weight: 700; font-size: 19px; line-height: 1.75; text-align: left; box-shadow: var(--shadow); max-height: 38vh; overflow-y: auto; white-space: normal; word-break: keep-all; }
+.qz-passage u { text-decoration-thickness: 3px; text-decoration-color: var(--pink); text-underline-offset: 4px; }
+body[data-theme="young"] .qz-passage { font-size: 22px; }
+@media (max-width: 560px) { .qz-passage { font-size: 16px; padding: 10px 13px; line-height: 1.65; } .choices.one button { font-size: 16px; min-height: 52px; } }
 .choices button.right { background: var(--mint); animation: bump .4s; }
 .choices button.wrong { background: #ffd0d0; animation: shake .35s; }
 .choices button:disabled { cursor: default; }

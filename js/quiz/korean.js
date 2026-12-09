@@ -1,5 +1,7 @@
-// 국어 문제 — 한글 깨치기(첫소리·글자 만들기)부터 맞춤법, 속담, 사자성어까지
+// 국어 문제 — 한글 깨치기(첫소리·모음·글자 만들기·유창성)부터 소리와 글자, 문장 부호, 띄어쓰기, 마음 말,
+// 맞춤법, 속담·사자성어, 글 읽기(지문 + 사실·추론·비판 문항)까지. 새 문항 데이터는 korean-bank.js
 import { pick, shuffle, choices } from './util.js';
+import { FLUENT, VOWEL_SOUND, CONS_NAME, SOUND_SPELL, PUNCT, SPACING, FEELING, TALK, CTXWORD, SPELL2, FACT, FIGURE, AGREE, PROVERB2, PASSAGES } from './korean-bank.js';
 
 const PIC = [ // [낱말, 그림, 첫소리]
   ['고양이', '🐱', 'ㄱ'], ['기차', '🚆', 'ㄱ'], ['나비', '🦋', 'ㄴ'], ['나무', '🌳', 'ㄴ'], ['다람쥐', '🐿️', 'ㄷ'], ['달', '🌙', 'ㄷ'],
@@ -69,12 +71,25 @@ const IDIOM = [ // 사자성어·관용어 [말, 뜻, 오답, 단계]
 ];
 const HONOR = [ // 높임
   ['할머니께서 ___.', '주무신다', ['잔다', '자요', '잡니다'], "'자다'의 높임은 '주무시다'"],
-  ['선생님께 물어 ___.', '보았다', ['봤어', '보았니', '봤지'], '높일 사람에게는 끝맺음도 바르게'],
+  ['(선생님께) 숙제를 다 ___.', '했습니다', ['했어', '했니', '했지'], '웃어른께는 끝맺음도 높여 말해요'],
+  ['할머니, 이것 좀 ___.', '드세요', ['먹어', '먹어라', '먹을래'], "'먹다'의 높임은 '드시다'"],
+  ['아버지께서 회사에 ___.', '계신다', ['있다', '있어', '있니'], "사람이 '있다'의 높임은 '계시다'"],
+  ['할아버지의 ___는 일흔 살이시다.', '연세', ['나이', '살', '나잇살'], "'나이'의 높임은 '연세'"],
+  ['선생님, 어머니께서 이 편지를 선생님께 ___ 했어요.', '드리라고', ['주라고', '줘라고', '주래'], "웃어른께 주는 것은 '드리다'"],
+  ['할머니께서 몸이 ___ 병원에 가셨다.', '편찮으셔서', ['아파서', '아프고', '아팠어서'], "'아프다'의 높임은 '편찮으시다'"],
+  ['교장 선생님 ___ 말씀이 있겠습니다.', '께서', ['이', '가', '한테'], "높일 사람 뒤에는 '께서'"],
   ['아버지께서 진지를 ___.', '잡수신다', ['먹는다', '먹어', '먹니'], "'먹다'의 높임은 '잡수시다·드시다'"],
   ['할아버지, ___ 있으세요?', '댁에', ['집에', '집이', '댁이'], "'집'의 높임은 '댁'"],
   ['선생님, 생신 축하 ___.', '드려요', ['줘요', '해', '줄게요'], "'주다'의 높임은 '드리다'"],
 ];
 
+
+// 받침 있는 글자 만들기 (초성 + 중성 + 받침)
+const JONG = ['', 'ㄱ', 'ㄲ', 'ㄳ', 'ㄴ', 'ㄵ', 'ㄶ', 'ㄷ', 'ㄹ', 'ㄺ', 'ㄻ', 'ㄼ', 'ㄽ', 'ㄾ', 'ㄿ', 'ㅀ', 'ㅁ', 'ㅂ', 'ㅄ', 'ㅅ', 'ㅆ', 'ㅇ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+const syl3 = (c, v, j) => String.fromCharCode(0xac00 + (CHO.indexOf(c) * 21 + JUNG.indexOf(v)) * 28 + JONG.indexOf(j));
+const others = (arr, x, n) => shuffle(arr.filter(y => y !== x)).slice(0, n);
+
+// ---------- 한글 깨치기 ----------
 function firstSound() {
   const p = pick(PIC);
   return { text: '이 그림의 이름은 어떤 소리로 시작할까요?', say: p[0], lang: 'ko', big: p[1], ...choices(p[2], JA.filter(x => x !== p[2])), explain: `${p[0]} — 첫소리는 ${p[2]}` };
@@ -84,16 +99,43 @@ function readPick() {
   const wrong = shuffle(PIC.filter(x => x[0] !== p[0])).slice(0, 5).map(x => x[1]);
   return { text: `'${p[0]}' 그림을 찾아요`, sayAfter: p[0], lang: 'ko', ...choices(p[1], wrong), bigChoices: true, explain: `${p[0]} ${p[1]}` };
 }
+function vowel() { // 소리를 듣고 모음자 고르기
+  const v = pick(VOWEL_SOUND);
+  return { text: '들리는 소리의 모음자는?', say: v[0], lang: 'ko', big: '🔊', ...choices(v[1], VOWEL_SOUND.map(x => x[1])), explain: `'${v[0]}'의 모음자는 ${v[1]}` };
+}
+function consName() { // 자음자 이름
+  const c = pick(CONS_NAME);
+  const rev = Math.random() < 0.5;
+  if (rev) return { text: `자음자 ${c[1]}의 이름은?`, big: c[1], ...choices(c[0], others(CONS_NAME, c, 6).map(x => x[0])), sayAfter: c[0], lang: 'ko', explain: `${c[1]} — ${c[0]}` };
+  return { text: `'${c[0]}'은 어떤 자음자일까요?`, say: c[0], lang: 'ko', ...choices(c[1], others(CONS_NAME, c, 6).map(x => x[1])), explain: `${c[0]} — ${c[1]}` };
+}
 function makeSyl() {
-  const c = pick('ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅎ'.split('')), v = pick('ㅏㅓㅗㅜㅡㅣ'.split(''));
+  const c = pick('ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'.split('')), v = pick('ㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣㅐㅔ'.split(''));
   const ans = syl(c, v);
-  const wrong = [syl(c, pick('ㅏㅓㅗㅜㅡㅣ'.split('').filter(x => x !== v))), syl(pick('ㄱㄴㄷㅁㅂㅅ'.split('').filter(x => x !== c)), v), syl(c, 'ㅑ'), syl(c, 'ㅕ')];
+  const wrong = [syl(c, pick('ㅏㅓㅗㅜㅡㅣ'.split('').filter(x => x !== v))), syl(pick('ㄱㄴㄷㅁㅂㅅ'.split('').filter(x => x !== c)), v), syl(c, v === 'ㅑ' ? 'ㅏ' : 'ㅑ'), syl(c, v === 'ㅕ' ? 'ㅓ' : 'ㅕ')];
   return { text: `${c} + ${v} = ?`, sayAfter: ans, lang: 'ko', big: `${c}+${v}`, ...choices(ans, wrong), explain: `${c}과 ${v}를 합치면 '${ans}'` };
+}
+function batSyl() { // 초성 + 중성 + 받침
+  const c = pick('ㄱㄴㄷㅁㅂㅅㅇㅈㅎ'.split('')), v = pick('ㅏㅓㅗㅜㅡㅣ'.split('')), j = pick(['ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ', 'ㅅ']);
+  const ans = syl3(c, v, j);
+  const jw = pick(['ㄱ', 'ㄴ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅇ'].filter(x => x !== j));
+  const wrong = [syl(c, v), syl3(c, v, jw), syl3(c, pick('ㅏㅓㅗㅜ'.split('').filter(x => x !== v)), j), syl3(pick('ㄱㄴㄷㅁㅂ'.split('').filter(x => x !== c)), v, j)];
+  return { text: `${c} + ${v} + 받침 ${j} = ?`, big: `${c}+${v}+${j}`, sayAfter: ans, lang: 'ko', ...choices(ans, wrong), explain: `받침까지 합치면 '${ans}'` };
+}
+function wordPic() { // 글자를 읽고 그림 찾기 (유창성)
+  const w = pick(FLUENT);
+  return { text: `'${w[0]}' 그림을 찾아요`, sub: '글자를 소리 내어 읽어 봐요', ...choices(w[1], others(FLUENT, w, 5).map(x => x[1]).filter(x => x !== w[1])), bigChoices: true, sayAfter: w[0], lang: 'ko', explain: `${w[0]} ${w[1]}` };
+}
+function picWord() { // 그림 보고 바르게 쓴 낱말 (한 글자만 다른 오답)
+  const w = pick(FLUENT);
+  return { text: '그림의 이름을 바르게 쓴 것은?', big: w[1], ...choices(w[0], w[2]), sayAfter: w[0], lang: 'ko', explain: `바른 글자는 '${w[0]}'` };
 }
 function batchim() {
   const b = pick(BAT);
   return { text: '그림에 맞게 바르게 쓴 낱말은?', big: b[2], ...choices(b[0], b[1]), sayAfter: b[0], lang: 'ko', explain: `바른 글자는 '${b[0]}'` };
 }
+
+// ---------- 낱말과 문장 ----------
 function opposite() {
   const o = pick(OPP), rev = Math.random() < 0.5, q = rev ? o[1] : o[0], a = rev ? o[0] : o[1];
   const wrong = shuffle(OPP.filter(x => x !== o)).slice(0, 4).map(x => x[Math.random() < 0.5 ? 0 : 1]);
@@ -101,35 +143,106 @@ function opposite() {
 }
 function mimic() {
   const m = pick(MIM);
-  return { text: m[0], ...choices(m[1], m[2]), sayAfter: m[0].replace('___', m[1]), lang: 'ko', explain: m[0].replace('___', m[1]) };
+  return { text: m[0], sub: '빈칸에 알맞은 흉내 내는 말은?', ...choices(m[1], m[2]), sayAfter: m[0].replace('___', m[1]), lang: 'ko', explain: m[0].replace('___', m[1]) };
 }
-function spell() {
+function soundSpell(lv) { // 소리 나는 대로 vs 바르게 쓰기
+  const max = lv <= 3 ? 3 : lv === 4 ? 4 : 5;
+  const s = pick(SOUND_SPELL.filter(x => x[3] <= max && x[3] >= max - 1));
+  return Math.random() < 0.6
+    ? { text: `[${s[1]}]처럼 소리 나는 낱말을 바르게 쓴 것은?`, ...choices(s[0], s[2]), explain: `소리는 [${s[1]}], 글자는 '${s[0]}'` }
+    : { text: `'${s[0]}'은 어떻게 소리 날까요?`, ...choices(`[${s[1]}]`, [`[${s[0]}]`, ...s[2].filter(x => x !== s[1]).map(x => `[${x}]`)]), explain: `'${s[0]}'은 [${s[1]}]로 소리 나요` };
+}
+function punct() {
+  const p = pick(PUNCT);
+  const name = { '.': '마침표 (.)', '?': '물음표 (?)', '!': '느낌표 (!)', ',': '쉼표 (,)' };
+  return { text: p[0], sub: '___에 들어갈 문장 부호는?', ...choices(name[p[1]], Object.values(name)), explain: p[2] };
+}
+function spacing() { // 바르게 띄어 쓴 문장 고르기
+  const s = pick(SPACING), w = s.split(' ');
+  const wrong = new Set();
+  for (let i = 0; i < w.length - 1; i++) wrong.add([...w.slice(0, i), w[i] + w[i + 1], ...w.slice(i + 2)].join(' ')); // 붙여 씀
+  w.forEach((x, i) => { const m = x.match(/^(.+?)(에서|에게|께서|은|는|이|가|을|를|에|와|과|도|의)([.?!]?)$/); if (m && m[1].length >= 1 && !/다\.$/.test(x)) wrong.add([...w.slice(0, i), m[1] + ' ' + m[2] + m[3], ...w.slice(i + 1)].join(' ')); }); // 조사를 띄어 씀
+  const list = [...wrong].filter(x => x !== s);
+  return { text: '바르게 띄어 쓴 문장은?', ...choices(s, list), long: true, explain: `'${s}' — 낱말은 띄어 쓰고, 은·는·이·가·을·를 같은 말은 앞말에 붙여 써요` };
+}
+function feeling() {
+  const f = pick(FEELING);
+  return { text: f[0], sub: '이때 마음을 나타내는 말로 알맞은 것은?', ...choices(f[1], f[2]), explain: `${f[0]} → ${f[1]}` };
+}
+function talk() {
+  const t = pick(TALK);
+  return { text: t[0], sub: '존중하며 말하거나 행동한 것은?', ...choices(t[1], t[2]), long: true, explain: '상대의 마음을 생각하며 말하고 행동해요' };
+}
+function ctxWord(lv) { // 문장 속 낱말의 뜻
+  const c = pick(CTXWORD.filter(x => x[3] <= lv && x[3] >= lv - 3));
+  const word = c[0].match(/‹(.+?)›/)[1];
+  return { text: `밑줄 친 '${word}'의 뜻으로 알맞은 것은?`, passage: c[0], ...choices(c[1], c[2]), long: true, explain: `${word} — ${c[1]}` };
+}
+function spell(lv) {
+  if (lv >= 5 && Math.random() < 0.7) {
+    const s = pick(SPELL2.filter(x => x[4] <= lv));
+    return { text: s[0], sub: '빈칸에 바르게 쓴 말은?', ...choices(s[1], s[2]), explain: s[3] };
+  }
   const s = pick(SPELL);
   return { text: s[0], sub: '빈칸에 바르게 쓴 말은?', ...choices(s[1], s[2]), explain: s[3] };
 }
-function proverb() {
-  const p = pick(PROVERB);
+function proverb(lv) {
+  const pool = [...PROVERB.map(p => [...p, 5]), ...PROVERB2.filter(p => p[3] <= lv && !/^[가-힣]{4}$/.test(p[0]))];
+  const p = pick(pool);
   return { text: `'${p[0]}'의 뜻은?`, ...choices(p[1], p[2]), explain: `${p[0]} — ${p[1]}` };
 }
 function idiom(lv) {
-  const p = pick(IDIOM.filter(x => x[3] <= lv));
+  const pool = [...IDIOM.filter(x => x[3] <= lv), ...PROVERB2.filter(p => p[3] <= lv && p[3] >= 7)];
+  const p = pick(pool);
+  if (Math.random() < 0.35) { // 거꾸로: 뜻 → 말
+    const wrong = pool.filter(x => x !== p).map(x => x[0]);
+    return { text: `'${p[1]}'을(를) 뜻하는 말은?`, ...choices(p[0], shuffle(wrong).slice(0, 6)), explain: `${p[0]} — ${p[1]}` };
+  }
   return { text: `'${p[0]}'의 뜻은?`, ...choices(p[1], p[2]), explain: `${p[0]} — ${p[1]}` };
 }
 function honor() {
   const h = pick(HONOR);
   return { text: h[0], sub: '높임 표현으로 알맞은 말은?', ...choices(h[1], h[2]), explain: h[3] };
 }
+function factOpinion() {
+  const f = pick(FACT);
+  return { text: f[0], sub: '이 문장은 사실일까요, 의견일까요?', choices: ['사실', '의견'], answer: f[1] === '사실' ? 0 : 1,
+    explain: f[1] === '사실' ? '확인할 수 있는 내용이라 사실이에요' : '사람마다 생각이 다를 수 있어 의견이에요' };
+}
+function figure() {
+  const f = pick(FIGURE);
+  return { text: f[0], sub: '이 문장에서 무엇을 무엇에 빗대었나요?', ...choices(f[1], f[2]), long: true, explain: f[1] };
+}
+function agree() {
+  const a = pick(AGREE);
+  const glue = s => /^[면서지고기니]/.test(s) ? a[0] + s : a[0] + ' ' + s; // '-면', '-지만'은 앞말에 붙여 씀
+  return { text: '문장의 호응이 알맞은 것은?', ...choices(glue(a[1]) + '.', a[2].map(x => glue(x) + '.')), long: true, explain: a[3] };
+}
+
+// ---------- 글 읽기 (지문 + 문항) ----------
+function passage(lv) {
+  const pool = PASSAGES.filter(p => lv >= p.lv[0] && lv <= p.lv[1]);
+  const p = pick(pool.length ? pool : PASSAGES);
+  const q = pick(p.qs);
+  const out = { text: q[0], passage: p.t, ...choices(q[1], q[2]), long: true, explain: q[3] };
+  if (lv <= 4) out.speak = p.t.replace(/[‹›㉠]/g, '') + ' ' + q[0]; // 1·2학년은 지문도 읽어 줌
+  return out;
+}
+
+// 단계별 문제 묶음 — 같은 함수를 여러 번 넣어 비율을 맞춤
+const POOL = [
+  [firstSound, firstSound, vowel, readPick],
+  [firstSound, vowel, readPick, consName, wordPic],
+  [makeSyl, makeSyl, batSyl, wordPic, picWord, consName, vowel],
+  [batSyl, picWord, picWord, batchim, mimic, punct, soundSpell, soundSpell, passage, passage, wordPic],
+  [batchim, opposite, mimic, punct, soundSpell, soundSpell, spacing, feeling, passage, passage, passage, talk, ctxWord],
+  [spell, spell, soundSpell, spacing, feeling, passage, passage, passage, ctxWord, ctxWord, proverb, talk, opposite],
+  [spell, spell, proverb, passage, passage, passage, ctxWord, ctxWord, factOpinion, spacing, honor, soundSpell],
+  [idiom, idiom, spell, spell, passage, passage, passage, ctxWord, factOpinion, figure, agree, proverb],
+  [idiom, idiom, honor, spell, spell, passage, passage, passage, ctxWord, agree, figure, factOpinion],
+];
 
 export function korQuestion(lv) {
-  switch (Math.max(0, Math.min(8, lv))) {
-    case 0: return firstSound();
-    case 1: return pick([firstSound, readPick])();
-    case 2: return pick([readPick, makeSyl, makeSyl])();
-    case 3: return pick([batchim, makeSyl, mimic])();
-    case 4: return pick([opposite, mimic, batchim])();
-    case 5: return pick([spell, opposite, proverb])();
-    case 6: return pick([proverb, spell, spell])();
-    case 7: return pick([idiom, proverb, spell])(7);
-    default: return pick([idiom, honor, idiom, spell])(8);
-  }
+  lv = Math.max(0, Math.min(8, lv | 0));
+  return pick(POOL[lv])(lv);
 }

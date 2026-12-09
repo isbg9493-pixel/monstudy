@@ -2,6 +2,7 @@
 // [문제, 정답, [오답 3개], 설명(선택), 큰 그림(선택)]
 // 보기가 모두 그림 이모지면 그림 보기로 크게 보여 준다
 import { pick, choices } from './util.js';
+import { EXTRA } from './knowledge-extra.js';
 
 const BANK = {
   sci: [
@@ -218,13 +219,21 @@ const BANK = {
   ],
 };
 
+// 더하기 문항을 구간별로 이어 붙임 (같은 문제 글은 한 번만)
+for (const [subj, bands] of Object.entries(EXTRA)) {
+  bands.forEach((list, b) => {
+    const have = new Set(BANK[subj][b].map(x => x[0]));
+    for (const it of list) if (!have.has(it[0])) { BANK[subj][b].push(it); have.add(it[0]); }
+  });
+}
+
 const isPic = s => !/[가-힣A-Za-z0-9]/.test(s);
 const band = lv => (lv <= 2 ? 0 : lv <= 4 ? 1 : lv <= 6 ? 2 : 3);
 
 export function knowQuestion(subj, lv) {
   const bank = BANK[subj]; if (!bank) return null;
   let b = band(lv);
-  if (b > 0 && Math.random() < 0.2) b--; // 아래 구간 복습 20%
+  if (b > 0 && Math.random() < 0.15) b--; // 아래 구간 복습 15%
   const [q, a, wrong, explain, big] = pick(bank[b]);
   const ch = choices(a, wrong);
   const pic = ch.choices.every(isPic);

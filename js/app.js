@@ -391,7 +391,10 @@ function questionSpeech(q, lv) {
 function renderQuestion(q, ids) {
   const lv = S.stu.level;
   const big = $(ids.big);
-  big.innerHTML = q.big ? fracHTML(esc(q.big)) : '';
+  // 글 읽기 지문: 문제 위에 종이 카드로 (‹ › = 밑줄, 줄바꿈 유지)
+  big.innerHTML = q.passage ? `<div class="qz-passage">${esc(q.passage).replace(/‹(.+?)›/g, '<u>$1</u>').replace(/\n/g, '<br>')}</div>`
+    : q.big ? fracHTML(esc(q.big)) : '';
+  big.classList.toggle('has-passage', !!q.passage);
   big.classList.toggle('btn-say', !!q.say && q.big === '🔊');
   big.onclick = q.say ? () => speak(q.say, q.lang) : null;
   $(ids.text).innerHTML = fracHTML(esc(q.text));
@@ -399,7 +402,7 @@ function renderQuestion(q, ids) {
   const showVis = q.visual && (lv <= 4 || ids.forceVis);
   $(ids.vis).innerHTML = showVis ? renderVisual(q.visual) : '';
   const ch = $(ids.choices); ch.innerHTML = '';
-  ch.className = 'choices' + (q.bigChoices ? ' pics' : '') + (q.choices.some(c => c.length > 9) ? ' long' : '');
+  ch.className = 'choices' + (q.bigChoices ? ' pics' : '') + (q.long || q.choices.some(c => c.length > 9) ? ' long' : '') + (q.passage || q.choices.some(c => c.length > 16) ? ' one' : '');
   const sayEach = isYoung(lv) && !q.bigChoices && canSpeak();
   q.choices.forEach((c, i) => {
     const b = document.createElement('button');

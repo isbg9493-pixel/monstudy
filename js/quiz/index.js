@@ -1,4 +1,5 @@
 // 과목별 문제 뽑기 통합 — 최근 문제 반복 방지, 잘못 만들어진 문제 걸러내기
+// 최근에 낸 문제 열쇠를 이 기기에 기억(과목마다 최근 300개) → 다음 날 다시 들어와도 같은 문제가 바로 또 나오지 않게
 import { mathQuestion } from './math.js';
 import { engQuestion } from './english.js';
 import { korQuestion } from './korean.js';
@@ -7,20 +8,37 @@ import { pick, fixJosa } from './util.js';
 
 const GEN = { math: mathQuestion, eng: engQuestion, kor: korQuestion };
 for (const k of KNOW_SUBJECTS) GEN[k] = lv => knowQuestion(k, lv);
-const recent = [];
+
+const MEM_KEY = 'mq_recent', KEEP = 300;
+let mem = {};
+try { mem = JSON.parse(localStorage.getItem(MEM_KEY) || '{}') || {}; } catch { mem = {}; }
+let saveT = 0;
+function remember(subj, key) {
+  const list = mem[subj] || (mem[subj] = []);
+  const i = list.indexOf(key);
+  if (i >= 0) list.splice(i, 1);
+  list.push(key);
+  if (list.length > KEEP) list.splice(0, list.length - KEEP);
+  clearTimeout(saveT);
+  saveT = setTimeout(() => { try { localStorage.setItem(MEM_KEY, JSON.stringify(mem)); } catch { /* 저장 공간 없음 → 이번 접속만 기억 */ } }, 400);
+}
 
 export function makeQuestion(subj, lv) {
   if (subj === 'any') subj = pick(['math', 'math', 'eng', 'kor', ...KNOW_SUBJECTS]);
   const gen = GEN[subj] || mathQuestion;
-  let q = null;
-  for (let tries = 0; tries < 12; tries++) {
+  const seen = new Set(mem[subj] || []);
+  let q = null, best = null;
+  for (let tries = 0; tries < 30; tries++) {
     const c = gen(lv);
     if (!c || !Array.isArray(c.choices) || c.choices.length < 2 || c.answer < 0) continue;
-    const key = subj + '|' + c.text + '|' + (c.say || c.big || '') + '|' + c.choices[c.answer];
+    const key = subj + '|' + lv + '|' + c.text + '|' + (c.say || c.big || '') + '|' + (c.passage ? c.passage.slice(0, 12) : '') + '|' + c.choices[c.answer];
     q = { ...c, subj, key, text: fixJosa(c.text), speak: fixJosa(c.speak), explain: fixJosa(c.explain), choices: c.choices.map(fixJosa) };
-    if (!recent.includes(key)) break;
+    if (!seen.has(key)) { best = q; break; }
+    // 모두 본 문제라면 가장 오래전에 본 것을 고름
+    if (!best || (mem[subj] || []).indexOf(key) < (mem[subj] || []).indexOf(best.key)) best = q;
   }
+  q = best || q;
   if (!q) q = { subj, key: 'fallback', text: '1 + 1 = ?', choices: ['2', '3', '1', '4'], answer: 0, explain: '1 + 1 = 2' };
-  recent.push(q.key); if (recent.length > 30) recent.shift();
+  remember(subj, q.key);
   return q;
 }
