@@ -22,7 +22,7 @@
 html, body {
   background: linear-gradient(180deg, #8fd3f5 0%, #bfeaff 46%, #e8f8ff 70%, #b8ef9a 70.1%, #9fe07f 100%) fixed;
   color: var(--mm-ink);
-  font-family: 'Gothic A1', 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  font-family: Pretendard, 'Pretendard Variable', -apple-system, 'Apple SD Gothic Neo', sans-serif;
   font-weight: 700;
 }
 body::before {
@@ -37,7 +37,7 @@ body::before {
 /* 글꼴: 제목·버튼은 Jua */
 .bar .title, .hello, .panel h2, .result-title, .door h2, .brand h1, .track-card h3, .section h3, .today .t1, .sheet h2,
 .lvl b, .skill b, .story-card b, .key, .kp, .chip, .badge, .prompt, .sheet .flag, .stage .tag, .sign, .vsign, .learner b, .label {
-  font-family: 'Jua', 'Gothic A1', sans-serif !important; font-weight: 400 !important; letter-spacing: 0 !important;
+  font-family: 'Jua', Pretendard, sans-serif !important; font-weight: 400 !important; letter-spacing: 0 !important;
 }
 .hello { font-size: 36px; color: #fff; -webkit-text-stroke: 2px var(--mm-ink); paint-order: stroke fill; text-shadow: 0 4px 0 var(--mm-ink); }
 .brand h1 { color: #fff; -webkit-text-stroke: 3px var(--mm-ink); paint-order: stroke fill; text-shadow: 0 6px 0 var(--mm-ink); }
@@ -128,7 +128,7 @@ table.rep th { background: var(--mm-yellow); }
 #mmBuddy { position: fixed; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); z-index: 9998; display: flex; align-items: flex-end; gap: 4px; pointer-events: none; }
 #mmBuddy img { width: 68px; height: 68px; filter: drop-shadow(0 4px 0 rgba(27, 31, 59, .25)); animation: mmBob 2.4s ease-in-out infinite; }
 #mmBuddy .bubble { pointer-events: none; background: #fff; border: var(--mm-line); box-shadow: var(--mm-sh-s); border-radius: 18px; padding: 8px 12px; font-family: 'Jua', sans-serif; font-size: 18px; margin-bottom: 18px; }
-#mmBuddy .bubble small { display: block; font-family: 'Gothic A1', sans-serif; font-size: 12px; color: var(--ink2); }
+#mmBuddy .bubble small { display: block; font-family: Pretendard, sans-serif; font-size: 12px; color: var(--ink2); }
 #mmBuddy.cheer img { animation: mmJump .6s ease-out 2; }
 @keyframes mmBob { 50% { transform: translateY(-6px); } }
 @keyframes mmJump { 30% { transform: translateY(-30px) rotate(-8deg); } 60% { transform: translateY(0) rotate(4deg); } }
