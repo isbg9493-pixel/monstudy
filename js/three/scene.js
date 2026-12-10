@@ -1,10 +1,11 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210d';
-import { RARITY } from '../levels.js?v=20261210d';
-import { decorate, machineBulbs, isNight } from './decor.js?v=20261210d';
-import { createVillage } from './village.js?v=20261210d';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210e';
+import { RARITY } from '../levels.js?v=20261210e';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261210e';
+import { createVillage } from './village.js?v=20261210e';
+import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261210e';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -33,17 +34,12 @@ export async function initScene(canvas) {
   // ---------- 홈 섬 ----------
   const home = new THREE.Scene();
   home.background = null;   // 마을 그림 배경 (CSS)
-  const hemi = new THREE.HemisphereLight(0xffffff, 0x7fa0c8, 1.25); home.add(hemi);
-  const sun = new THREE.DirectionalLight(0xffffff, 1.9);
-  sun.position.set(6, 14, 8); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
-  home.add(sun);
-  // 하늘·바다·섬 꾸미기는 그림 배경이 대신한다 → 밤에도 몽몽이·기계는 밝게 (배경만 살짝 푸른 막, CSS)
-  if (isNight()) { hemi.intensity = 1.15; sun.intensity = 1.7; }
+  // 🎨 공통 룩(look.js): 그림 배경처럼 왼쪽 위에서 오는 따뜻한 햇빛 + 풀빛 아랫빛 + 푸른 테두리 빛, 금속·유리·보석은 주변을 비춤(환경맵)
+  const env = makeEnv(renderer);
+  const { hemi, sun } = lightScene(home, { night: isNight(), env });
   const updDecor = () => {};
   // 땅: 보이지 않고 그림자만 받는 판 (몽몽이·기계가 그림 속 풀밭에 서 있는 것처럼)
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(11, 48), new THREE.ShadowMaterial({ opacity: 0.22 }));
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(11, 48), new THREE.ShadowMaterial({ opacity: 0.3 }));
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; home.add(ground);
 
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -71,45 +67,59 @@ export async function initScene(canvas) {
     clouds.add(c);
   }
 
-  // ---------- 💎 보석 뽑기 기계 (2026-12-10 밤): 나무 받침 + 금테 + 커다란 수정 구슬 속 보석·구슬 ----------
+  // ---------- 💎 보석 뽑기 기계 (2026-12-10 밤 다시 만듦): 결 있는 나무 단 → 도자기 기둥 → 금 받침·발톱 → 커다란 유리 구슬 ----------
+  // 모양은 옆선(lathe)을 돌려 매끈하게, 재질은 look.js (금·나무·도자기·유리·보석이 주변을 비춤)
   const machine = new THREE.Group(); home.add(machine);
   machine.position.set(DOME.x, 0, DOME.z);
-  machine.add(part(new THREE.CylinderGeometry(1.3, 1.5, 0.3, 40), '#b07a4f', { pos: [0, 0.15, 0] }));             // 나무 받침 (두 단)
-  machine.add(part(new THREE.CylinderGeometry(1.05, 1.2, 0.26, 40), '#c99566', { pos: [0, 0.42, 0] }));
-  machine.add(part(new THREE.CylinderGeometry(0.62, 0.8, 1.15, 32), '#fff6e3', { pos: [0, 1.1, 0] }));          // 크림 기둥
-  machine.add(part(new THREE.TorusGeometry(0.66, 0.07, 10, 40), '#ffd451', { pos: [0, 1.62, 0], rot: [Math.PI / 2, 0, 0] }));
-  machine.add(part(new THREE.TorusGeometry(0.8, 0.07, 10, 40), '#ffd451', { pos: [0, 0.58, 0], rot: [Math.PI / 2, 0, 0] }));
-  machine.add(part(new THREE.CylinderGeometry(1.0, 0.7, 0.42, 40), '#ffd451', { pos: [0, 1.9, 0] }));            // 금 받침 그릇
-  for (let i = 0; i < 4; i++) {   // 구슬을 감싸 쥔 금 발톱 넷
-    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, cl = new THREE.Group();
-    cl.add(part(new THREE.CylinderGeometry(0.07, 0.11, 1.0, 10), '#ffd451', { pos: [0, 0.45, 0] }));
-    cl.add(part(new THREE.SphereGeometry(0.12, 12, 10), '#ff8aa8', { pos: [0, 0.98, 0] }));
-    cl.position.set(Math.cos(a) * 0.92, 2.0, Math.sin(a) * 0.92); cl.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-    machine.add(cl);
+  const lathe = (pts, seg = 48) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  { const sh = blobShadow(5.0, 3.9, 0.8); sh.position.set(0.35, 0.02, 0.25); machine.add(sh); }   // 접지 그림자 (오른쪽 아래로 살짝 — 빛이 왼쪽 위에서)
+  machine.add(part(lathe([[0, 0], [1.52, 0], [1.6, 0.07], [1.6, 0.2], [1.5, 0.28], [1.36, 0.3], [1.3, 0.38], [1.3, 0.5], [1.2, 0.56], [0, 0.56]]), 0, { mat: wood() }));   // 나무 단 (두 층)
+  machine.add(part(new THREE.TorusGeometry(1.33, 0.055, 12, 56), 0, { pos: [0, 0.3, 0], rot: [Math.PI / 2, 0, 0], mat: gold(), outline: false }));
+  for (let i = 0; i < 8; i++) {   // 나무 단에 박힌 작은 보석 여덟
+    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    machine.add(part(new THREE.SphereGeometry(0.085, 12, 10), 0, { pos: [Math.cos(a) * 1.6, 0.135, Math.sin(a) * 1.6], scale: [1, 1, 0.6], rot: [0, -a + Math.PI / 2, 0], mat: gemPhys(GEM_COLORS[i % GEM_COLORS.length], true), outline: false, shadow: false }));
   }
-  const glass = new THREE.Mesh(new THREE.SphereGeometry(DOME.r, 48, 32), new THREE.MeshPhongMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.26, shininess: 140, specular: 0xffffff, depthWrite: false }));
-  glass.position.set(0, DOME.y, 0); machine.add(glass);
-  // 만화 같은 유리 테두리 + 하얀 반사 — 투명한 구슬이 잘 보이게 (늘 카메라를 보는 판)
+  machine.add(part(lathe([[1.08, 0.56], [0.98, 0.62], [0.74, 0.76], [0.6, 0.98], [0.55, 1.22], [0.58, 1.46], [0.72, 1.66], [0.92, 1.78]]), 0, { mat: porcelain() }));   // 도자기 기둥 (허리가 잘록)
+  machine.add(part(new THREE.TorusGeometry(0.98, 0.06, 12, 48), 0, { pos: [0, 0.62, 0], rot: [Math.PI / 2, 0, 0], mat: gold(), outline: false }));
+  machine.add(part(new THREE.TorusGeometry(0.57, 0.05, 12, 40), 0, { pos: [0, 1.22, 0], rot: [Math.PI / 2, 0, 0], mat: gold(), outline: false }));
+  machine.add(part(lathe([[0.86, 1.76], [1.0, 1.82], [1.12, 1.98], [1.14, 2.1], [1.06, 2.16], [0.96, 2.12], [0.9, 2.0], [0.8, 1.9]]), 0, { mat: gold() }));              // 금 받침 그릇
+  for (let i = 0; i < 4; i++) {   // 구슬을 감싸 쥔 금 발톱 넷 — 구슬 겉을 따라 휘어 올라감
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4, R = DOME.r + 0.06, pts = [];
+    for (let k = 0; k <= 6; k++) { const el = -1.0 + k * 0.2, rr = Math.cos(el) * R; pts.push(new THREE.Vector3(Math.cos(a) * rr, DOME.y + Math.sin(el) * R, Math.sin(a) * rr)); }
+    machine.add(part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.075, 10), 0, { mat: gold() }));
+    const tip = pts[pts.length - 1];
+    machine.add(part(new THREE.SphereGeometry(0.13, 14, 12), 0, { pos: [tip.x, tip.y + 0.04, tip.z], mat: pearl('#ff8aa8') }));
+  }
+  // 유리 구슬: 맑은 몸통(주변 반사) + 비스듬한 가장자리가 하얗게 빛나는 겉(프레넬) + 만화풍 남색 테두리·하얀 반사
+  const glass = new THREE.Group(); glass.position.set(0, DOME.y, 0); machine.add(glass);
+  { const sg = new THREE.SphereGeometry(DOME.r, 56, 40);
+    const body = new THREE.Mesh(sg, glassBody()); body.renderOrder = 3; glass.add(body);
+    const edge = new THREE.Mesh(sg, glassEdge()); edge.scale.setScalar(1.004); edge.renderOrder = 4; glass.add(edge); }
   const rim = new THREE.Sprite(new THREE.SpriteMaterial({ map: glassRimTex(), transparent: true, depthWrite: false }));
   rim.position.set(0, DOME.y, 0); rim.scale.setScalar(DOME.r * 2.12); rim.renderOrder = 5; machine.add(rim);
-  const inner = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('#fff6c8'), transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const inner = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('#fff6c8'), transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending }));
   inner.position.set(0, DOME.y - 0.1, 0); inner.scale.setScalar(3.2); machine.add(inner);
-  const orbLight = new THREE.PointLight(0xfff0c0, 4, 7); orbLight.position.set(0, DOME.y, 0.3); machine.add(orbLight);
-  machine.add(part(new THREE.CylinderGeometry(0.38, 0.5, 0.26, 24), '#ffd451', { pos: [0, DOME.y + DOME.r - 0.06, 0] }));
-  const topStar = part(new THREE.OctahedronGeometry(0.28, 0), '#ffd451', { pos: [0, DOME.y + DOME.r + 0.36, 0], scale: [1, 1.35, 1], mat: gemMat('#ffd451') });
+  const orbLight = new THREE.PointLight(0xfff0c0, 1.6, 7); orbLight.position.set(0, DOME.y, 0.3); machine.add(orbLight);
+  machine.add(part(lathe([[0.5, DOME.y + DOME.r - 0.2], [0.46, DOME.y + DOME.r - 0.06], [0.34, DOME.y + DOME.r + 0.04], [0.16, DOME.y + DOME.r + 0.1], [0.1, DOME.y + DOME.r + 0.2], [0, DOME.y + DOME.r + 0.22]], 32), 0, { mat: gold() }));   // 금 뚜껑
+  const topStar = part(new THREE.OctahedronGeometry(0.3, 0), 0, { pos: [0, DOME.y + DOME.r + 0.52, 0], scale: [1, 1.4, 1], mat: gemPhys('#ffd451') });
   machine.add(topStar);
-  const updBulbs = machineBulbs(machine, 2.08, 1.02);
+  { const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex('#ffe9a0'), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending })); h.scale.setScalar(1.5); topStar.add(h); }
+  const updBulbs = machineBulbs(machine, 2.13, 1.16);
+  // 이름표: 금테 두른 나무 간판
+  machine.add(part(new RoundedBoxGeometry(1.5, 0.5, 0.12, 3, 0.06), 0, { pos: [0, 1.13, 0.66], rot: [-0.08, 0, 0], mat: gold() }));
   const label = makeLabel('보석 뽑기');
-  label.position.set(0, 1.12, 0.82); label.scale.set(1.25, 0.34, 1); machine.add(label);
+  label.position.set(0, 1.13, 0.73); label.rotation.x = -0.08; label.scale.set(1.36, 0.37, 1); machine.add(label);
   // 마법진: 바닥에 빛나는 원 (뽑을 때 밝게 돌아감)
-  const circle = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: magicCircleTex(), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const circle = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), new THREE.MeshBasicMaterial({ map: magicCircleTex(), transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending }));
   circle.rotation.x = -Math.PI / 2; circle.position.set(0, 0.03, 0); machine.add(circle);
+  // ✨ 반짝이: 구슬 속·금 장식·꼭대기 별에서 가끔 번쩍
+  const updSpark = sparkles(machine, [[-0.55, DOME.y + 0.5, 0.9], [0.6, DOME.y - 0.2, 1.0], [0.1, DOME.y + 0.9, 0.8], [-0.2, DOME.y - 0.6, 1.1], [0.95, 2.1, 0.6], [-1.0, 2.05, 0.5], [0, DOME.y + DOME.r + 0.6, 0.2], [1.35, 0.35, 0.8], [-1.3, 0.3, 0.9]], { size: 0.62 });
 
   // 보석·구슬 메시: 반은 각진 보석, 반은 동그란 구슬
   const GEO = { gem: new THREE.OctahedronGeometry(CAP_R, 0), ico: new THREE.IcosahedronGeometry(CAP_R * 0.95, 0), marble: new THREE.SphereGeometry(CAP_R * 0.92, 20, 14) };
   function makeGem(color, kind) {
     kind = kind || ['gem', 'ico', 'marble'][Math.floor(Math.random() * 3)];
-    const g = part(GEO[kind], color, { mat: gemMat(color, kind === 'marble'), scale: kind === 'gem' ? [1, 1.3, 1] : [1, 1, 1] });
+    const g = part(GEO[kind], color, { mat: gemPhys(color, kind === 'marble'), outline: false, scale: kind === 'gem' ? [1, 1.3, 1] : [1, 1, 1] });
     g.userData.kind = kind;
     return g;
   }
@@ -131,9 +141,11 @@ export async function initScene(canvas) {
 
   function addCapsule(i, fromTop = false) {
     const mesh = makeGem(GEM_COLORS[i % GEM_COLORS.length]);
-    const a = i * 2.4, rr = 0.25 + (i % 3) * 0.33;
-    const p = fromTop ? { x: DOME.x + rnd(-0.3, 0.3), y: DOME.y + 0.8, z: DOME.z + rnd(-0.3, 0.3) }
-      : { x: DOME.x + Math.cos(a) * rr, y: DOME.y - 0.6 + Math.floor(i / 6) * 0.5, z: DOME.z + Math.sin(a) * rr };
+    // 물리가 없을 때(인터넷이 느려 물리 엔진을 못 받음)도 구슬 바닥에 소복이 쌓인 모양으로: 아래층 7 · 가운데 6 · 위 3
+    const L = i < 7 ? 0 : i < 13 ? 1 : 2, n = [7, 6, 3][L], k = i - [0, 7, 13][L];
+    const a = (k / n) * Math.PI * 2 + L * 0.5, rr = k === 0 && L !== 1 ? 0 : [0.62, 0.5, 0.3][L];
+    const p = fromTop ? { x: DOME.x + rnd(-0.3, 0.3), y: DOME.y + (world ? 0.8 : -0.25), z: DOME.z + rnd(-0.3, 0.3) }
+      : { x: DOME.x + Math.cos(a) * rr, y: DOME.y - DOME.r + 0.36 + L * 0.4, z: DOME.z + Math.sin(a) * rr };
     mesh.position.set(p.x, p.y, p.z);
     mesh.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
     home.add(mesh);
@@ -170,6 +182,8 @@ export async function initScene(canvas) {
 
   // ---------- 섬에 사는 몽몽이 ----------
   const residents = [];
+  // 뽑기·진화 연출 동안은 숨긴다 — 카메라 앞을 지나가며 보석을 가렸음
+  const showResidents = v => { for (const r of residents) r.g.visible = v; };
   function setResidents(list) {
     for (const r of residents) { home.remove(r.g); disposeGroup(r.g); }
     residents.length = 0;
@@ -226,10 +240,7 @@ export async function initScene(canvas) {
   // ---------- 대결 무대 ----------
   const arena = new THREE.Scene();
   arena.background = null;   // 하늘 경기장 그림 배경 (CSS)
-  arena.add(new THREE.HemisphereLight(0xc8d6ff, 0x403070, 1.3));
-  const spot = new THREE.DirectionalLight(0xffffff, 2); spot.position.set(3, 10, 6); spot.castShadow = true;
-  spot.shadow.mapSize.set(1024, 1024); Object.assign(spot.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8 });
-  arena.add(spot);
+  lightScene(arena, { night: isNight(), shadow: 8, env });
   // 경기장 바닥은 그림 — 그림자만 받는 판 + 두 자리 표시(빛 원)
   const aGround = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.25 }));
   aGround.rotation.x = -Math.PI / 2; aGround.receiveShadow = true; arena.add(aGround);
@@ -275,7 +286,7 @@ export async function initScene(canvas) {
     const geo = new THREE.BufferGeometry(), p = new Float32Array(n * 3), v = [];
     for (let i = 0; i < n; i++) { p.set([pos.x, pos.y, pos.z], i * 3); v.push(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).normalize().multiplyScalar(rnd(0.5, 1) * speed)); }
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 0.22, transparent: true }));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({ color, size: 0.42, map: sparkTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));   // 네모 점 대신 반짝이 별
     scene.add(pts); bursts.push({ pts, v, life: 1, scene });
   }
   function updateBursts(dt) {
@@ -297,7 +308,7 @@ export async function initScene(canvas) {
   // 💎 뽑기: 마법진이 빛나고 → 구슬 속 보석이 빙글빙글 → 보석 하나가 위로 솟아 → 앞에 둥실 내려와 반짝 → 톡! 누르면 깨지며 몽몽이
   function gachaPull(mon, rarity) {
     return new Promise(resolve => {
-      mode = 'gacha';
+      mode = 'gacha'; showResidents(false);
       flyCam(new THREE.Vector3(0, 3.9, 11.2), new THREE.Vector3(0, 2.6, 0), 0.9);
       const col = GEM_BY_R[rarity] || '#ffffff';
       const tl = gsap.timeline({ delay: 0.5 });
@@ -305,7 +316,7 @@ export async function initScene(canvas) {
       tl.to(circle.material, { opacity: 1, duration: 0.5 }, 0)
         .to(circle.rotation, { z: '+=' + Math.PI * 2, duration: 2.2, ease: 'power1.inOut' }, 0)
         .to(inner.material, { opacity: 1, duration: 0.6 }, 0)
-        .to(orbLight, { intensity: 14, duration: 1.4 }, 0)
+        .to(orbLight, { intensity: 3.6, duration: 1.4 }, 0)
         .add(() => orbLight.color.set(col), 1.0)
         .to(glass.scale, { x: 1.04, y: 1.04, z: 1.04, duration: 0.16, yoyo: true, repeat: 7 }, 0.3);
       let n = 0;
@@ -317,8 +328,11 @@ export async function initScene(canvas) {
         gem.position.set(DOME.x, DOME.y + 0.6, DOME.z); gem.scale.setScalar(0.9);
         const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: radialTex(col), transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending }));
         halo.scale.setScalar(2.2); gem.add(halo);
+        // 3★ 이상은 보석 뒤로 빛살이 퍼짐 (성급이 높을수록 크게)
+        let rays = null;
+        if (rarity >= 3) { rays = new THREE.Sprite(new THREE.SpriteMaterial({ map: raysTex(), color: col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending })); rays.scale.setScalar(1.5 + rarity * 0.28); rays.position.z = -0.2; gem.add(rays); gsap.to(rays.material, { opacity: 0.3 + rarity * 0.05, duration: 1.2, delay: 1.2 }); }
         home.add(gem);
-        gachaState = { cap: gem, halo, mon, rarity, resolve, opened: false, spin: 3 };
+        gachaState = { cap: gem, halo, rays, mon, rarity, resolve, opened: false, spin: 3 };
         burst(home, new THREE.Vector3(DOME.x, DOME.y + DOME.r + 0.4, DOME.z), col, 50, 3.5);
         gachaRun.tl2 = gsap.timeline()
           .to(gem.position, { y: DOME.y + DOME.r + 1.1, duration: 0.6, ease: 'power2.out' })
@@ -345,7 +359,7 @@ export async function initScene(canvas) {
     r.tl?.kill(); r.tl2?.kill(); clearInterval(r.iv); st?.wobble?.kill();
     if (st?.cap?.parent) home.remove(st.cap); else removeOneCapsule();
     gachaState = { skipped: true };
-    circle.material.opacity = 0.35; inner.material.opacity = 0.55; orbLight.intensity = 4; orbLight.color.set(0xfff0c0); glass.scale.setScalar(1);
+    circle.material.opacity = 0.35; inner.material.opacity = 0.3; orbLight.intensity = 1.6; orbLight.color.set(0xfff0c0); glass.scale.setScalar(1);
     r.resolve();
     return true;
   }
@@ -363,6 +377,8 @@ export async function initScene(canvas) {
         if (rarity >= 5) burst(home, cap.position.clone(), '#ffe680', 70, 6.5);
         flash.color.set(col); flash.position.copy(cap.position).add(new THREE.Vector3(0, 0.3, 0.6));
         gsap.fromTo(flash, { intensity: 30 }, { intensity: 0, duration: 1.0 });
+        shock(cap.position, col, rarity >= 4 ? 7 : 5);
+        if (rarity >= 5) setTimeout(() => shock(cap.position, '#ffffff', 9), 140);
       })
       .to(cap.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.18 })
       .add(() => {
@@ -371,26 +387,33 @@ export async function initScene(canvas) {
         home.add(g); s.monG = g;
         gsap.to(g.scale, { x: 0.75, y: 0.75, z: 0.75, duration: 0.8, ease: 'elastic.out(1, 0.5)' });
         idleAct(g, 'jump');
-        gsap.to(circle.material, { opacity: 0.35, duration: 1.2 }); gsap.to(inner.material, { opacity: 0.55, duration: 1.2 });
-        gsap.to(orbLight, { intensity: 4, duration: 1.2, onComplete: () => orbLight.color.set(0xfff0c0) });
+        gsap.to(circle.material, { opacity: 0.35, duration: 1.2 }); gsap.to(inner.material, { opacity: 0.3, duration: 1.2 });
+        gsap.to(orbLight, { intensity: 1.6, duration: 1.2, onComplete: () => orbLight.color.set(0xfff0c0) });
         setTimeout(() => s.resolve(), 1300);
       });
   }
   const flash = new THREE.PointLight(0xffffff, 0, 12); home.add(flash);
+  // 퍼져 나가는 빛 고리 (보석이 깨질 때)
+  function shock(pos, color, size = 5) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex(), color, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
+    m.position.copy(pos); m.scale.setScalar(0.4); home.add(m);
+    gsap.to(m.scale, { x: size, y: size, z: size, duration: 0.7, ease: 'power2.out' });
+    gsap.to(m.material, { opacity: 0, duration: 0.7, ease: 'power1.in', onComplete: () => { home.remove(m); m.material.dispose(); } });
+  }
   function gachaEnd() {
     const s = gachaState; gachaState = null;
     if (s?.monG) { const g = s.monG; gsap.to(g.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, onComplete: () => { home.remove(g); disposeGroup(g); } }); }
     if (s?.cap?.parent) home.remove(s.cap);
     addCapsule(Math.floor(Math.random() * 8), true);
     flyCam(camHome.pos, camHome.look, 0.9);
-    mode = 'home';
+    mode = 'home'; showResidents(true);
   }
 
   // ---------- 진화 연출 ----------
   let evoState = null;
   function evolve(fromM, toM) {
     return new Promise(res => {
-      mode = 'evolve';
+      mode = 'evolve'; showResidents(false);
       flyCam(new THREE.Vector3(0, 2.9, 8.2), new THREE.Vector3(0, 1.3, 1.2), 0.8);
       const g = buildMonster(fromM), g2 = buildMonster(toM);
       for (const x of [g, g2]) { x.position.set(0, 0.1, 2.1); x.scale.setScalar(0.01); home.add(x); }
@@ -418,7 +441,7 @@ export async function initScene(canvas) {
     const s = evoState; evoState = null;
     if (s) for (const x of [s.g, s.g2]) gsap.to(x.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, onComplete: () => { home.remove(x); disposeGroup(x); } });
     flyCam(camHome.pos, camHome.look, 0.9);
-    mode = 'home';
+    mode = 'home'; showResidents(true);
   }
 
   // ---------- 몽몽 마을 ----------
@@ -485,10 +508,11 @@ export async function initScene(canvas) {
       }
     }
     topStar.rotation.y += dt * 1.5;
-    topStar.position.y = DOME.y + DOME.r + 0.36 + Math.sin(clock.elapsedTime * 2) * 0.06;
+    topStar.position.y = DOME.y + DOME.r + 0.52 + Math.sin(clock.elapsedTime * 2) * 0.06;
+    updSpark(clock.elapsedTime);
     circle.rotation.z += dt * 0.15;
     inner.material.rotation += dt * 0.3;
-    if (gachaState?.cap?.parent && gachaState.halo) { gachaState.cap.rotation.y += dt * gachaState.spin; gachaState.halo.material.opacity = 0.7 + Math.sin(clock.elapsedTime * 5) * 0.25; }
+    if (gachaState?.cap?.parent && gachaState.halo) { gachaState.cap.rotation.y += dt * gachaState.spin; gachaState.halo.material.opacity = 0.7 + Math.sin(clock.elapsedTime * 5) * 0.25; if (gachaState.rays) gachaState.rays.material.rotation -= dt * 0.5; }
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 35) c.position.x = -35; }
     updDecor(dt, clock.elapsedTime); updBulbs(dt, clock.elapsedTime);
     if (evoState?.g) animateMonster(evoState.g, dt); if (evoState?.g2) animateMonster(evoState.g2, dt);
@@ -525,16 +549,6 @@ function makeLabel(txt) {
   return new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t }));
 }
 
-// 보석 재료: 반짝이는 퐁(각진 면) — 환경맵 없이도 하이라이트가 잘 보이게, 살짝 스스로 빛남
-const gemCache = new Map();
-function gemMat(color, round = false) {
-  const k = color + round;
-  if (!gemCache.has(k)) {
-    const c = new THREE.Color(color);
-    gemCache.set(k, new THREE.MeshPhongMaterial({ color: c, emissive: c.clone().multiplyScalar(round ? 0.22 : 0.3), specular: 0xffffff, shininess: round ? 140 : 90, flatShading: !round }));
-  }
-  return gemCache.get(k);
-}
 // 둥근 빛 그림
 const radCache2 = new Map();
 function radialTex(color) {

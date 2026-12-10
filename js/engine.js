@@ -1,6 +1,6 @@
 // wonri-engine(수학·문해 엔진)과 MKL 허브 연결 도구를 불러오는 입구
 // 엔진은 다른 저장소(같은 GitHub Pages 출처)에 있다 → 주소 후보를 차례로 시도한다
-import { ENGINE_URLS } from './config.js?v=20261210d';
+import { ENGINE_URLS } from './config.js?v=20261210e';
 
 let base = null, engineP = null, bankP = null;
 
