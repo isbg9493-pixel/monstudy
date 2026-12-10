@@ -1,6 +1,6 @@
 // 온라인 대결 방 — Firebase Realtime Database
-import { getFb, isOnline } from './store.js?v=20261211a';
-import { RULES } from './levels.js?v=20261211a';
+import { getFb, isOnline } from './store.js?v=20261211b';
+import { RULES } from './levels.js?v=20261211b';
 
 const ref = p => getFb().api.ref(getFb().db, p);
 const api = () => getFb().api;

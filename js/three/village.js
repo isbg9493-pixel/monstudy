@@ -1,10 +1,10 @@
 // 몽몽 마을 3D — 땅 12칸, 집 5종(벽·지붕 색), 꾸미기 물건 20종, 끌어서 둘러보기·핀치 확대
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { part, buildMonster, stepWalker, disposeGroup } from './monster.js?v=20261211a';
-import { VILLAGE, isHouseCell } from '../levels.js?v=20261211a';
-import { lightScene, blobShadow } from './look.js?v=20261211a';
-import { isNight } from './decor.js?v=20261211a';
+import { part, buildMonster, stepWalker, disposeGroup } from './monster.js?v=20261211b';
+import { VILLAGE, isHouseCell } from '../levels.js?v=20261211b';
+import { lightScene, blobShadow } from './look.js?v=20261211b';
+import { isNight } from './decor.js?v=20261211b';
 
 const gsap = window.gsap;
 const CELL = 1.5, PS = VILLAGE.CELLS * CELL, GAP = 2.2;

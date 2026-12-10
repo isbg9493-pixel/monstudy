@@ -530,12 +530,13 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   .quest { top: var(--hud-b, calc(50px + var(--safe-t))); } .quest-btn { font-size: 15px; padding: 4px 11px; }
   /* 📱 위 정보 줄(이름·별사탕·별가루·MKL)이 폰 폭에 안 들어가면 이름이 세로로 쪼개지고 '오늘 할 일'과 겹쳤다(2026-12-11)
      → 글자는 줄바꿈 금지, 긴 이름은 …, 자원 알약은 오른쪽에서 다음 줄로 넘어감. 할 일 단추 자리는 app.js 가 줄 높이에 맞춘다(--hud-b) */
-  .hud { gap: 6px; align-items: flex-start; }
+  .hud { gap: 5px; align-items: flex-start; left: 8px; right: 8px; }
   .hud-me { flex: 0 1 auto; min-width: 0; white-space: nowrap; gap: 5px; }
   .hud-me span { overflow: hidden; text-overflow: ellipsis; max-width: 5.2em; }
   .hud-me b { flex: none; font-size: 13px; padding: 1px 6px; }
   .hud-res { flex: 1 1 0; min-width: 0; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
-  .pill { white-space: nowrap; font-size: 15px; padding: 4px 8px; gap: 3px; }
+  .pill { white-space: nowrap; font-size: 15px; padding: 4px 7px; gap: 2px; }
+  .hud-me { padding: 4px 8px; }
   .gm-cards { grid-template-columns: repeat(3, 1fr); } .big-pick { min-width: 0; width: 100%; font-size: 19px; }
   .qz-type .numpad button { height: 50px; } .type-box { font-size: 32px; min-height: 54px; }
 }

@@ -2,8 +2,8 @@
 // play(kind, area, ctx, hud) → Promise<결과>. ctx: { mons:[몽몽이], thumb(m), sfx(name), young }
 //   hud: { time(글), score(숫자) } — 계단은 남은 힘(%), 합치기는 가장 큰 몽몽이 단계를 time 칸에 보여 준다
 // 모든 놀이는 시작 전에 3·2·1 세기, 점수가 오를 때 '+n' 글자와 반짝이 효과
-import { RULES } from './levels.js?v=20261211a';
-import { MON } from './mons.js?v=20261211a';
+import { RULES } from './levels.js?v=20261211b';
+import { MON } from './mons.js?v=20261211b';
 
 export const GAMES = [
   { key: 'stairs', name: '하늘 계단', icon: '🪜', desc: '다음 계단이 있는 쪽(왼쪽·오른쪽)을 눌러 끝없이 올라가요! 힘 막대가 다 닳기 전에 빨리빨리', time: '∞', isNew: true },
