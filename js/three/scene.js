@@ -1,11 +1,11 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210f';
-import { RARITY } from '../levels.js?v=20261210f';
-import { decorate, machineBulbs, isNight } from './decor.js?v=20261210f';
-import { createVillage } from './village.js?v=20261210f';
-import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, blobTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261210f';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210g';
+import { RARITY } from '../levels.js?v=20261210g';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261210g';
+import { createVillage } from './village.js?v=20261210g';
+import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261210g';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -451,28 +451,47 @@ export async function initScene(canvas) {
 
   // ---------- 진화 연출 ----------
   let evoState = null;
+  // 🌟 진화: 마법진이 깔리고 빛 기둥이 솟음 → 반짝이가 빙글빙글 모여들며 옛 모습·새 모습이 번갈아 → 하얗게 번쩍 → 빛살을 등지고 새 모습
   function evolve(fromM, toM) {
     return new Promise(res => {
       mode = 'evolve'; showResidents(false);
       flyCam(new THREE.Vector3(0, 2.9, 8.2), new THREE.Vector3(0, 1.3, 1.2), 0.8);
+      const P = new THREE.Vector3(0, 0.1, 2.1);
       const g = buildMonster(fromM), g2 = buildMonster(toM);
-      for (const x of [g, g2]) { x.position.set(0, 0.1, 2.1); x.scale.setScalar(0.01); home.add(x); }
+      for (const x of [g, g2]) { x.position.copy(P); x.scale.setScalar(0.01); home.add(x); }
       g2.visible = false;
-      evoState = { g, g2 };
       const col = RARITY[toM.r]?.color || '#ffffff';
+      // 무대 장치: 발밑 마법진 · 빛 기둥 · 뒤 빛살 · 모여드는 반짝이
+      const fxG = new THREE.Group(); fxG.position.copy(P); home.add(fxG);
+      const add = (map, opt = {}) => new THREE.SpriteMaterial({ map, color: opt.color || col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      const ringM = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 3.1), new THREE.MeshBasicMaterial({ map: magicCircleTex(), color: col, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+      ringM.rotation.x = -Math.PI / 2; ringM.position.y = -0.06; fxG.add(ringM);
+      const pillar = new THREE.Sprite(add(pillarTex())); pillar.center.set(0.5, 0); pillar.scale.set(2.4, 0.2, 1); pillar.position.y = -0.05; fxG.add(pillar);
+      const rays = new THREE.Sprite(add(raysTex())); rays.scale.setScalar(4.4); rays.position.set(0, 1.25, -0.5); fxG.add(rays);
+      const orbs = []; for (let i = 0; i < 14; i++) { const o = new THREE.Sprite(add(sparkTex(), { color: i % 3 ? col : '#ffffff' })); o.userData = { a: (i / 14) * Math.PI * 2, r: 2.4, y: 0.2 + (i % 5) * 0.45, sp: 2.2 + (i % 3) * 0.5 }; o.scale.setScalar(0.4); fxG.add(o); orbs.push(o); }
+      evoState = { g, g2, fxG, orbs, rays, ringM, k: 0 };
       const tl = gsap.timeline({ delay: 0.6 });
       tl.to(g.scale, { x: 0.7, y: 0.7, z: 0.7, duration: 0.5, ease: 'back.out(2)' })
-        .to(g.rotation, { y: Math.PI * 6, duration: 2.6, ease: 'power2.in' }, '+=0.3');
+        .to(ringM.material, { opacity: 0.8, duration: 0.5 }, '<')
+        .to(pillar.material, { opacity: 0.75, duration: 0.6 }, '+=0.1')
+        .to(pillar.scale, { y: 7, duration: 0.7, ease: 'power2.out' }, '<')
+        .add(() => orbs.forEach((o, i) => gsap.to(o.material, { opacity: 0.95, duration: 0.3, delay: i * 0.03 })), '<')
+        .to(evoState, { k: 1, duration: 2.5, ease: 'power2.in' }, '<')                       // 반짝이가 점점 빨리, 점점 안쪽으로
+        .to(g.rotation, { y: Math.PI * 6, duration: 2.6, ease: 'power2.in' }, '<');
       // 옛 모습과 새 모습이 점점 빠르게 번갈아 보이기
       let t = 1.4, gap = 0.32;
       while (gap > 0.04) { tl.call(() => { g.visible = !g.visible; g2.visible = !g2.visible; g2.rotation.y = g.rotation.y; g2.scale.copy(g.scale); }, null, t); t += gap; gap *= 0.82; }
       tl.call(() => {
         g.visible = false; g2.visible = true; g2.rotation.y = 0;
-        burst(home, new THREE.Vector3(0, 1.2, 2.1), col, 90, 6);
-        burst(home, new THREE.Vector3(0, 1.2, 2.1), '#ffffff', 60, 4);
-        flash.position.set(0, 1.4, 2.8); gsap.fromTo(flash, { intensity: 35 }, { intensity: 0, duration: 1.2 });
+        const C = new THREE.Vector3(P.x, 1.3, P.z);
+        burst(home, C, col, 90, 6); burst(home, C, '#ffffff', 60, 4);
+        shock(C, col, 6); setTimeout(() => shock(C, '#ffffff', 8.5), 130);
+        flash.color.set(0xffffff); flash.position.set(0, 1.4, 2.8); gsap.fromTo(flash, { intensity: 35 }, { intensity: 0, duration: 1.2 });
+        for (const o of orbs) gsap.to(o.material, { opacity: 0, duration: 0.25 });
+        gsap.to(pillar.material, { opacity: 0, duration: 0.7 }); gsap.to(pillar.scale, { x: 5, duration: 0.7 });
+        gsap.to(rays.material, { opacity: 0.42, duration: 0.5 });
         gsap.fromTo(g2.scale, { x: 0.5, y: 0.5, z: 0.5 }, { x: 0.78, y: 0.78, z: 0.78, duration: 0.9, ease: 'elastic.out(1, 0.45)' });
-        g2.scale.setScalar(0.78);
+        idleAct(g2, 'jump');
         setTimeout(res, 1300);
       }, null, t + 0.1);
     });
@@ -480,6 +499,7 @@ export async function initScene(canvas) {
   function evolveEnd() {
     const s = evoState; evoState = null;
     if (s) for (const x of [s.g, s.g2]) gsap.to(x.scale, { x: 0.01, y: 0.01, z: 0.01, duration: 0.3, onComplete: () => { home.remove(x); disposeGroup(x); } });
+    if (s?.fxG) { home.remove(s.fxG); s.fxG.traverse(o => o.material?.dispose?.()); }
     flyCam(camHome.pos, camHome.look, 0.9);
     mode = 'home'; showResidents(true);
   }
@@ -565,6 +585,9 @@ export async function initScene(canvas) {
     for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 35) c.position.x = -35; }
     updDecor(dt, clock.elapsedTime); updBulbs(dt, clock.elapsedTime);
     if (evoState?.g) animateMonster(evoState.g, dt); if (evoState?.g2) animateMonster(evoState.g2, dt);
+    if (evoState?.orbs) { const E = evoState, T = clock.elapsedTime;
+      for (const o of E.orbs) { const u = o.userData; u.a += dt * u.sp * (1 + E.k * 4); const r = u.r * (1 - E.k * 0.8); o.position.set(Math.cos(u.a) * r, u.y + E.k * (1.2 - u.y) * 0.8, Math.sin(u.a) * r); o.material.rotation = T * 2; }
+      E.rays.material.rotation += dt * 0.4; E.ringM.rotation.z += dt * (0.6 + E.k * 3); }
     updateResidents(dt);
     if (gachaState?.monG) animateMonster(gachaState.monG, dt);
     updateBursts(dt);

@@ -343,13 +343,23 @@ body[data-theme="young"] .qz-passage { font-size: 22px; }
 .mem-in { position: relative; width: 100%; height: 100%; transition: transform .35s; transform-style: preserve-3d; }
 .mem-card.flip .mem-in { transform: rotateY(180deg); }
 .mem-back, .mem-front { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; border: var(--line); border-radius: 16px; display: grid; place-items: center; }
-.mem-back { background: repeating-linear-gradient(45deg, var(--pink), var(--pink) 10px, #ff9fb8 10px, #ff9fb8 20px); font-family: 'Jua'; font-size: 40px; color: #fff; -webkit-text-stroke: 2px var(--ink); }
-.mem-front { background: #fff; transform: rotateY(180deg); }
+.mem-back, .mem-front { box-shadow: 0 5px 0 rgba(27, 31, 59, .3); }
+/* 카드 뒷면: 남색 바탕 + 금테 + 별 무늬 (예전: 분홍 줄무늬) */
+.mem-back { background: radial-gradient(circle at 20% 22%, rgba(255,255,255,.5) 0 2px, transparent 3px) 0 0 / 34px 34px, radial-gradient(circle at 70% 68%, rgba(255,212,81,.7) 0 2px, transparent 3px) 0 0 / 34px 34px, radial-gradient(circle at 50% 40%, #6577e6, #343a8c 78%);
+  box-shadow: inset 0 0 0 5px #ffd451, inset 0 0 0 8px rgba(27,31,59,.35), 0 5px 0 rgba(27, 31, 59, .3); font-family: 'Jua'; font-size: 44px; color: #ffd451; -webkit-text-stroke: 2px var(--ink); }
+.mem-front { background: #fff6e3; box-shadow: inset 0 0 0 5px #fff, 0 5px 0 rgba(27, 31, 59, .3); }
+.mem-front { transform: rotateY(180deg); }
 .mem-front img { width: 90%; height: 90%; object-fit: contain; }
 .mem-card.done .mem-front { background: #d7ffe9; }
 .whack-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px; padding: 16px; }
-.hole { position: relative; border: 0; background: radial-gradient(ellipse at 50% 82%, #5b3a1e 0 30%, transparent 31%); overflow: hidden; cursor: pointer; padding: 0; }
-.hole .pop { position: absolute; left: 50%; bottom: 8%; width: 72%; aspect-ratio: 1; transform: translate(-50%, 110%); transition: transform .12s ease-out; display: grid; place-items: center; }
+/* 놀이 배경: 그림 위에 옅은 막 (캔버스 놀이는 games.js paintBg 가 직접 그림) */
+.gp-area[data-game="memory"] { background: linear-gradient(rgba(255,240,214,.62), rgba(255,240,214,.62)), url(../assets/bg/classroom-s.webp) center / cover; }
+.gp-area[data-game="whack"] { background: linear-gradient(rgba(255,255,255,.18), rgba(190,236,150,.5) 62%, rgba(150,214,110,.92)), url(../assets/bg/village-s.webp) center 30% / cover; }
+/* 구멍: 풀 둔덕 → 흙 테 → 어두운 구멍. 몽몽이는 구멍 속에서 올라오고, 앞쪽 흙·풀 턱(::after)이 발을 가림 */
+.hole { position: relative; border: 0; overflow: hidden; cursor: pointer; padding: 0;
+  background: radial-gradient(ellipse 33% 12% at 50% 84%, #2b1a0d 0 99%, transparent 100%), radial-gradient(ellipse 39% 15.5% at 50% 85%, #7a4e28 0 99%, transparent 100%), radial-gradient(ellipse 47% 19% at 50% 87%, #86cc5c 0 99%, transparent 100%), radial-gradient(ellipse 50% 14% at 52% 93%, rgba(27,31,59,.16) 0 99%, transparent 100%); }
+.hole::after { content: ''; position: absolute; left: 11%; right: 11%; top: 84%; height: 15.5%; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(#7a4e28 0 30%, #86cc5c 30%); z-index: 2; pointer-events: none; }
+.hole .pop { position: absolute; left: 50%; bottom: 13%; z-index: 1; width: 72%; aspect-ratio: 1; transform: translate(-50%, 110%); transition: transform .12s ease-out; display: grid; place-items: center; }
 .hole .pop.up { transform: translate(-50%, 0); }
 .hole .pop img { width: 100%; height: 100%; object-fit: contain; }
 .hole .pop span { font-size: 64px; }

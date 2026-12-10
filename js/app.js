@@ -1,18 +1,18 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
-import * as store from './store.js?v=20261210f';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261210f';
-import { MONS, MON, GACHA_POOL } from './mons.js?v=20261210f';
-import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261210f';
-import { makeQuestion } from './quiz/index.js?v=20261210f';
-import { kindName } from './quiz/kinds.js?v=20261210f';
-import { renderVisual, fracHTML } from './quiz/visual.js?v=20261210f';
-import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261210f';
-import * as online from './online.js?v=20261210f';
-import * as Voice from './voice.js?v=20261210f';
-import { initWonri, openWonri } from './wonri.js?v=20261210f';
-import { loadBankClient } from './engine.js?v=20261210f';
-import { HUB_DEFAULT } from './config.js?v=20261210f';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261210f';
+import * as store from './store.js?v=20261210g';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261210g';
+import { MONS, MON, GACHA_POOL } from './mons.js?v=20261210g';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261210g';
+import { makeQuestion } from './quiz/index.js?v=20261210g';
+import { kindName } from './quiz/kinds.js?v=20261210g';
+import { renderVisual, fracHTML } from './quiz/visual.js?v=20261210g';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261210g';
+import * as online from './online.js?v=20261210g';
+import * as Voice from './voice.js?v=20261210g';
+import { initWonri, openWonri } from './wonri.js?v=20261210g';
+import { loadBankClient } from './engine.js?v=20261210g';
+import { HUB_DEFAULT } from './config.js?v=20261210g';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261210g';
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
@@ -30,7 +30,7 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261210f')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261210g')]);
     S.scene = await initScene($('world'));
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);

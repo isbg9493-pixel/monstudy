@@ -89,6 +89,17 @@ export function raysTex() {
     g.fillStyle = c; g.beginPath(); g.arc(0, 0, 120, 0, Math.PI * 2); g.fill();
   }));
 }
+let _pillar = null;
+/** 빛 기둥: 아래가 밝고 위·양옆으로 사라짐 (진화) */
+export function pillarTex() {
+  return _pillar || (_pillar = canvasTex(128, 256, (g, w, h) => {
+    const v = g.createLinearGradient(0, h, 0, 0); v.addColorStop(0, 'rgba(255,255,255,0.95)'); v.addColorStop(0.6, 'rgba(255,255,255,0.4)'); v.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = v; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = 'destination-in';
+    const x = g.createLinearGradient(0, 0, w, 0); x.addColorStop(0, 'rgba(0,0,0,0)'); x.addColorStop(0.5, 'rgba(0,0,0,1)'); x.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = x; g.fillRect(0, 0, w, h);
+  }));
+}
 let _heart = null;
 /** 하트 (몽몽이를 쓰다듬으면 떠오름) */
 export function heartTex() {

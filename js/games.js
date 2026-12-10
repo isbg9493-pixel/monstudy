@@ -2,8 +2,8 @@
 // play(kind, area, ctx, hud) → Promise<결과>. ctx: { mons:[몽몽이], thumb(m), sfx(name), young }
 //   hud: { time(글), score(숫자) } — 계단은 남은 힘(%), 합치기는 가장 큰 몽몽이 단계를 time 칸에 보여 준다
 // 모든 놀이는 시작 전에 3·2·1 세기, 점수가 오를 때 '+n' 글자와 반짝이 효과
-import { RULES } from './levels.js?v=20261210f';
-import { MON } from './mons.js?v=20261210f';
+import { RULES } from './levels.js?v=20261210g';
+import { MON } from './mons.js?v=20261210g';
 
 export const GAMES = [
   { key: 'stairs', name: '하늘 계단', icon: '🪜', desc: '다음 계단이 있는 쪽(왼쪽·오른쪽)을 눌러 끝없이 올라가요! 힘 막대가 다 닳기 전에 빨리빨리', time: '∞', isNew: true },
@@ -35,6 +35,7 @@ export function stopGame() { stopCur?.(); stopCur = null; }
 export async function play(kind, area, ctx, hud) {
   stopGame();
   area.innerHTML = '';
+  area.dataset.game = kind;   // 놀이마다 배경 그림 (css .gp-area[data-game])
   const go = await countdown(area, ctx);
   if (!go) return { score: 0, pairs: 0, aborted: true };
   if (kind === 'catch') return playCatch(area, ctx, hud);
@@ -103,6 +104,17 @@ function makeCanvas(area) {
   return s;
 }
 const loadImg = src => { const i = new Image(); if (src) i.src = src; return i; };
+// 🖼️ 배경 그림(2026-12-10 밤): 단색 그러데이션 대신 섬·교실 그림을 깔고 옅은 막을 씌워 놀이 물체가 잘 보이게. 못 불러오면 예전 그러데이션
+const BG = {};
+const bgImg = name => BG[name] || (BG[name] = loadImg(`assets/bg/${name}-s.webp`));
+/** 그림을 화면에 꽉 차게(cover) 그리고 veil 색 막을 씌움. 그림이 아직 없으면 false */
+function paintBg(g, img, W, H, veil, anchorY = 0.5) {
+  if (!(img && img.complete && img.naturalWidth)) return false;
+  const sc = Math.max(W / img.naturalWidth, H / img.naturalHeight), w = img.naturalWidth * sc, h = img.naturalHeight * sc;
+  g.drawImage(img, (W - w) / 2, (H - h) * anchorY, w, h);
+  if (veil) { g.fillStyle = veil; g.fillRect(0, 0, W, H); }
+  return true;
+}
 function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 /** 몽몽이 얼굴을 동그랗게 (테두리 색 = 속성) */
 function drawFace(g, img, x, y, r, ring = '#ffffff', rot = 0) {
@@ -201,8 +213,10 @@ function playStairs(area, ctx, hud) {
         const x = W / 2 + (st.x - camX) * SW, y = baseY - (i - cam) * SH + 20;
         if (y < -40 || y > H + 40) continue;
         const band = Math.floor(i / 50) % 4, cols = [['#ffd451', '#e0a92e'], ['#6fe0b8', '#3fb08a'], ['#ff8aa8', '#d95f80'], ['#b48cff', '#8a62d6']][band];
+        g.fillStyle = 'rgba(27,31,59,.16)'; g.beginPath(); g.ellipse(x + 5, y + SH * 0.98, SW * 0.5, SH * 0.2, 0, 0, Math.PI * 2); g.fill();   // 아래 그림자
         g.fillStyle = cols[1]; roundRect(g, x - SW / 2, y, SW, SH * 0.9, 8); g.fill();
         g.fillStyle = cols[0]; roundRect(g, x - SW / 2, y - 6, SW, SH * 0.55, 8); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.5)'; roundRect(g, x - SW / 2 + 7, y - 2, SW - 14, 5, 3); g.fill();                                 // 윗면 빛
         g.lineWidth = 3; g.strokeStyle = '#1b1f3b'; roundRect(g, x - SW / 2, y - 6, SW, SH * 0.9 + 6, 8); g.stroke();
         if (i % 10 === 0 && i > 0) { g.fillStyle = '#1b1f3b'; g.font = '16px Jua, sans-serif'; g.textAlign = 'center'; g.fillText(i, x, y + SH * 0.62); }
         if (st.candy) { g.font = '30px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('🍬', x, y - 26 + Math.sin(now / 200 + i) * 4); }
@@ -210,6 +224,7 @@ function playStairs(area, ctx, hud) {
       // 몽몽이
       let py = baseY - 12 - Math.sin(hop * Math.PI) * 18, px = W / 2, rot = 0;
       if (over) { overT += dt; py += overT * overT * 900; rot = overT * 8 * face_dir; px += face_dir * overT * 60; if (overT > 1.1) finish(); }
+      if (!over) { g.fillStyle = 'rgba(27,31,59,.22)'; g.beginPath(); g.ellipse(px, baseY + 14, SW * 0.34 * (1 - Math.sin(hop * Math.PI) * 0.3), 6, 0, 0, Math.PI * 2); g.fill(); }   // 발밑 그림자 (뛰면 작아짐)
       g.save(); g.translate(px, py); g.scale(face_dir, 1); drawFace(g, face, 0, 0, Math.max(26, SW * 0.48), ring, rot); g.restore();
       // 힘 막대
       const bw = Math.min(320, W * 0.6), bx = (W - bw) / 2, by = 14;
@@ -229,7 +244,9 @@ function playStairs(area, ctx, hud) {
 // ---------------- 🫧 몽몽 합치기 ----------------
 // 몽몽이 공을 위에서 떨어뜨린다. 같은 단계 둘이 닿으면 합쳐져 한 단계 큰 몽몽이가 된다(마지막 단계 둘은 펑! 큰 점수).
 // 공이 상자 위 선 위에 2초 넘게 머물면 끝. 간단한 원 물리(중력·벽·서로 밀기)를 직접 계산한다.
-const LADDER = ['w2', 'l2', 'f1', 's2', 'l7', 'w1', 'f7', 's6', 'f5_2', 'w6_3', 'x1'];  // 11단계 (작은 것 → 큰 것) — 종류가 겹치지 않게
+// 11단계 (작은 동물 → 큰 동물): 쥐 → 다람쥐 → 토끼 → 고양이 → 여우 → 펭귄 → 곰 → 호랑이 → 코뿔소 → 코끼리 → 고래
+// 2026-12-10: 그림판을 바꾼 뒤에도 옛 카드 번호(w2·l2…)가 남아 있어 공이 모두 빈 동그라미로 나왔다 → 지금 번호로. check-core 가 번호가 있는지 본다
+export const LADDER = ['elec0', 'star6', 'leaf1', 'wind2', 'fire0', 'water8', 'sweet1', 'fire8', 'earth4', 'earth5', 'water6'];
 const TIER_RING = ['#ff8aa8', '#ffb37a', '#ffd451', '#b6f05a', '#6fe0b8', '#5ec4ff', '#7f8cff', '#b48cff', '#ff6be0', '#ff4f4f', '#ffd23f'];   // 단계마다 다른 테두리 색
 const RADIUS = [0.5, 0.62, 0.78, 0.92, 1.1, 1.3, 1.5, 1.72, 1.98, 2.25, 2.6];
 const POINTS = [0, 1, 3, 6, 10, 15, 21, 28, 36, 45, 55];
@@ -322,9 +339,12 @@ function playMerge(area, ctx, hud) {
       } else { overT += dt; if (overT > 1.4) finish(); }
       hud.time('Lv ' + (top + 1));
       // 배경
-      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffe9c7'); gr.addColorStop(1, '#ffd0a8'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
-      // 상자
-      g.fillStyle = 'rgba(255,255,255,.55)'; roundRect(g, B.bx, B.by, B.bw, B.bh, 18); g.fill();
+      if (!paintBg(g, bgImg('classroom'), W, H, 'rgba(255,238,212,.58)')) { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#ffe9c7'); gr.addColorStop(1, '#ffd0a8'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
+      // 유리 상자: 나무 받침 + 맑은 유리(왼쪽에 하얀 빛 줄)
+      g.fillStyle = 'rgba(27,31,59,.18)'; g.beginPath(); g.ellipse(B.bx + B.bw / 2 + 6, B.by + B.bh + 10, B.bw * 0.56, 12, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#b9824f'; roundRect(g, B.bx - 12, B.by + B.bh - 4, B.bw + 24, 16, 8); g.fill(); g.lineWidth = 3; g.strokeStyle = '#1b1f3b'; roundRect(g, B.bx - 12, B.by + B.bh - 4, B.bw + 24, 16, 8); g.stroke();
+      g.fillStyle = 'rgba(255,255,255,.72)'; roundRect(g, B.bx, B.by, B.bw, B.bh, 18); g.fill();
+      g.fillStyle = 'rgba(255,255,255,.75)'; roundRect(g, B.bx + 10, B.by + 14, 9, B.bh * 0.5, 5); g.fill(); roundRect(g, B.bx + 24, B.by + 14, 4, B.bh * 0.22, 2); g.fill();
       g.lineWidth = 4; g.strokeStyle = '#1b1f3b'; g.beginPath(); g.moveTo(B.bx, B.by); g.lineTo(B.bx, B.by + B.bh - 18); g.arcTo(B.bx, B.by + B.bh, B.bx + 18, B.by + B.bh, 18); g.lineTo(B.bx + B.bw - 18, B.by + B.bh); g.arcTo(B.bx + B.bw, B.by + B.bh, B.bx + B.bw, B.by + B.bh - 18, 18); g.lineTo(B.bx + B.bw, B.by); g.stroke();
       // 위험선
       g.save(); g.setLineDash([10, 8]); g.lineWidth = 3; g.strokeStyle = danger > 0 ? (Math.floor(now / 150) % 2 ? '#ff4f4f' : '#ffb3b3') : 'rgba(27,31,59,.35)';
@@ -386,10 +406,11 @@ function playCatch(area, ctx, hud) {
         spawn = Math.max(0.28, 0.75 - elapsed * 0.012);
       }
       // 하늘·풀밭 배경
-      const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#9fdcff'); gr.addColorStop(0.72, '#e9fbff'); gr.addColorStop(0.72, '#b8ef9a'); gr.addColorStop(1, '#8fd36a');
-      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      const painted = paintBg(g, bgImg('village'), W, H, 'rgba(255,255,255,.2)', 0.35);
+      if (painted) { const gg = g.createLinearGradient(0, H - 96, 0, H); gg.addColorStop(0, 'rgba(143,211,106,0)'); gg.addColorStop(0.35, 'rgba(150,214,110,.92)'); gg.addColorStop(1, '#7fc45a'); g.fillStyle = gg; g.fillRect(0, H - 96, W, 96); }   // 바구니가 설 풀밭 띠
+      else { const gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#9fdcff'); gr.addColorStop(0.72, '#e9fbff'); gr.addColorStop(0.72, '#b8ef9a'); gr.addColorStop(1, '#8fd36a'); g.fillStyle = gr; g.fillRect(0, 0, W, H); }
       g.fillStyle = 'rgba(255,255,255,.8)';
-      for (let i = 0; i < 4; i++) { const x = ((i * 260 + now * 0.02) % (W + 200)) - 100, y = 40 + i * 50; g.beginPath(); g.ellipse(x, y, 50, 16, 0, 0, Math.PI * 2); g.ellipse(x + 28, y - 10, 30, 16, 0, 0, Math.PI * 2); g.fill(); }
+      for (let i = 0; i < (painted ? 0 : 4); i++) { const x = ((i * 260 + now * 0.02) % (W + 200)) - 100, y = 40 + i * 50; g.beginPath(); g.ellipse(x, y, 50, 16, 0, 0, Math.PI * 2); g.ellipse(x + 28, y - 10, 30, 16, 0, 0, Math.PI * 2); g.fill(); }
       const by = H - 70;
       for (let i = items.length - 1; i >= 0; i--) {
         const it = items[i]; it.y += it.vy * dt; it.rot += dt * 2;
@@ -402,11 +423,12 @@ function playCatch(area, ctx, hud) {
         }
         if (it.y > H + 40) { if (it.v > 0) combo = 0; items.splice(i, 1); continue; }
         g.save(); g.translate(it.x, it.y); g.rotate(Math.sin(it.rot) * 0.3);
-        g.font = '44px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(it.e, 0, 0); g.restore();
+        g.font = '44px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.shadowColor = 'rgba(27,31,59,.35)'; g.shadowBlur = 6; g.shadowOffsetY = 3; g.fillText(it.e, 0, 0); g.restore();
       }
       shake = Math.max(0, shake - dt);
       const sx = shake ? (Math.random() - 0.5) * 12 : 0;
       // 바구니 + 몽몽이
+      g.fillStyle = 'rgba(27,31,59,.2)'; g.beginPath(); g.ellipse(basket.x + sx, by + 34, basket.w * 0.5, 9, 0, 0, Math.PI * 2); g.fill();
       g.save(); g.translate(basket.x + sx, by);
       drawFace(g, img, 0, -52, 40, EL_RING[ctx.mons[0]?.el] || '#fff');
       g.fillStyle = '#c98a4b'; g.strokeStyle = '#1b1f3b'; g.lineWidth = 3;

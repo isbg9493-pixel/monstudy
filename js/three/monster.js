@@ -8,7 +8,7 @@
 // 단계: 2단계 = 속성색 빛 + 반짝이, 3단계 = 더 큰 빛 + 왕관, 레전드 = 금빛 후광 + 반짝이 + 왕관
 // part()·toon() 은 섬·마을·꾸미기가 함께 쓰는 공용 도구라 그대로 둔다.
 import * as THREE from 'three';
-import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js?v=20261210f';
+import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js?v=20261210g';
 
 const OUT = 0x1b1f3b;
 let gradTex = null;

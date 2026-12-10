@@ -1,6 +1,6 @@
 // 목소리 — 자연 음성(Google Chirp 3 HD, Apps Script 서버) 우선, 안 되면 기기 음성
 // speak([[문장, 'ko'|'en'], …]) 은 차례로 읽고, 새로 부르면 앞의 소리는 멈춘다.
-import { TTS } from './config.js?v=20261210f';
+import { TTS } from './config.js?v=20261210g';
 
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const cfgVoice = () => { try { return localStorage.getItem('mm.voice') || TTS?.voice || 'Aoede'; } catch { return 'Aoede'; } };

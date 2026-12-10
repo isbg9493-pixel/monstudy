@@ -50,6 +50,12 @@ console.log('① 몽몽이 560장');
   ok(!dup.length, '기본 이름이 겹치지 않음', dup.join(' '));
   const badOld = Object.entries(OLD_ID).filter(([o, n]) => !MON[n] || MON[o]);
   ok(Object.keys(OLD_ID).length > 100 && !badOld.length, '옛 번호 표: 모두 지금 있는 카드로 가고, 옛 번호가 지금 번호와 안 겹침 (' + Object.keys(OLD_ID).length + '개)', badOld.slice(0, 5).join(' '));
+  { // 코드에 박아 둔 카드 번호(놀이 '몽몽 합치기' 단계·연습몽 등)가 지금 있는 카드인지 — 그림판을 바꿀 때 옛 번호가 남아 빈 그림이 나왔다
+    globalThis.document ??= { createElement: () => ({ getContext: () => null }) };
+    const { LADDER } = await import('../js/games.js');
+    const missing = LADDER.filter(id => !MON[id]);
+    ok(LADDER.length === 11 && new Set(LADDER).size === 11 && !missing.length && LADDER.every(id => existsSync(new URL('../' + MON[id].img, import.meta.url))), '몽몽 합치기 11단계 카드가 모두 있고 그림이 있음', missing.join(' '));
+  }
   ok(Object.values(WONRI.LINE_EL || {}).every(el => ELEMENTS[el]) && Object.keys(WONRI.CAP_RARITY_W).every(r => +r >= 3 && GACHA_POOL.some(m => m.r === +r)), '원리 캡슐: 노선 속성이 있고 3★ 이상만');
 }
 
