@@ -1,7 +1,7 @@
 // 저장 계층 — Firebase(온라인)와 localStorage(로컬 모드)를 같은 함수로 다룬다
-import { FIREBASE_CONFIG } from './config.js?v=20261210g';
-import { RULES, today, SUBJ_KEYS } from './levels.js?v=20261210g';
-import { MON, OLD_ID } from './mons.js?v=20261210g';
+import { FIREBASE_CONFIG } from './config.js?v=20261211a';
+import { RULES, today, SUBJ_KEYS } from './levels.js?v=20261211a';
+import { MON, OLD_ID } from './mons.js?v=20261211a';
 
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let fb = null;          // { db, auth, uid, api:{ref,get,set,update,...} }

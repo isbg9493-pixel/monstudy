@@ -1,13 +1,13 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
 // + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
-import * as store from './store.js?v=20261210g';
-import { LEVELS, SUBJECTS, today } from './levels.js?v=20261210g';
-import { MONS } from './mons.js?v=20261210g';
-import { HUB_DEFAULT } from './config.js?v=20261210g';
-import { loadEngine, loadBankClient } from './engine.js?v=20261210g';
-import { $, esc, toast } from './ui.js?v=20261210g';
-import { watchFrac } from './frac.js?v=20261210g';
-import { kindName } from './quiz/kinds.js?v=20261210g';
+import * as store from './store.js?v=20261211a';
+import { LEVELS, SUBJECTS, today } from './levels.js?v=20261211a';
+import { MONS } from './mons.js?v=20261211a';
+import { HUB_DEFAULT } from './config.js?v=20261211a';
+import { loadEngine, loadBankClient } from './engine.js?v=20261211a';
+import { $, esc, toast } from './ui.js?v=20261211a';
+import { watchFrac } from './frac.js?v=20261211a';
+import { kindName } from './quiz/kinds.js?v=20261211a';
 
 let CODE = null, DATA = {}, LINK = '';
 const st = await store.initStore();

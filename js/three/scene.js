@@ -1,11 +1,11 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210g';
-import { RARITY } from '../levels.js?v=20261210g';
-import { decorate, machineBulbs, isNight } from './decor.js?v=20261210g';
-import { createVillage } from './village.js?v=20261210g';
-import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261210g';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261211a';
+import { RARITY } from '../levels.js?v=20261211a';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261211a';
+import { createVillage } from './village.js?v=20261211a';
+import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261211a';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;

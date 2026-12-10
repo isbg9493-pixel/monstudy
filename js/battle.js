@@ -1,6 +1,6 @@
 // 카드 대결 규칙 엔진 — 화면과 분리된 순수 함수 (온라인 두 기기가 같은 결과를 계산)
-import { MON, MONS } from './mons.js?v=20261210g';
-import { ELEMENTS, RULES } from './levels.js?v=20261210g';
+import { MON, MONS } from './mons.js?v=20261211a';
+import { ELEMENTS, RULES } from './levels.js?v=20261211a';
 
 export function cardAtk(id, lv = 1) {
   const m = MON[id]; if (!m) return 0;

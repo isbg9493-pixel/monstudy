@@ -1,7 +1,7 @@
 // 섬 꾸미기 — 그라데이션 하늘, 해·달, 무지개, 먼 섬, 풍차, 등대, 열기구, 나비, 반짝이, 징검다리, 밤 모드
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { part } from './monster.js?v=20261210g';
+import { part } from './monster.js?v=20261211a';
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.floor(Math.random() * a.length)];

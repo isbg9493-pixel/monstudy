@@ -1,18 +1,18 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
-import * as store from './store.js?v=20261210g';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261210g';
-import { MONS, MON, GACHA_POOL } from './mons.js?v=20261210g';
-import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261210g';
-import { makeQuestion } from './quiz/index.js?v=20261210g';
-import { kindName } from './quiz/kinds.js?v=20261210g';
-import { renderVisual, fracHTML } from './quiz/visual.js?v=20261210g';
-import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261210g';
-import * as online from './online.js?v=20261210g';
-import * as Voice from './voice.js?v=20261210g';
-import { initWonri, openWonri } from './wonri.js?v=20261210g';
-import { loadBankClient } from './engine.js?v=20261210g';
-import { HUB_DEFAULT } from './config.js?v=20261210g';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261210g';
+import * as store from './store.js?v=20261211a';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261211a';
+import { MONS, MON, GACHA_POOL } from './mons.js?v=20261211a';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261211a';
+import { makeQuestion } from './quiz/index.js?v=20261211a';
+import { kindName } from './quiz/kinds.js?v=20261211a';
+import { renderVisual, fracHTML } from './quiz/visual.js?v=20261211a';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261211a';
+import * as online from './online.js?v=20261211a';
+import * as Voice from './voice.js?v=20261211a';
+import { initWonri, openWonri } from './wonri.js?v=20261211a';
+import { loadBankClient } from './engine.js?v=20261211a';
+import { HUB_DEFAULT } from './config.js?v=20261211a';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261211a';
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
@@ -30,7 +30,7 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261210g')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261211a')]);
     S.scene = await initScene($('world'));
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);
@@ -378,6 +378,15 @@ function refreshQuest() {
   $('questList').querySelectorAll('[data-q]').forEach(b => (b.onclick = () => { if (S.busy) return; sfx('tap'); $('questList').hidden = true; qs[+b.dataset.q].go(); }));
 }
 $('questBtn').onclick = () => { sfx('tap'); $('questList').hidden = !$('questList').hidden; };
+// 📱 '오늘 할 일' 단추는 위 정보 줄 바로 아래에: 폰에서는 정보 줄이 두 줄이 되기도 해서 고정 높이로 두면 이름과 겹쳤다
+// → 정보 줄 크기가 바뀔 때마다 그 아래 끝을 CSS 변수(--hud-b)로 알려 준다. 못 재면(숨김) 지워서 CSS 기본 자리로
+function placeQuest() {
+  const r = $('hud').getBoundingClientRect();
+  if (r.height) document.documentElement.style.setProperty('--hud-b', Math.round(r.bottom + 8) + 'px');
+  else document.documentElement.style.removeProperty('--hud-b');
+}
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(placeQuest).observe($('hud'));
+window.addEventListener('resize', placeQuest);
 // 🎮 놀이 별사탕은 오늘 공부를 한 뒤에: 문제 10개 · 배움 숲 · 원리 원정 가운데 하나
 const playOpen = () => { const d = S.stu.daily; return (d.n || 0) >= RULES.GAME_NEED || (d.learn || 0) >= 5 || (d.wonri || 0) > 0; };
 
