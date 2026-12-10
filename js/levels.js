@@ -109,7 +109,7 @@ export const ELEMENTS = {
   ghost:   { name: '유령',   icon: '👻', color: '#9aa8f0', beats: ['time', 'metal'] },
   sweet:   { name: '달콤',   icon: '🍭', color: '#ff86ad', beats: ['poison', 'sound'] },
   flower:  { name: '꽃',     icon: '🌸', color: '#f07fb0', beats: ['earth', 'sweet'] },
-  rainbow: { name: '무지개', icon: '🌈', color: '#c084fc', beats: ['dark', 'steam'] },
+  rainbow: { name: '무지개', icon: '🌈', color: '#c084fc', beats: ['star', 'steam'] },
   steam:   { name: '증기',   icon: '♨️', color: '#c0874f', beats: ['metal', 'ice'] },
 };
 /** a 속성이 b 속성에 강한가 */

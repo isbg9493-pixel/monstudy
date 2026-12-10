@@ -1,6 +1,6 @@
 // 카드 대결 규칙 엔진 — 화면과 분리된 순수 함수 (온라인 두 기기가 같은 결과를 계산)
-import { MON, MONS } from './mons.js?v=20261210b';
-import { ELEMENTS, RULES } from './levels.js?v=20261210b';
+import { MON, MONS } from './mons.js?v=20261210c';
+import { ELEMENTS, RULES } from './levels.js?v=20261210c';
 
 export function cardAtk(id, lv = 1) {
   const m = MON[id]; if (!m) return 0;
@@ -42,8 +42,12 @@ export function matchState(rounds) {
 export function aiDeck(playerDeck) {
   const target = playerDeck.reduce((s, c) => s + cardAtk(c.id, c.lv), 0);
   let best = null;
+  // 컴퓨터는 레전드(6★)를 안 씀. 내 카드 평균보다 훨씬 센 카드는 처음부터 뺀다 —
+  // 아무 카드나 뽑으면 약한 덱(처음 받은 1★ 카드들)은 400번을 뽑아도 비슷한 덱이 안 나와 30% 넘게 센 상대를 만났다(2026-12-10)
+  const all = MONS.filter(m => m.r <= 5), cap = (target / 3) * 1.15;
+  let pool = all.filter(m => m.atk <= cap);
+  if (pool.length < 9) pool = [...all].sort((x, y) => x.atk - y.atk).slice(0, 12);
   for (let t = 0; t < 400; t++) {
-    const pool = MONS.filter(m => m.r <= 5); // 컴퓨터는 레전드(6★)를 안 씀
     const ids = []; while (ids.length < 3) { const m = pool[Math.floor(Math.random() * pool.length)]; if (!ids.includes(m.id)) ids.push(m.id); }
     const deck = ids.map(id => ({ id, lv: 1 }));
     // 레벨로 미세 조정

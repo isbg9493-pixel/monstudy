@@ -1,5 +1,5 @@
 // 수학 문제 생성기 — 수는 움직이고(수직선), 곱셈은 넓이이고, 분수는 나눈 것
-import { ri, pick, choices, nearNums, gcd, lcm, simplify, frac, dec, shuffle } from './util.js?v=20261210b';
+import { ri, pick, choices, nearNums, gcd, lcm, simplify, frac, dec, shuffle } from './util.js?v=20261210c';
 
 const THINGS = ['🍎', '🐥', '⭐', '🍓', '🐟', '🎈', '🍪', '🐸', '🌸', '🚗'];
 const THING_NAME = { '🍎': '사과', '🐥': '병아리', '⭐': '별', '🍓': '딸기', '🐟': '물고기', '🎈': '풍선', '🍪': '쿠키', '🐸': '개구리', '🌸': '꽃', '🚗': '자동차' };
