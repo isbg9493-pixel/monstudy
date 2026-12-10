@@ -1,7 +1,7 @@
 // 배움 숲 ↔ 몽몽 카드섬 연결 — Apps Script(Code.gs)의 학습 기록 API를 브라우저에서 그대로 흉내 낸다
 // 기록 위치: 온라인 /classes/{반}/students/{번호}/learn, 로컬 localStorage 'mm.learn.{반}.{번호}'
-import * as store from './store.js?v=20261210e';
-import * as V from './voice.js?v=20261210e';
+import * as store from './store.js?v=20261210f';
+import * as V from './voice.js?v=20261210f';
 
 const qs = new URLSearchParams(location.search);
 const CODE = store.cleanCode(qs.get('code') || '');

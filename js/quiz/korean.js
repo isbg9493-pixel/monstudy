@@ -1,7 +1,7 @@
 // 국어 문제 — 한글 깨치기(첫소리·모음·글자 만들기·유창성)부터 소리와 글자, 문장 부호, 띄어쓰기, 마음 말,
 // 맞춤법, 속담·사자성어, 글 읽기(지문 + 사실·추론·비판 문항)까지. 새 문항 데이터는 korean-bank.js
-import { pick, shuffle, choices } from './util.js?v=20261210e';
-import { FLUENT, VOWEL_SOUND, CONS_NAME, SOUND_SPELL, PUNCT, SPACING, FEELING, TALK, CTXWORD, SPELL2, FACT, FIGURE, AGREE, PROVERB2, PASSAGES } from './korean-bank.js?v=20261210e';
+import { pick, shuffle, choices } from './util.js?v=20261210f';
+import { FLUENT, VOWEL_SOUND, CONS_NAME, SOUND_SPELL, PUNCT, SPACING, FEELING, TALK, CTXWORD, SPELL2, FACT, FIGURE, AGREE, PROVERB2, PASSAGES } from './korean-bank.js?v=20261210f';
 
 const PIC = [ // [낱말, 그림, 첫소리]
   ['고양이', '🐱', 'ㄱ'], ['기차', '🚆', 'ㄱ'], ['나비', '🦋', 'ㄴ'], ['나무', '🌳', 'ㄴ'], ['다람쥐', '🐿️', 'ㄷ'], ['달', '🌙', 'ㄷ'],

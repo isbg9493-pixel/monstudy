@@ -89,6 +89,15 @@ export function raysTex() {
     g.fillStyle = c; g.beginPath(); g.arc(0, 0, 120, 0, Math.PI * 2); g.fill();
   }));
 }
+let _heart = null;
+/** 하트 (몽몽이를 쓰다듬으면 떠오름) */
+export function heartTex() {
+  return _heart || (_heart = canvasTex(96, 96, (g) => {
+    g.translate(48, 50); g.fillStyle = '#ff6b9a'; g.strokeStyle = '#ffffff'; g.lineWidth = 6; g.lineJoin = 'round';
+    g.beginPath(); g.moveTo(0, 30); g.bezierCurveTo(-44, 0, -30, -38, 0, -14); g.bezierCurveTo(30, -38, 44, 0, 0, 30); g.closePath(); g.stroke(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.75)'; g.beginPath(); g.ellipse(-14, -12, 6, 4, -0.6, 0, Math.PI * 2); g.fill();
+  }));
+}
 let _ring = null;
 /** 퍼져 나가는 고리(보석이 깨질 때) */
 export function ringTex() {

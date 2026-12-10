@@ -1,11 +1,11 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210e';
-import { RARITY } from '../levels.js?v=20261210e';
-import { decorate, machineBulbs, isNight } from './decor.js?v=20261210e';
-import { createVillage } from './village.js?v=20261210e';
-import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261210e';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261210f';
+import { RARITY } from '../levels.js?v=20261210f';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261210f';
+import { createVillage } from './village.js?v=20261210f';
+import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, blobTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261210f';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -181,14 +181,14 @@ export async function initScene(canvas) {
   }
 
   // ---------- 섬에 사는 몽몽이 ----------
-  const residents = [];
+  const residents = [], RES_SCALE = 0.82;
   // 뽑기·진화 연출 동안은 숨긴다 — 카메라 앞을 지나가며 보석을 가렸음
   const showResidents = v => { for (const r of residents) r.g.visible = v; };
   function setResidents(list) {
     for (const r of residents) { home.remove(r.g); disposeGroup(r.g); }
     residents.length = 0;
     list.slice(0, 8).forEach(m => {
-      const g = buildMonster(m); g.scale.setScalar(0.62);
+      const g = buildMonster(m); g.scale.setScalar(RES_SCALE);   // 섬 몽몽이 크기 (0.62 → 0.82: 멀리서도 얼굴이 보이게)
       const spot = freeSpot(); g.position.set(spot.x, 0, spot.z);
       setFace(g, Math.random() - 0.5);
       home.add(g);
@@ -241,42 +241,71 @@ export async function initScene(canvas) {
   const arena = new THREE.Scene();
   arena.background = null;   // 하늘 경기장 그림 배경 (CSS)
   lightScene(arena, { night: isNight(), shadow: 8, env });
-  // 경기장 바닥은 그림 — 그림자만 받는 판 + 두 자리 표시(빛 원)
-  const aGround = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.25 }));
+  // 경기장 바닥은 그림 — 그림자만 받는 판 + 두 자리 발판(빛 고리가 천천히 돌고, 가운데가 은은히 빛남)
+  const aGround = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.3 }));
   aGround.rotation.x = -Math.PI / 2; aGround.receiveShadow = true; arena.add(aGround);
-  for (const [x, c] of [[-2.6, '#4db3ff'], [2.6, '#ff7a4d']]) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.15, 40), new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.55, depthWrite: false }));
-    ring.rotation.x = -Math.PI / 2; ring.position.set(x, 0.02, 0); arena.add(ring);
+  const FX = 2.7, FS = 1.22;   // 두 몽몽이 자리(가운데에서 떨어진 거리) · 크기
+  const pads = [];
+  for (const [x, c] of [[-FX, '#4db3ff'], [FX, '#ff7a4d']]) {
+    const flat = (tex, size, op, add = true) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, color: c, transparent: true, opacity: op, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.02, 0); arena.add(m); return m; };
+    const glow = flat(radialTex('#ffffff'), 4.6, 0.55), ring = flat(magicCircleTex(), 3.3, 0.7), edge = flat(ringTex(), 3.2, 0.85);
+    edge.position.y = 0.03; pads.push({ glow, ring, edge, dir: x < 0 ? 1 : -1 });
   }
+  const aFlash = new THREE.PointLight(0xffffff, 0, 14); aFlash.position.set(0, 2.2, 2.5); arena.add(aFlash);
+  const kick = { shake: 0, zoom: 0 };   // 부딪칠 때 화면 흔들림·당겨 보기
   let fighters = { L: null, R: null };
 
   function battleSetup(lMon, rMon) {
     for (const k of ['L', 'R']) if (fighters[k]) { arena.remove(fighters[k]); disposeGroup(fighters[k]); fighters[k] = null; }
-    if (lMon) { const g = buildMonster(lMon); g.position.set(-2.6, 0.05, 0); setFace(g, 1); arena.add(g); fighters.L = g; popIn(g); }
-    if (rMon) { const g = buildMonster(rMon); g.position.set(2.6, 0.05, 0); setFace(g, -1); arena.add(g); fighters.R = g; popIn(g); }
+    if (lMon) { const g = buildMonster(lMon); g.position.set(-FX, 0.05, 0); setFace(g, 1); arena.add(g); fighters.L = g; popIn(g, '#9fd8ff'); }
+    if (rMon) { const g = buildMonster(rMon); g.position.set(FX, 0.05, 0); setFace(g, -1); arena.add(g); fighters.R = g; popIn(g, '#ffc0a0'); }
   }
-  function popIn(g) { g.scale.setScalar(0.01); gsap.to(g.scale, { x: 1, y: 1, z: 1, duration: 0.6, ease: 'back.out(2.2)' }); }
+  // 등장: 위에서 툭 떨어져 꾹 눌렸다가 통 — 발밑에 빛 고리와 반짝이
+  function popIn(g, col) {
+    g.scale.setScalar(FS * 0.2); const x = g.position.x; g.position.y = 3.2;
+    gsap.timeline()
+      .to(g.position, { y: 0.05, duration: 0.34, ease: 'power2.in' })
+      .to(g.scale, { x: FS, y: FS, z: FS, duration: 0.3, ease: 'power1.out' }, 0)
+      .add(() => { shock(new THREE.Vector3(x, 0.5, 0.4), col, 3.6, arena); burst(arena, new THREE.Vector3(x, 0.3, 0.3), '#ffffff', 26, 3); })
+      .to(g.scale, { x: FS * 1.18, y: FS * 0.78, duration: 0.09 })
+      .to(g.scale, { x: FS, y: FS, duration: 0.5, ease: 'elastic.out(1, 0.4)' });
+  }
 
   function battleClash(result) { // 'L' | 'R' | 'D'
     return new Promise(res => {
       const L = fighters.L, R = fighters.R;
       if (!L || !R) return res();
       const tl = gsap.timeline({ onComplete: res });
+      const impact = (pos, col, big) => {   // 부딪침: 빛 고리 + 별 파편 + 번쩍 + 화면 흔들림
+        shock(pos, col, big ? 4.6 : 3.6, arena); if (big) setTimeout(() => shock(pos, '#ffffff', 6.2, arena), 110);
+        burst(arena, pos, col, 60, 6); burst(arena, pos, '#ffffff', 34, 4.5);
+        aFlash.color.set(col); aFlash.position.set(pos.x, 2.2, 2.5); gsap.fromTo(aFlash, { intensity: 26 }, { intensity: 0, duration: 0.8 });
+        gsap.fromTo(kick, { shake: big ? 0.34 : 0.2 }, { shake: 0, duration: 0.55, ease: 'power2.out' });
+      };
+      gsap.to(kick, { zoom: 1, duration: 0.3, ease: 'power2.out' });   // 살짝 당겨 보기
       if (result === 'D') {
         tl.to(L.position, { x: -0.9, duration: 0.25, ease: 'power2.in' }, 0).to(R.position, { x: 0.9, duration: 0.25, ease: 'power2.in' }, 0)
-          .add(() => burst(arena, new THREE.Vector3(0, 1.2, 0), '#ffffff'))
-          .to(L.position, { x: -2.6, duration: 0.5, ease: 'back.out(2)' }).to(R.position, { x: 2.6, duration: 0.5, ease: 'back.out(2)' }, '<');
+          .add(() => impact(new THREE.Vector3(0, 1.3, 0.3), '#ffffff', false))
+          .to(L.position, { x: -FX, duration: 0.5, ease: 'back.out(2)' }).to(R.position, { x: FX, duration: 0.5, ease: 'back.out(2)' }, '<')
+          .add(() => gsap.to(kick, { zoom: 0, duration: 0.5 }), '<');
         return;
       }
       const W = result === 'L' ? L : R, Lo = result === 'L' ? R : L, dir = result === 'L' ? 1 : -1, home0 = W.position.x;
-      tl.to(W.position, { y: 1.4, duration: 0.25, ease: 'power2.out' })
-        .to(W.position, { x: Lo.position.x - dir * 1.4, y: 0.4, duration: 0.25, ease: 'power3.in' })
-        .add(() => burst(arena, Lo.position.clone().add(new THREE.Vector3(0, 1, 0)), '#ffd451'))
-        .to(Lo.position, { x: Lo.position.x + dir * 1.2, duration: 0.3, ease: 'power2.out' }, '<')
+      const wcol = result === 'L' ? '#7fd0ff' : '#ffb07a';
+      tl.to(W.scale, { x: FS * 1.15, y: FS * 0.85, duration: 0.12 })                                   // 웅크렸다가
+        .to(W.scale, { x: FS, y: FS, duration: 0.12 })
+        .to(W.position, { y: 1.5, duration: 0.25, ease: 'power2.out' }, '<')
+        .to(W.position, { x: Lo.position.x - dir * 1.5, y: 0.4, duration: 0.2, ease: 'power3.in' })    // 내리꽂기
+        .add(() => impact(Lo.position.clone().add(new THREE.Vector3(-dir * 0.5, 1.1, 0.3)), '#ffd451', true))
+        .to(Lo.position, { x: Lo.position.x + dir * 1.3, y: 0.7, duration: 0.18, ease: 'power2.out' }, '<')
+        .to(Lo.scale, { x: FS * 0.8, y: FS * 1.15, duration: 0.1 }, '<')
         .add(() => idleAct(Lo, 'spin'), '<')
-        .to(W.position, { x: home0, y: 0.05, duration: 0.5, ease: 'power2.out' })
-        .to(Lo.position, { x: result === 'L' ? 2.6 : -2.6, duration: 0.5 }, '<')
-        .add(() => idleAct(W, 'jump'));
+        .to(Lo.position, { y: 0.05, duration: 0.22, ease: 'bounce.out' })
+        .to(Lo.scale, { x: FS, y: FS, duration: 0.3 }, '<')
+        .to(W.position, { x: home0, y: 0.05, duration: 0.5, ease: 'power2.out' }, '<')
+        .to(Lo.position, { x: result === 'L' ? FX : -FX, duration: 0.5 }, '>-0.25')
+        .add(() => { gsap.to(kick, { zoom: 0, duration: 0.6 }); idleAct(W, 'jump'); hearts(arena, W.position.clone().setY(2.2), 1.3);
+          for (const c of [wcol, '#ffd451', '#ffffff']) burst(arena, W.position.clone().add(new THREE.Vector3(0, 2.2, 0.2)), c, 22, 3.6); });
     });
   }
 
@@ -393,12 +422,23 @@ export async function initScene(canvas) {
       });
   }
   const flash = new THREE.PointLight(0xffffff, 0, 12); home.add(flash);
-  // 퍼져 나가는 빛 고리 (보석이 깨질 때)
-  function shock(pos, color, size = 5) {
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex(), color, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending }));
-    m.position.copy(pos); m.scale.setScalar(0.4); home.add(m);
+  // 퍼져 나가는 빛 고리 (보석이 깨질 때 · 대결에서 부딪칠 때)
+  function shock(pos, color, size = 5, scene = home) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringTex(), color, transparent: true, opacity: 0.8, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending }));   // depthTest 끔: 바닥 판에 잘려 네모나게 보였음
+    m.position.copy(pos); m.scale.setScalar(0.4); m.renderOrder = 7; scene.add(m);
     gsap.to(m.scale, { x: size, y: size, z: size, duration: 0.7, ease: 'power2.out' });
-    gsap.to(m.material, { opacity: 0, duration: 0.7, ease: 'power1.in', onComplete: () => { home.remove(m); m.material.dispose(); } });
+    gsap.to(m.material, { opacity: 0, duration: 0.7, ease: 'power1.in', onComplete: () => { scene.remove(m); m.material.dispose(); } });
+  }
+  // 하트 몇 개가 흔들리며 떠오름 (몽몽이를 눌렀을 때)
+  function hearts(scene, pos, k = 1) {
+    for (let i = 0; i < 4; i++) {
+      const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex(), transparent: true, depthWrite: false, depthTest: false }));
+      h.position.set(pos.x + rnd(-0.5, 0.5) * k, pos.y + rnd(0, 0.3), pos.z + 0.2); h.scale.setScalar(0.01); h.renderOrder = 9; scene.add(h);
+      const s0 = rnd(0.34, 0.52) * k, d = i * 0.09;
+      gsap.to(h.scale, { x: s0, y: s0, duration: 0.25, delay: d, ease: 'back.out(3)' });
+      gsap.to(h.position, { y: h.position.y + rnd(1.1, 1.7) * k, x: h.position.x + rnd(-0.4, 0.4), duration: 1.25, delay: d, ease: 'power1.out' });
+      gsap.to(h.material, { opacity: 0, duration: 0.45, delay: d + 0.8, onComplete: () => { scene.remove(h); h.material.dispose(); } });
+    }
   }
   function gachaEnd() {
     const s = gachaState; gachaState = null;
@@ -459,7 +499,12 @@ export async function initScene(canvas) {
     if (ray.intersectObject(machine, true).length) { onEvent?.('machine'); return; }
     for (const rs of residents) {
       if (ray.intersectObject(rs.g, true).length) {
+        // 쓰다듬기: 폴짝 뛰고(꾹 눌렸다 늘어남) 하트가 떠오르고 잠깐 멈춰 서서 이쪽을 봄
+        gsap.killTweensOf(rs.g.position); gsap.killTweensOf(rs.g.scale);
         gsap.to(rs.g.position, { y: 0.9, duration: 0.2, yoyo: true, repeat: 1, ease: 'power2.out' });
+        gsap.timeline().to(rs.g.scale, { x: RES_SCALE * 1.12, y: RES_SCALE * 0.82, duration: 0.08 }).to(rs.g.scale, { x: RES_SCALE * 0.9, y: RES_SCALE * 1.14, duration: 0.14 }).to(rs.g.scale, { x: RES_SCALE, y: RES_SCALE, duration: 0.3, ease: 'elastic.out(1, 0.4)' });
+        hearts(home, rs.g.position.clone().setY((rs.g.userData.height || 1.6) * RES_SCALE * 0.8), RES_SCALE);
+        rs.wait = Math.max(rs.wait, 1.6);
         onEvent?.('resident', rs.g.userData.mon);
         return;
       }
@@ -492,8 +537,12 @@ export async function initScene(canvas) {
     if (mode === 'battle') {
       for (const k of ['L', 'R']) if (fighters[k]) animateMonster(fighters[k], dt);
       updateBursts(dt);
-      camera.position.set(Math.sin(clock.elapsedTime * 0.2) * 1.5, 3.6, 10.5);
-      camera.lookAt(0, 1.2, 0);
+      const T = clock.elapsedTime;
+      for (const p of pads) { p.ring.rotation.z += dt * 0.5 * p.dir; p.glow.material.opacity = 0.42 + Math.sin(T * 2.2) * 0.14; const s = 1 + Math.sin(T * 2.2) * 0.04; p.edge.scale.setScalar(s); }
+      // 세로 화면(폰)은 두 몽몽이가 화면 밖으로 나가지 않게 카메라를 뒤로 뺀다 (예전에는 양 끝이 잘렸음)
+      const bz = Math.max(10.5, (FX + 1.9) / (Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect));
+      camera.position.set(Math.sin(T * 0.2) * 1.5 * (10.5 / bz) + (Math.random() - 0.5) * kick.shake, 3.6 + (bz - 10.5) * 0.22 - kick.zoom * 0.5 + (Math.random() - 0.5) * kick.shake, bz - kick.zoom * 1.5);
+      camera.lookAt(0, 1.25, 0);
       renderer.render(arena, camera);
       return;
     }

@@ -272,9 +272,11 @@ body[data-theme="young"] .qz-passage { font-size: 22px; }
 .set-row b { flex: 1; text-align: right; font-family: 'Jua'; font-weight: 400; }
 #setLogout { margin-top: 16px; width: 100%; }
 
-.toast { position: fixed; left: 50%; top: 18%; transform: translate(-50%, -20px); background: #fff; border: var(--line); border-radius: 18px; box-shadow: var(--shadow);
+.toast { position: fixed; left: 50%; top: 14px; transform: translate(-50%, -20px); background: #fff; border: var(--line); border-radius: 18px; box-shadow: var(--shadow);
   padding: 12px 20px; font-family: 'Jua'; font-size: 22px; z-index: 200; opacity: 0; pointer-events: none; transition: .25s; text-align: center; max-width: 90vw; }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+/* 안내 글은 화면 맨 위(이름·별사탕 사이)에 — 예전 자리(위에서 18%)는 뽑기 기계·문제 글을 가렸다. 폰은 위쪽 정보가 두 줄이라 그 아래 */
+@media (max-width: 760px) { .toast { top: 112px; } }
 
 /* 작은 화면 */
 @media (max-width: 560px) {

@@ -1,10 +1,10 @@
 // 🧭 원리 원정 — wonri-engine 단원을 5칸 계단(디딤 → 적용 장면 → 드릴 → 응용 → 생각 고난도)으로 푸는 화면
 // 별사탕은 이 섬(stu.daily.wonri, 하루 WONRI.DAILY), MKL 은 학급 허브(app 'wonri', 허브 상한)로 준다.
 // 날마다 다른 문제: daySeed(단원, {sid, round}) — 같은 날·같은 학생·같은 회차면 같은 문제, '새 문제로 다시'는 회차 +1
-import { LEVELS, WONRI, today } from './levels.js?v=20261210e';
-import { loadEngine } from './engine.js?v=20261210e';
-import { watchFrac } from './frac.js?v=20261210e';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, bump, josaRo } from './ui.js?v=20261210e';
+import { LEVELS, WONRI, today } from './levels.js?v=20261210f';
+import { loadEngine } from './engine.js?v=20261210f';
+import { watchFrac } from './frac.js?v=20261210f';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, bump, josaRo } from './ui.js?v=20261210f';
 
 export const STEPS = [
   { k: 'didim', n: '디딤', i: '🪜' },

@@ -1,10 +1,10 @@
 // 과목별 문제 뽑기 통합 — 최근 문제 반복 방지, 잘못 만들어진 문제 걸러내기
 // 최근에 낸 문제 열쇠를 이 기기에 기억(과목마다 최근 300개) → 다음 날 다시 들어와도 같은 문제가 바로 또 나오지 않게
-import { mathQuestion } from './math.js?v=20261210e';
-import { engQuestion } from './english.js?v=20261210e';
-import { korQuestion } from './korean.js?v=20261210e';
-import { knowQuestion, KNOW_SUBJECTS } from './knowledge.js?v=20261210e';
-import { pick, fixJosa } from './util.js?v=20261210e';
+import { mathQuestion } from './math.js?v=20261210f';
+import { engQuestion } from './english.js?v=20261210f';
+import { korQuestion } from './korean.js?v=20261210f';
+import { knowQuestion, KNOW_SUBJECTS } from './knowledge.js?v=20261210f';
+import { pick, fixJosa } from './util.js?v=20261210f';
 
 const GEN = { math: mathQuestion, eng: engQuestion, kor: korQuestion };
 for (const k of KNOW_SUBJECTS) GEN[k] = lv => knowQuestion(k, lv);
