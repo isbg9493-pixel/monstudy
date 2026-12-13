@@ -87,6 +87,12 @@
         ".write": "auth != null",
         ".validate": "$room.matches(/^[0-9]{4}$/)"
       }
+    },
+    "_rv": {
+      "$v": {
+        ".read": "$v === 'r20261213a'",
+        ".write": false
+      }
     }
   }
 }

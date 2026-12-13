@@ -1,16 +1,26 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
 // + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
-import * as store from './store.js?v=20261211b';
-import { LEVELS, SUBJECTS, today } from './levels.js?v=20261211b';
-import { MONS } from './mons.js?v=20261211b';
-import { HUB_DEFAULT } from './config.js?v=20261211b';
-import { loadEngine, loadBankClient } from './engine.js?v=20261211b';
-import { $, esc, toast } from './ui.js?v=20261211b';
-import { watchFrac } from './frac.js?v=20261211b';
-import { kindName } from './quiz/kinds.js?v=20261211b';
+import * as store from './store.js?v=20261213r';
+import { LEVELS, SUBJECTS, today } from './levels.js?v=20261213r';
+import { MONS } from './mons.js?v=20261213r';
+import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261213r';
+import { loadEngine, loadBankClient } from './engine.js?v=20261213r';
+import { $, esc, toast } from './ui.js?v=20261213r';
+import { watchFrac } from './frac.js?v=20261213r';
+import { kindName } from './quiz/kinds.js?v=20261213r';
 
 let CODE = null, DATA = {}, LINK = '';
 const st = await store.initStore();
+// 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기.
+// 규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다
+const RULES_VER = 'r20261213a';
+function rulesCard(el) {
+  const f = store.getFb();
+  if (!st.online || !f || !window.RulesCard) return;
+  window.RulesCard.mount({ ver: RULES_VER, projectId: FIREBASE_CONFIG.projectId, dbURL: FIREBASE_CONFIG.databaseURL, card: el || null,
+    get: p => f.api.get(f.api.ref(f.db, p)).then(s => s.val()) });
+}
+rulesCard(null);
 $('tMode').textContent = st.online ? '🌐 온라인 모드 — 서버에 저장된 반 기록을 봐요.' : '💾 로컬 모드 — 이 기기에서 플레이한 기록만 보여요. (로컬 반의 교사 PIN은 0000)';
 // 체크보드 교사 화면 바로가기: teacher.html?code=반코드 → 반 코드를 채우고, 이 기기가 전에 교사로 들어온 적 있으면 PIN 없이 바로 입장
 const qCode = store.cleanCode(new URLSearchParams(location.search).get('code') || '');
@@ -36,6 +46,7 @@ async function enter(code) {
   if (st.online && store.TEACHER_KEY_OK === false) {
     $('tKeyWarn').hidden = false; // 다른 열쇠가 먼저 들어가 있음 → 교사 쓰기(단계·초기화·연결·승인)가 막힘
   }
+  rulesCard($('rcBox'));
   $('hubBox').hidden = !st.online; $('wonriBox').hidden = false; $('progBox').hidden = false;
   load().finally(async () => { await loadWonri(); await loadProg(); });   // 학생 학년을 알아야 우리 반 학년을 먼저 보여 줌
   loadHub();

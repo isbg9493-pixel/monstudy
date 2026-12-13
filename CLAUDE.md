@@ -239,3 +239,8 @@ home → 📋 오늘의 할 일(왼쪽 위 단추: 문제 10개 · 두 과목 ·
 - 몽몽이 이름은 오리지널만 (기존 게임 캐릭터 이름 쓰지 않기). 그림은 선생님이 준 그림판(2026-12-10)
 - 그림을 바꾸려면 assets/mons/{속성}{칸}.webp 를 같은 이름으로 바꾸면 끝(배경은 투명 PNG→webp). 새 칸을 늘리면 mons.js SPECIES 와 OLD_ID 를 함께
 - 화면 점검: three·gsap 을 받은 폴더에 `<base href="/app/">` 시험 페이지로 initScene → setResidents·battleSetup·villageEnter 를 크롬 헤드리스(--use-angle=swiftshader)로 찍어 본다
+
+## 🛡️ 보안 규칙 도우미 (2026-12-13, `js/rules-card.js` — 자체개발앱 공용)
+- 관리 화면에 카드: 게시된 규칙이 최신인지(`_rv/{버전}` 읽기) · [📋 규칙 복사] · [🔥 Firebase 규칙 열기](이 프로젝트 규칙 화면으로 바로) · 다시 확인. 옛 규칙이면 화면 위에 띠.
+- **규칙을 바꿀 때**: `database.rules.json` 의 `_rv` 버전과 코드의 `RULES_VER` 를 **같이** 올린다 → 관리 화면이 ⚠️ 를 띄움.
+- 위치: 교사 현황판 로그인 뒤 맨 위 (`teacher.js enter`, 온라인일 때만)
