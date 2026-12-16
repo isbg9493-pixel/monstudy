@@ -1,18 +1,18 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
-import * as store from './store.js?v=20261216a';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261216a';
-import { MONS, MON, GACHA_POOL } from './mons.js?v=20261216a';
-import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261216a';
-import { makeQuestion } from './quiz/index.js?v=20261216a';
-import { kindName } from './quiz/kinds.js?v=20261216a';
-import { renderVisual, fracHTML } from './quiz/visual.js?v=20261216a';
-import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261216a';
-import * as online from './online.js?v=20261216a';
-import * as Voice from './voice.js?v=20261216a';
-import { initWonri, openWonri } from './wonri.js?v=20261216a';
-import { loadBankClient } from './engine.js?v=20261216a';
-import { HUB_DEFAULT } from './config.js?v=20261216a';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261216a';
+import * as store from './store.js?v=20261216b';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261216b';
+import { MONS, MON, GACHA_POOL } from './mons.js?v=20261216b';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261216b';
+import { makeQuestion } from './quiz/index.js?v=20261216b';
+import { kindName } from './quiz/kinds.js?v=20261216b';
+import { renderVisual, fracHTML } from './quiz/visual.js?v=20261216b';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261216b';
+import * as online from './online.js?v=20261216b';
+import * as Voice from './voice.js?v=20261216b';
+import { initWonri, openWonri } from './wonri.js?v=20261216b';
+import { loadBankClient } from './engine.js?v=20261216b';
+import { HUB_DEFAULT } from './config.js?v=20261216b';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261216b';
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
@@ -30,7 +30,7 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261216a')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261216b')]);
     S.scene = await initScene($('world'));
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);
@@ -439,9 +439,16 @@ function redoTake(subj, n) {   // 어제까지 틀린 문제를 n개까지 꺼�
   return old.map(x => x.q);
 }
 
+/** 🎯 약한 유형: 내 유형별 기록에서 충분히 풀어 봤는데(WEAK_MIN) 정답률이 낮은(WEAK_RATE 미만) 유형 — 낮은 것부터 3개까지 */
+function weakKinds(subj) {
+  const sj = (S.stu.ts || {})[subj] || {};
+  return Object.keys(sj).map(k => ({ k, n: (sj[k][0] || 0) + (sj[k][1] || 0), r: (sj[k][0] || 0) / Math.max(1, (sj[k][0] || 0) + (sj[k][1] || 0)) }))
+    .filter(x => x.n >= RULES.WEAK_MIN && x.r < RULES.WEAK_RATE).sort((a, b) => a.r - b.r || b.n - a.n).slice(0, 3).map(x => x.k);
+}
 function startQuiz(subj) {
   QZ = { subj, i: 0, n: RULES.QUIZ_LEN, right: 0, streak: 0, earned: 0, q: null, locked: false,
-    phase: 'main', old: redoTake(subj, 3), wrongs: [], retry: [], retryN: 0, fixed: 0, kept: 0, rush: 0, slow: false, slowTick: 0, missKinds: {} };
+    phase: 'main', old: redoTake(subj, 3), wrongs: [], retry: [], retryN: 0, fixed: 0, kept: 0, rush: 0, slow: false, slowTick: 0, missKinds: {},
+    weak: new Set(weakKinds(subj)), weakLeft: RULES.WEAK_N };
   openSheet('quiz');
   if (QZ.old.length) toast(`🔁 지난번에 틀린 문제 ${QZ.old.length}개부터 다시 풀어요!`, 2200);
   nextQuestion();
@@ -504,7 +511,10 @@ function nextQuestion() {
   if (QZ.phase === 'retry') { q = QZ.retry.shift(); q.redo = 'now'; }
   else if (QZ.old.length) { q = reshuffle(QZ.old.shift()); q.redo = 'old'; }
   else {
-    q = makeQuestion(QZ.subj, S.stu.level);
+    // 🎯 정해 둔 자리에서는 내가 자주 틀리는 유형을 먼저 찾는다(한 판에 WEAK_N 개까지, 이 단계에 그 유형이 없으면 보통 문제)
+    const wantWeak = QZ.weak.size && QZ.weakLeft > 0 && RULES.WEAK_AT.includes(QZ.i);
+    q = makeQuestion(QZ.subj, S.stu.level, wantWeak ? QZ.weak : null);
+    if (q.weak) QZ.weakLeft--;
     // ✍️ 수학(1학년 이상)에서 답이 수 하나면 가끔 직접 써 넣기 — 찍을 수 없게
     const right = q.choices[q.answer];
     if (QZ.subj === 'math' && S.stu.level >= 3 && /^\d{1,5}$/.test(right) && q.choices.every(c => /^\d+$/.test(c)) && Math.random() < RULES.TYPE_RATE) q.typed = true;
@@ -513,7 +523,7 @@ function nextQuestion() {
   $('qzCount').textContent = QZ.phase === 'retry' ? `🔁 ${QZ.retryN - QZ.retry.length}/${QZ.retryN}` : `${QZ.i + 1}/${QZ.n}`;
   $('qzBar').style.width = (QZ.phase === 'retry' ? 100 : (QZ.i / QZ.n) * 100) + '%';
   $('qzFeed').hidden = true;
-  $('qzTag').hidden = !q.redo; $('qzTag').textContent = q.redo === 'old' ? '🔁 지난번에 틀린 문제' : '🔁 다시 도전';
+  $('qzTag').hidden = !(q.redo || q.weak); $('qzTag').textContent = q.redo === 'old' ? '🔁 지난번에 틀린 문제' : q.redo ? '🔁 다시 도전' : '🎯 조금 더 연습할 유형';
   const shown = renderQuestion(q, { big: 'qzBig', text: 'qzText', sub: 'qzSub', vis: 'qzVis', choices: 'qzChoices', say: 'qzSay', onAnswer: quizAnswer });
   $('qzHint').hidden = !q.visual || shown;
   $('qzHint').onclick = () => { sfx('tap'); $('qzVis').innerHTML = renderVisual(q.visual); $('qzHint').hidden = true; QZ.hinted = true; };

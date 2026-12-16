@@ -154,5 +154,20 @@ console.log('④ 저장 (다듬기·옛 번호·하루 기록·이 기기 저장
   ok(store.cleanCode(' ab-12 가 ') === 'AB12' && store.cleanCode('x'.repeat(30)).length === 12, '반 코드 다듬기');
 }
 
+console.log('⑤ 🎯 약한 유형 더 만나기 (makeQuestion 의 want)');
+{
+  const { makeQuestion } = await import('../js/quiz/index.js');
+  const { RULES } = await import('../js/levels.js');
+  for (const [subj, lv] of [['math', 7], ['kor', 7], ['eng', 5]]) {
+    const kinds = {}; for (let i = 0; i < 80; i++) { const q = makeQuestion(subj, lv); if (q.kind) kinds[q.kind] = 1; }
+    const k = Object.keys(kinds)[2] || Object.keys(kinds)[0];
+    let hit = 0; for (let i = 0; i < 6; i++) { const q = makeQuestion(subj, lv, new Set([k])); if (q.kind === k && q.weak) hit++; }
+    ok(hit >= 5, subj + ' lv' + lv + ': 고른 유형(' + k + ')이 나옴 ' + hit + '/6');
+  }
+  const none = makeQuestion('math', 7, new Set(['없는유형']));
+  ok(none && !none.weak && none.choices.length >= 2, '이 단계에 없는 유형이면 보통 문제');
+  ok(RULES.WEAK_AT.length === RULES.WEAK_N && RULES.WEAK_AT.every(i => i >= 3 && i < RULES.QUIZ_LEN), '약한 유형 자리는 지난 오답 자리(앞 3칸) 뒤');
+}
+
 console.log('\n' + (fail ? '실패 ' + fail + '개' : '모두 통과 ✅') + ' (' + pass + '개 확인)');
 process.exit(fail ? 1 : 0);

@@ -1,10 +1,10 @@
 // 과목별 문제 뽑기 통합 — 최근 문제 반복 방지, 잘못 만들어진 문제 걸러내기
 // 최근에 낸 문제 열쇠를 이 기기에 기억(과목마다 최근 300개) → 다음 날 다시 들어와도 같은 문제가 바로 또 나오지 않게
-import { mathQuestion } from './math.js?v=20261216a';
-import { engQuestion } from './english.js?v=20261216a';
-import { korQuestion } from './korean.js?v=20261216a';
-import { knowQuestion, KNOW_SUBJECTS } from './knowledge.js?v=20261216a';
-import { pick, fixJosa } from './util.js?v=20261216a';
+import { mathQuestion } from './math.js?v=20261216b';
+import { engQuestion } from './english.js?v=20261216b';
+import { korQuestion } from './korean.js?v=20261216b';
+import { knowQuestion, KNOW_SUBJECTS } from './knowledge.js?v=20261216b';
+import { pick, fixJosa } from './util.js?v=20261216b';
 
 const GEN = { math: mathQuestion, eng: engQuestion, kor: korQuestion };
 for (const k of KNOW_SUBJECTS) GEN[k] = lv => knowQuestion(k, lv);
@@ -23,11 +23,23 @@ function remember(subj, key) {
   saveT = setTimeout(() => { try { localStorage.setItem(MEM_KEY, JSON.stringify(mem)); } catch { /* 저장 공간 없음 → 이번 접속만 기억 */ } }, 400);
 }
 
-export function makeQuestion(subj, lv) {
+/** want(선택) = 유형 이름 모음: 그 유형의 문제를 먼저 찾는다(🎯 약한 유형 더 만나기). 이 단계에서 그 유형이 안 나오면 보통 문제 */
+export function makeQuestion(subj, lv, want) {
   if (subj === 'any') subj = pick(['math', 'math', 'eng', 'kor', ...KNOW_SUBJECTS]);
   const gen = GEN[subj] || mathQuestion;
   const seen = new Set(mem[subj] || []);
   let q = null, best = null;
+  if (want && want.size) {
+    for (let tries = 0; tries < 60; tries++) {
+      const c = gen(lv);
+      if (!c || !want.has(c.kind) || !Array.isArray(c.choices) || c.choices.length < 2 || c.answer < 0) continue;
+      const key = subj + '|' + lv + '|' + c.text + '|' + (c.say || c.big || '') + '|' + (c.passage ? c.passage.slice(0, 12) : '') + '|' + c.choices[c.answer];
+      const w = { ...c, subj, key, weak: true, text: fixJosa(c.text), speak: fixJosa(c.speak), explain: fixJosa(c.explain), choices: c.choices.map(fixJosa) };
+      if (seen.has(key)) { if (!best || (mem[subj] || []).indexOf(key) < (mem[subj] || []).indexOf(best.key)) best = w; continue; }   // 다 본 문제면 가장 오래전에 본 것
+      best = w; break;
+    }
+    if (best) { remember(subj, best.key); return best; }
+  }
   for (let tries = 0; tries < 30; tries++) {
     const c = gen(lv);
     if (!c || !Array.isArray(c.choices) || c.choices.length < 2 || c.answer < 0) continue;
