@@ -1,13 +1,13 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
 // + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
-import * as store from './store.js?v=20261213r';
-import { LEVELS, SUBJECTS, today } from './levels.js?v=20261213r';
-import { MONS } from './mons.js?v=20261213r';
-import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261213r';
-import { loadEngine, loadBankClient } from './engine.js?v=20261213r';
-import { $, esc, toast } from './ui.js?v=20261213r';
-import { watchFrac } from './frac.js?v=20261213r';
-import { kindName } from './quiz/kinds.js?v=20261213r';
+import * as store from './store.js?v=20261216a';
+import { LEVELS, SUBJECTS, today } from './levels.js?v=20261216a';
+import { MONS } from './mons.js?v=20261216a';
+import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261216a';
+import { loadEngine, loadBankClient } from './engine.js?v=20261216a';
+import { $, esc, toast } from './ui.js?v=20261216a';
+import { watchFrac } from './frac.js?v=20261216a';
+import { kindName } from './quiz/kinds.js?v=20261216a';
 
 let CODE = null, DATA = {}, LINK = '';
 const st = await store.initStore();
@@ -125,17 +125,17 @@ function render() {
     toast(`${sel.dataset.lv}번 단계 → ${LEVELS[+sel.value].name}`);
   }));
   $('tTable').querySelectorAll('[data-reset]').forEach(b => (b.onclick = async () => {
-    if (!confirm(`${b.dataset.reset}번 학생의 비밀 숫자를 초기화할까요?`)) return;
+    if (!await AK.confirm(`${b.dataset.reset}번 학생의 비밀 숫자를 초기화할까요?`)) return;
     await store.updateStudentField(CODE, b.dataset.reset, 'pinHash', '');
     await store.resetKey(CODE, b.dataset.reset);
     toast('초기화했어요. 학생이 처음 누른 4자리가 새 비밀 숫자예요');
   }));
   $('tTable').querySelectorAll('[data-key]').forEach(b => (b.onclick = async () => {
-    if (!confirm(`${b.dataset.key}번 학생의 섬 열쇠를 초기화할까요?\n(체크보드에서 비밀번호를 바꿨거나 "섬 열쇠가 맞지 않아요"가 뜰 때) 학생이 다음에 넣는 학급 비밀번호로 새 열쇠가 생겨요.`)) return;
+    if (!await AK.confirm(`${b.dataset.key}번 학생의 섬 열쇠를 초기화할까요?\n(체크보드에서 비밀번호를 바꿨거나 "섬 열쇠가 맞지 않아요"가 뜰 때) 학생이 다음에 넣는 학급 비밀번호로 새 열쇠가 생겨요.`)) return;
     try { await store.resetKey(CODE, b.dataset.key); toast('섬 열쇠를 초기화했어요'); } catch { toast('초기화가 안 됐어요 (교사 열쇠 확인)'); }
   }));
   $('tTable').querySelectorAll('[data-del]').forEach(b => (b.onclick = async () => {
-    if (!confirm(`${b.dataset.del}번 학생 기록을 모두 지울까요? 되돌릴 수 없어요.`)) return;
+    if (!await AK.confirm(`${b.dataset.del}번 학생 기록을 모두 지울까요? 되돌릴 수 없어요.`, { danger: true, ok: "지우기" })) return;
     await store.deleteStudent(CODE, b.dataset.del);
     toast('지웠어요'); load();
   }));
@@ -182,7 +182,7 @@ $('hubSave').onclick = async () => {
   $('hubState').textContent = '확인 중…';
   const msg = await testHub(code);
   if (msg.startsWith('❌')) { $('hubState').innerHTML = msg; return; }
-  if (!confirm('이 반을 학급 허브에 연결할까요?\n학생은 다음부터 체크보드 이름·비밀번호로 들어와요. (섬 기록은 그대로)')) { $('hubState').textContent = ''; return; }
+  if (!await AK.confirm('이 반을 학급 허브에 연결할까요?\n학생은 다음부터 체크보드 이름·비밀번호로 들어와요. (섬 기록은 그대로)')) { $('hubState').textContent = ''; return; }
   await store.setLink(CODE, code);
   LINK = code; render();
   $('hubState').innerHTML = '🟢 연결됨 — ' + msg;
@@ -190,7 +190,7 @@ $('hubSave').onclick = async () => {
 };
 $('hubCut').onclick = async () => {
   if (!LINK) return toast('연결돼 있지 않아요');
-  if (!confirm('연결을 끊을까요? 학생은 다시 섬 비밀 숫자로 들어와요. (처음이면 새로 만들어요)')) return;
+  if (!await AK.confirm('연결을 끊을까요? 학생은 다시 섬 비밀 숫자로 들어와요. (처음이면 새로 만들어요)')) return;
   await store.setLink(CODE, '');
   LINK = ''; render();
   $('hubState').textContent = '⚪ 연결 끊음';
@@ -221,7 +221,7 @@ async function loadWonri() {
   drawReview();
 }
 $('wnAll').onchange = async e => {
-  if (e.target.checked && !confirm('검수 전 문항도 학생에게 바로 낼까요?\n(AI가 만든 문항이라 가끔 어색할 수 있어요. 승인을 마치면 꺼 주세요)')) { e.target.checked = false; return; }
+  if (e.target.checked && !await AK.confirm('검수 전 문항도 학생에게 바로 낼까요?\n(AI가 만든 문항이라 가끔 어색할 수 있어요. 승인을 마치면 꺼 주세요)')) { e.target.checked = false; return; }
   await store.setWonriAll(CODE, e.target.checked); CFG.all = e.target.checked;
   toast(CFG.all ? '검수 전 문항도 내요' : '승인한 문항만 내요');
 };
@@ -257,7 +257,7 @@ async function setAll(on) {
   const items = await E.getBank(RV.unit, null, { all: true });
   const ids = items.filter(q => !q.reviewed).map(q => q.id);
   if (!ids.length) return;
-  if (!confirm(on ? `이 단원 ${ids.length}문항을 모두 승인할까요?` : '이 단원 승인을 모두 취소할까요?')) return;
+  if (!await AK.confirm(on ? `이 단원 ${ids.length}문항을 모두 승인할까요?` : '이 단원 승인을 모두 취소할까요?')) return;
   await store.setWonriOk(CODE, ids, on);
   ids.forEach(id => (on ? (CFG.ok[id] = true) : delete CFG.ok[id]));
   drawReview(); toast(on ? '모두 승인했어요' : '모두 취소했어요');

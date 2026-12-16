@@ -1,0 +1,20 @@
+{
+  "name": "몽몽 카드섬",
+  "short_name": "몽몽 카드섬",
+  "display": "browser",
+  "background_color": "#8fd3f5",
+  "theme_color": "#8fd3f5",
+  "icons": [
+    {
+      "src": "icons/icon-180.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

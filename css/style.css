@@ -540,3 +540,6 @@ a.btn { text-decoration: none; display: inline-flex; align-items: center; justif
   .gm-cards { grid-template-columns: repeat(3, 1fr); } .big-pick { min-width: 0; width: 100%; font-size: 19px; }
   .qz-type .numpad button { height: 50px; } .type-box { font-size: 32px; min-height: 54px; }
 }
+
+/* ♿ 이 앱은 밝은 화면 하나만 있다 → 기기가 다크 모드여도 입력칸·스크롤바가 어둡게 바뀌지 않게 (2026-12-16) */
+:root{color-scheme:light}

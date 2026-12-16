@@ -1,11 +1,11 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261213r';
-import { RARITY } from '../levels.js?v=20261213r';
-import { decorate, machineBulbs, isNight } from './decor.js?v=20261213r';
-import { createVillage } from './village.js?v=20261213r';
-import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261213r';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261216a';
+import { RARITY } from '../levels.js?v=20261216a';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261216a';
+import { createVillage } from './village.js?v=20261216a';
+import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261216a';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -127,7 +127,9 @@ export async function initScene(canvas) {
   let RAPIER = null, world = null;
   const caps = []; // {mesh, body}
   try {
-    const mod = await import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js');
+    // Rapier 0.14: 저장소 안 파일(vendor/)을 먼저 — 학교망이 외부 주소를 막아도 되게(2026-12-16). 못 읽으면 예전처럼 CDN
+    const mod = await import(new URL('../../vendor/rapier.es.js', import.meta.url).href)
+      .catch(() => import('https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.14.0/rapier.es.js'));
     RAPIER = mod.default || mod;
     await RAPIER.init();
     world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
