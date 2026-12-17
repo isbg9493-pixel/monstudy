@@ -8,7 +8,7 @@
 // 단계: 2단계 = 속성색 빛 + 반짝이, 3단계 = 더 큰 빛 + 왕관, 레전드 = 금빛 후광 + 반짝이 + 왕관
 // part()·toon() 은 섬·마을·꾸미기가 함께 쓰는 공용 도구라 그대로 둔다.
 import * as THREE from 'three';
-import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js?v=20261216b';
+import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js?v=20261217a';
 
 const OUT = 0x1b1f3b;
 let gradTex = null;
@@ -117,18 +117,19 @@ export function buildMonster(m) {
   const holder = new THREE.Group(); holder.scale.setScalar(m.scale || 1); root.add(holder);
   const body = new THREE.Group(); holder.add(body);
   const st = m.stage == null ? 1 : m.stage, color = ELC[m.el] || '#ffffff';
+  const gold = st === 0 || m.r === 6;   // 👑 레전드(각성·초월도)는 금빛
   // 발밑 그림자 (날거나 뛰면 작아짐)
   if (!shadowMat) shadowMat = new THREE.MeshBasicMaterial({ map: radial('#1b1f3b', 0.2, 0.55), transparent: true, depthWrite: false });
   const sh = new THREE.Mesh(SHADOW_GEO, shadowMat); sh.rotation.x = -Math.PI / 2; sh.position.y = 0.015; sh.scale.set(1.5, 1.1, 1); holder.add(sh);
   // 단계 빛 (그림 뒤)
   const fx = [];
   if (st !== 1) {
-    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial(st === 0 ? '#ffe680' : color, 0.25, st === 0 ? 0.95 : 0.7), transparent: true, depthWrite: false }));
-    gl.center.set(0.5, 0.42); gl.scale.setScalar(st === 2 ? 1.9 : 2.4); gl.position.y = 0.02; gl.renderOrder = 1; body.add(gl);
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial(gold ? '#ffe680' : color, 0.25, gold ? 0.95 : 0.7), transparent: true, depthWrite: false }));
+    gl.center.set(0.5, 0.42); gl.scale.setScalar(st === 2 && !gold ? 1.9 : 2.4); gl.position.y = 0.02; gl.renderOrder = 1; body.add(gl);
     gl.userData.glow = true; fx.push(gl);
-    const n = st === 2 ? 4 : 6;
+    const n = st === 2 && !gold ? 4 : gold && st === 3 ? 8 : 6;
     for (let i = 0; i < n; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial(st === 0 ? '#fff4b0' : '#ffffff', 0.15, 1), color: st === 0 ? 0xffffff : new THREE.Color(color), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: radial(gold ? '#fff4b0' : '#ffffff', 0.15, 1), color: gold ? 0xffffff : new THREE.Color(color), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
       sp.scale.setScalar(0.18); sp.userData = { orb: true, a: (i / n) * Math.PI * 2, r: 0.75, y0: 0.4 + (i % 3) * 0.35 }; sp.renderOrder = 3; body.add(sp); fx.push(sp);
     }
   }
@@ -155,7 +156,7 @@ export function buildMonster(m) {
     root.userData.height = shh * (m.scale || 1) + 0.2; if (u.crown) u.crown.position.y = shh + 0.12;
   }).catch(() => { /* 그림판 판 그대로 */ });
   // 3단계·레전드 왕관
-  if (st === 3 || st === 0) {
+  if (st === 3 || gold) {
     const cr = new THREE.Sprite(new THREE.SpriteMaterial({ map: emojiTex('👑'), transparent: true, depthWrite: false }));
     cr.scale.setScalar(0.48); cr.position.set(0, H + 0.12, 0.01); cr.renderOrder = 4; body.add(cr); u.crown = cr;
   }

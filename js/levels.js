@@ -51,11 +51,18 @@ export const RULES = {
   MERGE_N: 3,            // 같은 카드 3장 → 2장을 합쳐 Lv+1
   EVOLVE_LV: 3,          // 진화하려면 Lv3 이상
   EVOLVE_DUST: { 1: 20, 2: 50 }, // 1→2단계, 2→3단계 별가루
+  AWAKEN_DUST: { 0: 40, 2: 80 }, // 👑 레전드 각성: 레전드 → 각성, 각성 → 초월 (2026-12-17)
   GAME_DAILY: 40,        // 미니게임 하루 별사탕 상한
   GAME_MAX: 8,           // 미니게임 한 판 최대 별사탕
   LEARN_DAILY: 40,       // 배움 숲 하루 별사탕 상한
   LEARN_MAX_LV: 3,       // 배움 숲은 1학년(lv3)까지만 보임 — 높은 학년이 쉬운 문제로 별사탕을 모으지 않게
   WIN_CANDY: 5, LOSE_CANDY: 1, WIN_CANDY_DAILY: 3,
+  // ⚖️ 대결 밸런스 (2026-12-17 패치) — 문제를 맞히는 것이 상성·운보다 크게
+  ANS_MULT: 2,           // 정답이면 힘 ×2 (전에는 ×1.5)
+  TYPE_ADV: 1.3, TYPE_DIS: 0.85, // 상성 유리 / 불리 (전에는 1.5 / 0.75) — 불리+정답(1.7) > 유리+오답(1.3)
+  DICE: [0.9, 0.95, 1, 1.05, 1.1], // 🎲 기세 주사위: 라운드마다 각자 하나 (온라인 두 기기가 같은 값). 가장 나쁜 눈이어도 불리+정답(1.53) > 유리+오답(1.43)
+  AI_RIGHT: 0.65,        // 로봇 몽 정답률 (전에는 0.7)
+  AI_BAND: 0.1,          // 로봇 몽 카드는 내 카드 한 장 한 장의 공격력 ±10%
   ROUND_TIME: { young: 0, old: 20 }, // 대결 문제 제한 시간(초), 0 = 없음
   ROOM_TTL: 30 * 60 * 1000,
 };
@@ -93,24 +100,25 @@ export const RARITY = {
   6: { name: '레전드', stars: '👑6★', color: '#ffb21e' },
 };
 
-// 속성 20개 (2026-12-10 그림판) — beats: 이 속성이 강한 두 속성 (대결 힘 ×1.5, 거꾸로면 ×0.75)
+// 속성 20개 (2026-12-10 그림판) — beats: 이 속성이 강한 두 속성 (대결 힘 ×RULES.TYPE_ADV, 거꾸로면 ×TYPE_DIS)
+// 2026-12-17: 모든 속성이 강한 상대 둘·약한 상대 둘이 되게 7곳을 고침(전에는 약한 상대가 1~3개로 들쭉날쭉)
 // 순서 = 그림판 줄 순서(mons.js EL_ORDER). 옛 키 fire·water·leaf·star 는 그대로(leaf=풀·자연, star=우주)
 export const ELEMENTS = {
   fire:    { name: '불',     icon: '🔥', color: '#ff7a4d', beats: ['leaf', 'ice'] },
   water:   { name: '물',     icon: '💧', color: '#4db3ff', beats: ['fire', 'earth'] },
-  leaf:    { name: '풀',     icon: '🌿', color: '#5fcf6a', beats: ['water', 'earth'] },
-  elec:    { name: '전기',   icon: '⚡', color: '#f5c518', beats: ['water', 'metal'] },
+  leaf:    { name: '풀',     icon: '🌿', color: '#5fcf6a', beats: ['water', 'elec'] },
+  elec:    { name: '전기',   icon: '⚡', color: '#f5c518', beats: ['water', 'dark'] },
   earth:   { name: '대지',   icon: '🪨', color: '#b4804e', beats: ['elec', 'fire'] },
-  ice:     { name: '얼음',   icon: '❄️', color: '#7fd6f5', beats: ['leaf', 'wind'] },
-  wind:    { name: '바람',   icon: '🌬️', color: '#5fd3bf', beats: ['flower', 'steam'] },
+  ice:     { name: '얼음',   icon: '❄️', color: '#7fd6f5', beats: ['light', 'wind'] },
+  wind:    { name: '바람',   icon: '🌬️', color: '#5fd3bf', beats: ['sound', 'steam'] },
   light:   { name: '빛',     icon: '✨', color: '#f2c94c', beats: ['dark', 'ghost'] },
-  dark:    { name: '어둠',   icon: '🌙', color: '#6b5bb5', beats: ['crystal', 'rainbow'] },
+  dark:    { name: '어둠',   icon: '🌙', color: '#6b5bb5', beats: ['star', 'rainbow'] },
   star:    { name: '우주',   icon: '🌌', color: '#8a6bff', beats: ['time', 'poison'] },
-  metal:   { name: '강철',   icon: '⚙️', color: '#8c97ab', beats: ['ice', 'crystal'] },
+  metal:   { name: '강철',   icon: '⚙️', color: '#8c97ab', beats: ['wind', 'crystal'] },
   poison:  { name: '독',     icon: '🧪', color: '#a35fd6', beats: ['leaf', 'flower'] },
   crystal: { name: '보석',   icon: '💎', color: '#56b8e8', beats: ['light', 'sweet'] },
   sound:   { name: '소리',   icon: '🎵', color: '#ff8fc8', beats: ['crystal', 'ghost'] },
-  time:    { name: '시간',   icon: '⏰', color: '#3fb6a8', beats: ['flower', 'sweet'] },
+  time:    { name: '시간',   icon: '⏰', color: '#3fb6a8', beats: ['flower', 'rainbow'] },
   ghost:   { name: '유령',   icon: '👻', color: '#9aa8f0', beats: ['time', 'metal'] },
   sweet:   { name: '달콤',   icon: '🍭', color: '#ff86ad', beats: ['poison', 'sound'] },
   flower:  { name: '꽃',     icon: '🌸', color: '#f07fb0', beats: ['earth', 'sweet'] },

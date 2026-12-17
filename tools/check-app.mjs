@@ -258,7 +258,7 @@ if (PHASE === 'B') {
 
   console.log('⑦ 도감 · 합체 · 별가루 강화 · 진화 · 덱');
   document.querySelector('#dock [data-go="dex"]').click(); await until(() => open('dex'), 2000, '도감');
-  ok($('dexCount').textContent === Object.keys(s.seen).length + '/560' && $('dexGrid').querySelectorAll('.card-btn').length === 560, '도감 560칸 · 만난 수 ' + $('dexCount').textContent);
+  ok($('dexCount').textContent === Object.keys(s.seen).length + '/600' && $('dexGrid').querySelectorAll('.card-btn').length === 600, '도감 600칸 · 만난 수 ' + $('dexCount').textContent);
   const cardBtn = id => [...$('dexGrid').querySelectorAll('.card-btn')].find(b => b.querySelector('.c-name')?.textContent === MON[id].name);
   [...$('dexGrid').querySelectorAll('.card-btn')].find(b => b.querySelector('.card.unknown')).click(); await sleep(10);
   ok(!open('cardDetail') && /못 만난|진화로만/.test(toastText()), '못 만난 카드는 열리지 않고 안내만');
@@ -299,6 +299,9 @@ if (PHASE === 'B') {
       await until(() => open('btResult') || [...$('btHand').children].some(x => !x.disabled), 8000, '카드 고르기');
       if (open('btResult')) break;
       const left = [...$('btHand').children].filter(x => !x.disabled).length;
+      // 👀 상대 카드 3장이 미리 보이고, 쓴 카드는 흐려짐 (2026-12-17)
+      const oc = $('btCenter').querySelectorAll('.bt-opphand .oc');
+      if (oc.length !== 3 || $('btCenter').querySelectorAll('.bt-opphand .oc.used').length !== rounds) throw new Error('상대 카드 미리 보기가 이상함 ' + oc.length + ' (라운드 ' + rounds + ')');
       if (left !== 3 - rounds) throw new Error('남은 카드 수가 이상함 ' + left + ' (라운드 ' + rounds + ')');
       [...$('btHand').children].find(x => !x.disabled).click(); rounds++;
       await until(() => !$('btQuiz').hidden && $('btChoices').children.length, 3000, '대결 문제');

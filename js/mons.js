@@ -3,12 +3,15 @@
 //  - 속성마다 10마리: 👑 6★ 레전드 1마리 + 1★~5★ 진화 계열 9개(1★ 3 · 2★ 2 · 3★ 2 · 4★ 1 · 5★ 1)
 //  - 진화 계열은 3단계: 1단계 '이름' → 2단계 '이름 용사' → 3단계 '이름 대장' (그림은 같고 크기·빛·왕관이 달라짐)
 //  - 뽑기에서는 1단계와 레전드만 나오고, 2·3단계는 진화로만 만날 수 있다. 진화해도 성급은 그대로.
-//  - 모두 560장 (계열 180 × 3 + 레전드 20)
+//  - 👑 레전드도 클 수 있다(2026-12-17): 레전드 → '각성 이름' → '초월 이름' (번호 뒤 _2·_3, 단계 값은 0·2·3). 각성도 별가루로만
+//  - 모두 600장 (계열 180 × 3 + 레전드 20 × 3)
 const STAGE_ATK = [0, 7, 16];        // 단계별 공격력 추가
 const STAGE_SCALE = [1, 1.12, 1.25]; // 단계별 몸 크기 (3D 판 크기)
 const STAGE_NAME = ['', ' 용사', ' 대장'];
 // 성급별 기본 공격력 (같은 성급 안에서 번갈아)
-const ATK_BAND = { 1: [10, 11], 2: [12, 13], 3: [14, 15], 4: [16, 17], 5: [20, 21], 6: [28, 30] };
+const ATK_BAND = { 1: [10, 11], 2: [12, 13], 3: [14, 15], 4: [16, 17], 5: [20, 21], 6: [24, 25] };   // 6★ 은 28·30 이었음 — 틀려도 4★ 정답을 이겼다
+// 👑 레전드 각성: [단계 값, 이름 앞말, 공격력 추가, 몸 크기] — 끝까지 키우면(초월 Lv5 = 46~47) 5★ 대장 Lv5(44~45)보다 조금 셈
+const LEGEND_STAGE = [[0, '', 0, 1.3], [2, '각성 ', 6, 1.36], [3, '초월 ', 14, 1.42]];
 
 // 속성 순서 = 그림판 줄 순서 (levels.js ELEMENTS 와 같은 키)
 export const EL_ORDER = ['fire', 'water', 'leaf', 'elec', 'earth', 'ice', 'wind', 'light', 'dark', 'star', 'metal', 'poison', 'crystal', 'sound', 'time', 'ghost', 'sweet', 'flower', 'rainbow', 'steam'];
@@ -126,7 +129,14 @@ for (const el of EL_ORDER) {
     const k = (cnt[r] = (cnt[r] || 0) + 1) - 1;
     const atk = ATK_BAND[r][k % 2];
     const id = el + col, img = `assets/mons/${el}${col}.webp`;
-    if (r === 6) { MONS.push({ id, line: id, col, stage: 0, name, el, r, atk, img, scale: 1.3, halo: true, next: null, prev: null, desc }); return; }
+    if (r === 6) {
+      LEGEND_STAGE.forEach(([stage, pre, add, scale], s) => MONS.push({
+        id: s === 0 ? id : `${id}_${s + 1}`, line: id, col, stage, name: pre + name, el, r, atk: atk + add, img, scale, halo: true,
+        next: s < 2 ? `${id}_${s + 2}` : null, prev: s === 0 ? null : s === 1 ? id : `${id}_2`,
+        desc: s === 0 ? desc : `${jo(LEGEND_STAGE[s - 1][1] + name)} ${s === 1 ? '각성' : '초월'}한 모습. ${desc}`,
+      }));
+      return;
+    }
     for (let s = 0; s < 3; s++) {
       const sid = s === 0 ? id : `${id}_${s + 1}`;
       MONS.push({

@@ -1,18 +1,18 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
-import * as store from './store.js?v=20261216b';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261216b';
-import { MONS, MON, GACHA_POOL } from './mons.js?v=20261216b';
-import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261216b';
-import { makeQuestion } from './quiz/index.js?v=20261216b';
-import { kindName } from './quiz/kinds.js?v=20261216b';
-import { renderVisual, fracHTML } from './quiz/visual.js?v=20261216b';
-import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk } from './battle.js?v=20261216b';
-import * as online from './online.js?v=20261216b';
-import * as Voice from './voice.js?v=20261216b';
-import { initWonri, openWonri } from './wonri.js?v=20261216b';
-import { loadBankClient } from './engine.js?v=20261216b';
-import { HUB_DEFAULT } from './config.js?v=20261216b';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261216b';
+import * as store from './store.js?v=20261217a';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261217a';
+import { MONS, MON, GACHA_POOL } from './mons.js?v=20261217a';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261217a';
+import { makeQuestion } from './quiz/index.js?v=20261217a';
+import { kindName } from './quiz/kinds.js?v=20261217a';
+import { renderVisual, fracHTML } from './quiz/visual.js?v=20261217a';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk, dice } from './battle.js?v=20261217a';
+import * as online from './online.js?v=20261217a';
+import * as Voice from './voice.js?v=20261217a';
+import { initWonri, openWonri } from './wonri.js?v=20261217a';
+import { loadBankClient } from './engine.js?v=20261217a';
+import { HUB_DEFAULT } from './config.js?v=20261217a';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261217a';
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
@@ -30,7 +30,7 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261216b')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261217a')]);
     S.scene = await initScene($('world'));
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);
@@ -798,7 +798,7 @@ function openDex() {
       sfx('tap');
       if (d) return openCard(m.id);
       if (wasSeen) return toast(`${esc(m.name)}: 진화해서 지금은 다음 모습으로 함께 있어요 🌟`);
-      toast(m.stage >= 2 ? '진화로만 만날 수 있는 친구예요 🌟' : '아직 못 만난 친구예요. 뽑기로 만나 봐요!');
+      toast(m.stage >= 2 ? (m.r === 6 ? '레전드가 각성하면 만날 수 있어요 👑' : '진화로만 만날 수 있는 친구예요 🌟') : '아직 못 만난 친구예요. 뽑기로 만나 봐요!');
     };
     g.appendChild(b);
   }
@@ -807,6 +807,9 @@ function openDex() {
 }
 
 function lineOf(m) { return MONS.filter(x => x.line === m.line); }
+// 진화(1~5★)·각성(👑 레전드) 값과 말
+const evoCost = m => (m.r === 6 ? RULES.AWAKEN_DUST : RULES.EVOLVE_DUST)[m.stage];
+const evoWord = m => (m.r === 6 ? (m.stage === 0 ? '각성' : '초월') : '진화');
 
 function openCard(id) {
   const m = MON[id], d = S.stu.dex[id], s = S.stu;
@@ -839,14 +842,14 @@ function openCard(id) {
     openCard(id); if ($('dex').classList.contains('open')) openDex();
   };
   // 진화
-  const ev = $('cdEvo'), evCost = RULES.EVOLVE_DUST[m.stage];
+  const ev = $('cdEvo'), evCost = evoCost(m), evW = evoWord(m);
   ev.hidden = !m.next;
   let why = '';
   if (m.next) {
     const okLv = d.lv >= RULES.EVOLVE_LV, okDust = s.dust >= evCost;
-    ev.textContent = `🌟 진화 (Lv${RULES.EVOLVE_LV} · ✨${evCost})`;
+    ev.textContent = `${m.r === 6 ? '👑' : '🌟'} ${evW} (Lv${RULES.EVOLVE_LV} · ✨${evCost})`;
     ev.disabled = !(okLv && okDust);
-    why = !okLv ? `진화하려면 Lv${RULES.EVOLVE_LV}이 필요해요 (지금 Lv${d.lv})` : !okDust ? `진화하려면 별가루 ✨${evCost}가 필요해요` : '진화할 수 있어요! 🌟';
+    why = !okLv ? `${evW}하려면 Lv${RULES.EVOLVE_LV}이 필요해요 (지금 Lv${d.lv})` : !okDust ? `${evW}하려면 별가루 ✨${evCost}가 필요해요` : `${evW}할 수 있어요! 🌟`;
     ev.onclick = () => evolve(id);
   }
   const el = ELEMENTS[m.el];
@@ -863,7 +866,7 @@ function openCard(id) {
 
 async function evolve(id) {
   const m = MON[id], s = S.stu, d = s.dex[id], nm = MON[m.next];
-  const cost = RULES.EVOLVE_DUST[m.stage];
+  const cost = evoCost(m), evW = evoWord(m);
   if (!nm || !d || d.lv < RULES.EVOLVE_LV || s.dust < cost || S.busy) return;
   S.busy = true;
   s.dust -= cost;
@@ -880,9 +883,9 @@ async function evolve(id) {
   if (isYoung(s.level)) speak(`어? ${m.name}의 모습이 바뀌고 있어요!`);
   if (S.scene) { try { await S.scene.evolve(m, nm); } catch (e) { console.warn(e); } }
   showReveal({
-    m: nm, tag: '진화 성공! 🌟',
-    text: `<b>${esc(josa(m.name, '이', '가'))}</b> <b>${esc(josaRo(nm.name))}</b> 진화했어요!<br>공격력 ${cardAtk(nm.id, 1)}${isNew ? ' · 도감에 새로 등록!' : ''}`,
-    say: `${josaRo(nm.name)} 진화했어요!`,
+    m: nm, tag: `${evW} 성공! 🌟`,
+    text: `<b>${esc(josa(m.name, '이', '가'))}</b> <b>${esc(josaRo(nm.name))}</b> ${evW}했어요!<br>공격력 ${cardAtk(nm.id, 1)}${isNew ? ' · 도감에 새로 등록!' : ''}`,
+    say: `${josaRo(nm.name)} ${evW}했어요!`,
     done: () => { S.scene?.evolveEnd(); refreshResidents(); },
   });
 }
@@ -961,7 +964,7 @@ $('gpQuit').onclick = () => {
 function drawTypeChart() {
   const box = $('typeChart'); if (!box) return;
   box.innerHTML = Object.entries(ELEMENTS).map(([k, e]) => `<div class="tc-row" style="--c:${e.color}"><b>${e.icon} ${e.name}</b><span>›</span>${e.beats.map(b => `<em>${ELEMENTS[b].icon} ${ELEMENTS[b].name}</em>`).join('')}</div>`).join('') +
-    '<p class="tc-note">강한 상대에게는 힘 ×1.5, 약한 상대에게는 ×0.75</p>';
+    `<p class="tc-note">강한 상대에게는 힘 ×${RULES.TYPE_ADV}, 약한 상대에게는 ×${RULES.TYPE_DIS} · 문제를 맞히면 ×${RULES.ANS_MULT} — 상성이 불리해도 맞히면 이길 수 있어요</p>`;
 }
 function openBattleMenu() {
   if ($('typeChartBtn') && !$('typeChartBtn').onclick) $('typeChartBtn').onclick = () => { sfx('tap'); const b = $('typeChart'); if (b.hidden) drawTypeChart(); b.hidden = !b.hidden; };
@@ -1010,7 +1013,7 @@ $('bmAi').onclick = () => {
   const me = myDeck();
   if (me.some(c => c.id === 'p0')) toast('카드가 모자라서 연습몽이 함께 싸워요!');
   const opp = aiDeck(me);
-  startBattle({ mode: 'ai', meDeck: me, oppDeck: opp, oppName: '로봇 몽', oppLevel: S.stu.level });
+  startBattle({ mode: 'ai', meDeck: me, oppDeck: opp, oppName: '로봇 몽', oppLevel: S.stu.level, seed: 'ai' + Date.now() });
 };
 
 let ROOM = null; // {code, side, unsub}
@@ -1028,7 +1031,7 @@ $('bmHost').onclick = async () => {
       if (room?.guest && room.state === 'play') {
         ROOM.started = true; ROOM.unsub?.();
         closeSheet('roomWait');
-        startBattle({ mode: 'online', room: ROOM, meDeck: room.host.deck, oppDeck: room.guest.deck, oppName: room.guest.name });
+        startBattle({ mode: 'online', room: ROOM, meDeck: room.host.deck, oppDeck: room.guest.deck, oppName: room.guest.name, seed: code + ':' + (room.created || 0) });
       }
     });
   } catch (e) { toast(esc(e.message || '방을 못 만들었어요')); }
@@ -1048,7 +1051,7 @@ $('bmJoin').onclick = async () => {
     const room = await online.joinRoom(code, { name: S.stu.name, deck: myDeck(), level: S.stu.level });
     ROOM = { code, side: 'guest', started: true };
     closeSheet('battleMenu');
-    startBattle({ mode: 'online', room: ROOM, meDeck: room.guest.deck, oppDeck: room.host.deck, oppName: room.host.name });
+    startBattle({ mode: 'online', room: ROOM, meDeck: room.guest.deck, oppDeck: room.host.deck, oppName: room.host.name, seed: code + ':' + (room.created || 0) });
   } catch (e) { toast(esc(e.message || '참가할 수 없어요')); }
   finally { $('bmJoin').disabled = false; }
 };
@@ -1093,7 +1096,7 @@ async function startBattle(opts) {
   S.busy = true;
   closeSheet('battleMenu');
   $('dock').hidden = $('hud').hidden = $('homeHint').hidden = true;
-  B = { opts, me: opts.meDeck.map(c => ({ ...c, used: false })), oppDeck: opts.oppDeck, oppUsed: 0, rounds: [], quitArm: false, oppLeft: false, ended: false };
+  B = { opts, me: opts.meDeck.map(c => ({ ...c, used: false })), oppDeck: opts.oppDeck.map(c => ({ ...c, used: false })), oppUsed: 0, rounds: [], quitArm: false, oppLeft: false, ended: false };
   B.opp = makeOpponent(opts);
   $('btMeName').textContent = S.stu.name;
   $('btOppName').textContent = opts.oppName || '상대';
@@ -1104,7 +1107,7 @@ async function startBattle(opts) {
   try {
     for (let r = 1; r <= 3; r++) {
       $('btRound').textContent = `${r}라운드`;
-      $('btCenter').innerHTML = '';
+      showOppHand();
       msg('카드를 한 장 골라요!');
       if (isYoung(S.stu.level)) speak('카드를 골라요');
       const card = await pickCard();
@@ -1114,10 +1117,15 @@ async function startBattle(opts) {
       if (!B || B.ended) return;
       msg(opts.mode === 'online' ? '친구를 기다리는 중…' : '로봇 몽이 고르는 중…');
       const mine = { card: { id: card.id, lv: card.lv }, ok };
-      const theirs = await B.opp.exchange(r, mine);
+      const got = await B.opp.exchange(r, mine);
       if (!B || B.ended) return;
-      if (!theirs || B.oppLeft) return finishBattle('forfeit');
+      if (!got || B.oppLeft) return finishBattle('forfeit');
       B.oppUsed++;
+      const usedOpp = B.oppDeck.find(c => !c.used && c.id === got.card.id); if (usedOpp) usedOpp.used = true;
+      // 🎲 기세 주사위: 씨앗·라운드·자리로 정해져 두 기기가 같은 눈을 본다 (상대가 보낸 값은 쓰지 않음)
+      const mySide = opts.mode === 'online' ? opts.room.side : 'host', otherSide = mySide === 'host' ? 'guest' : 'host';
+      mine.roll = dice(opts.seed, r, mySide);
+      const theirs = { card: got.card, ok: !!got.ok, roll: dice(opts.seed, r, otherSide) };
       const j = judgeRound(mine, theirs);
       B.rounds.push({ win: j.win, pa: j.pa, pb: j.pb });
       showPlayed(mine, theirs, j);
@@ -1142,6 +1150,12 @@ function drawScore() {
   const st = matchState(B.rounds);
   $('btMeScore').textContent = '⭐'.repeat(st.a) + '☆'.repeat(Math.max(0, 2 - st.a));
   $('btOppScore').textContent = '⭐'.repeat(st.b) + '☆'.repeat(Math.max(0, 2 - st.b));
+}
+
+// 👀 상대 덱 미리 보기 (2026-12-17): 고르기 전에 상대 카드 3장(쓴 카드는 흐리게) — 상성이 운이 아니라 눈치 싸움이 되게
+function showOppHand() {
+  $('btCenter').innerHTML = `<div class="bt-opphand"><span>👀 상대 카드</span><div>${B.oppDeck.map(c =>
+    `<div class="oc${c.used ? ' used' : ''}">${cardHTML(c.id, c.lv, { size: 'small', thumb: thumb(MON[c.id]) })}</div>`).join('')}</div></div>`;
 }
 
 function pickCard() {
@@ -1181,7 +1195,7 @@ function battleQuiz() {
         [...$('btChoices').children].forEach((b, k) => { b.disabled = true; if (k === q.answer) b.classList.add('right'); });
         if (!ok) btn.classList.add('wrong');
         sfx(ok ? 'ok' : 'no');
-        msg(ok ? '정답! 힘이 1.5배 💪' : '아쉬워요, 그래도 싸울 수 있어요!');
+        msg(ok ? `정답! 힘이 ${RULES.ANS_MULT}배 💪` : '아쉬워요, 그래도 싸울 수 있어요!');
         finish(ok);
       },
     });
@@ -1201,7 +1215,7 @@ function battleQuiz() {
 function showPlayed(mine, theirs, j) {
   const side = (p, pw, vs) => {
     const tm = typeMult(p.card.id, vs.card.id);
-    const tags = [tm > 1 ? '상성 유리 ×1.5' : tm < 1 ? '상성 불리 ×0.75' : '', p.ok ? '정답 ×1.5' : '오답'].filter(Boolean).join('<br>');
+    const tags = [tm > 1 ? `상성 유리 ×${tm}` : tm < 1 ? `상성 불리 ×${tm}` : '', p.ok ? `정답 ×${RULES.ANS_MULT}` : '오답', p.roll && p.roll !== 1 ? `🎲 기세 ×${p.roll}` : ''].filter(Boolean).join('<br>');
     return `<div class="played">${cardHTML(p.card.id, p.card.lv, { size: 'small', thumb: thumb(MON[p.card.id]) })}<div class="mult">${tags}</div><div class="pw">💥${pw}</div></div>`;
   };
   $('btCenter').innerHTML = side(mine, j.pa, theirs) + side(theirs, j.pb, mine);
