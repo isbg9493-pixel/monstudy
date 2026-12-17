@@ -1,5 +1,5 @@
 // 영어 문제 — 어린 단계는 듣고 그림 고르기, 높은 단계는 문장
-import { pick, shuffle, choices } from './util.js?v=20261217a';
+import { pick, shuffle, choices } from './util.js?v=20261217b';
 
 // [영어, 뜻, 그림, 처음 나오는 단계]
 const W = [
@@ -173,7 +173,9 @@ function spellMiss(lv) { // 빠진 글자 채우기
   const pool = wordsUpTo(lv).filter(x => x[0].length >= 4 && x[3] >= lv - 3 && /^[a-z]+$/.test(x[0]));
   const w = pick(pool), i = 1 + Math.floor(Math.random() * (w[0].length - 2));
   const L = w[0][i], shown = w[0].slice(0, i) + '_' + w[0].slice(i + 1);
-  const wrong = shuffle('aeioubcdlmnrst'.split('').filter(x => x !== L)).slice(0, 5);
+  // 그 글자를 넣어도 낱말이 되는 보기는 뺀다 (ho_se: house·horse — 2026-12-17)
+  const real = new Set(wordsUpTo(8).map(x => x[0]));
+  const wrong = shuffle('aeioubcdlmnrst'.split('').filter(x => x !== L && !real.has(w[0].slice(0, i) + x + w[0].slice(i + 1)))).slice(0, 5);
   return { text: `${shown}  — 빈칸에 들어갈 글자는?`, sub: `${w[2]} ${w[1]}`, ...choices(L, wrong), sayAfter: w[0], lang: 'en', explain: `${w[0]} = ${w[1]}` };
 }
 function opposite(lv) {

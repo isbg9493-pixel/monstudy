@@ -1,5 +1,5 @@
 // 수학 문제 생성기 — 수는 움직이고(수직선), 곱셈은 넓이이고, 분수는 나눈 것
-import { ri, pick, choices, nearNums, gcd, lcm, simplify, frac, dec, shuffle } from './util.js?v=20261217a';
+import { ri, pick, choices, nearNums, gcd, lcm, simplify, frac, dec, shuffle } from './util.js?v=20261217b';
 
 const THINGS = ['🍎', '🐥', '⭐', '🍓', '🐟', '🎈', '🍪', '🐸', '🌸', '🚗'];
 const THING_NAME = { '🍎': '사과', '🐥': '병아리', '⭐': '별', '🍓': '딸기', '🐟': '물고기', '🎈': '풍선', '🍪': '쿠키', '🐸': '개구리', '🌸': '꽃', '🚗': '자동차' };
@@ -189,10 +189,10 @@ function reduce() {
 }
 function fracTimesN() {
   const d = ri(3, 9), a = ri(1, d - 1), n = ri(2, 4);
-  let [p, q] = simplify(a * n, d);
-  const ans = frac(p, q);
-  return Q(`${frac(a, d)} × ${n} = ?`, null, choices(ans, [frac(a * n, d * n), frac(a, d * n), frac(a + n, d), frac(p + 1, q)]),
-    { type: 'fraction', parts: d, shaded: a, times: n }, `${a}/${d}를 ${n}번 더하면 ${a * n}/${d}${a * n !== p ? ` = ${ans}` : ''}`);
+  // 답은 기약분수·대분수로(분모 다른 분수 덧셈·분수÷분수와 같은 꼴). 전에는 '1/1'·'2/1' 같은 답이 나왔다(2026-12-17)
+  const ans = mixed(a * n, d);
+  return Q(`${frac(a, d)} × ${n} = ?`, null, choices(ans, [frac(a, d * n), mixed(a + n, d), mixed(a * n + 1, d), mixed(a * n, d + 1), mixed(a * n + d, d), mixed(a * n, d * n)]),
+    { type: 'fraction', parts: d, shaded: a, times: n }, `${a}/${d}를 ${n}번 더하면 ${a * n}/${d}${ans !== frac(a * n, d) ? ` = ${ans}` : ''}`);
 }
 function average() {
   const avg = ri(5, 20), arr = [avg - ri(1, 4), avg + ri(1, 4)];
@@ -206,7 +206,7 @@ function average() {
 function fracDivN() {
   const d = ri(2, 9), a = ri(1, d - 1), n = ri(2, 5);
   const [p, q] = simplify(a, d * n);
-  return Q(`${frac(a, d)} ÷ ${n} = ?`, null, choices(frac(p, q), [frac(a * n, d), frac(a, d + n), frac(n, a * d), frac(p, q + 1)]),
+  return Q(`${frac(a, d)} ÷ ${n} = ?`, null, choices(frac(p, q), [mixed(a * n, d), frac(a, d + n), frac(n, a * d), frac(p, q + 1), frac(p, q * 2), frac(p + 1, q + 1)]),
     { type: 'fraction', parts: d, shaded: a, divide: n }, `${a}/${d}를 ${n}조각으로 나누면 ${a}/${d * n}${p !== a ? ` = ${p}/${q}` : ''}`);
 }
 function percent() {

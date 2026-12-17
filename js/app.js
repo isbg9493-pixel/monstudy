@@ -1,18 +1,18 @@
 // 몽몽 카드섬 — 상태 흐름과 화면 연결 (진입점)
-import * as store from './store.js?v=20261217a';
-import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261217a';
-import { MONS, MON, GACHA_POOL } from './mons.js?v=20261217a';
-import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261217a';
-import { makeQuestion } from './quiz/index.js?v=20261217a';
-import { kindName } from './quiz/kinds.js?v=20261217a';
-import { renderVisual, fracHTML } from './quiz/visual.js?v=20261217a';
-import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk, dice } from './battle.js?v=20261217a';
-import * as online from './online.js?v=20261217a';
-import * as Voice from './voice.js?v=20261217a';
-import { initWonri, openWonri } from './wonri.js?v=20261217a';
-import { loadBankClient } from './engine.js?v=20261217a';
-import { HUB_DEFAULT } from './config.js?v=20261217a';
-import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261217a';
+import * as store from './store.js?v=20261217b';
+import { LEVELS, SUBJECTS, RULES, RARITY, ELEMENTS, VILLAGE, WONRI, isHouseCell, isYoung, themeOf, today, weakTo } from './levels.js?v=20261217b';
+import { MONS, MON, GACHA_POOL } from './mons.js?v=20261217b';
+import { GAMES, play, rewardFor, recordOf, stopGame } from './games.js?v=20261217b';
+import { makeQuestion, setQuizUser } from './quiz/index.js?v=20261217b';
+import { kindName } from './quiz/kinds.js?v=20261217b';
+import { renderVisual, fracHTML } from './quiz/visual.js?v=20261217b';
+import { judgeRound, matchState, aiDeck, aiPick, aiAnswers, typeMult, cardAtk, dice } from './battle.js?v=20261217b';
+import * as online from './online.js?v=20261217b';
+import * as Voice from './voice.js?v=20261217b';
+import { initWonri, openWonri } from './wonri.js?v=20261217b';
+import { loadBankClient } from './engine.js?v=20261217b';
+import { HUB_DEFAULT } from './config.js?v=20261217b';
+import { $, esc, openSheet, closeSheet, toast, sfx, speak, canSpeak, setSound, getSound, cardHTML, numpad, bump, wait, josa, josaRo, prefetchSpeech, stopSpeech } from './ui.js?v=20261217b';
 
 // hub: MKL 학급 허브(classcheck) 연결 — 그 반이 연결돼 있을 때만. sid: 허브 학생 id('s07')
 const S = { code: null, no: null, stu: null, scene: null, online: false, busy: false, hub: null, sid: null };
@@ -30,7 +30,7 @@ async function boot() {
   bar(60);
   $('bootMsg').textContent = '뽑기 기계를 조립하고 있어요…';
   try {
-    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261217a')]);
+    const [{ initScene }] = await Promise.all([import('./three/scene.js?v=20261217b')]);
     S.scene = await initScene($('world'));
     S.scene.on(onSceneEvent);
     S.scene.village.onTap(onVillageTap);
@@ -294,7 +294,7 @@ $('lgNewGo').onclick = async () => {
 
 // ======================= 게임 입장 =======================
 function enterGame(no, stu, isNew) {
-  S.no = no; S.stu = stu;
+  S.no = no; S.stu = stu; setQuizUser(S.code + '.' + no);
   if (S.hub && S.sid) { S.hub.start(S.sid).then(refreshHud); S.hubOff?.(); S.hubOff = S.hub.onChange(refreshHud); }
   if (!Object.keys(stu.dex).length && stu.candy < RULES.GACHA_COST) { stu.candy = RULES.GACHA_COST; } // 카드가 하나도 없으면 첫 뽑기 보장
   closeSheet('login');
@@ -447,7 +447,7 @@ function weakKinds(subj) {
 }
 function startQuiz(subj) {
   QZ = { subj, i: 0, n: RULES.QUIZ_LEN, right: 0, streak: 0, earned: 0, q: null, locked: false,
-    phase: 'main', old: redoTake(subj, 3), wrongs: [], retry: [], retryN: 0, fixed: 0, kept: 0, rush: 0, slow: false, slowTick: 0, missKinds: {},
+    phase: 'main', old: redoTake(subj, 3), wrongs: [], retry: [], retryN: 0, fixed: 0, kept: 0, rush: 0, slow: false, slowTick: 0, againTick: 0, missKinds: {},
     weak: new Set(weakKinds(subj)), weakLeft: RULES.WEAK_N };
   openSheet('quiz');
   if (QZ.old.length) toast(`🔁 지난번에 틀린 문제 ${QZ.old.length}개부터 다시 풀어요!`, 2200);
@@ -523,7 +523,7 @@ function nextQuestion() {
   $('qzCount').textContent = QZ.phase === 'retry' ? `🔁 ${QZ.retryN - QZ.retry.length}/${QZ.retryN}` : `${QZ.i + 1}/${QZ.n}`;
   $('qzBar').style.width = (QZ.phase === 'retry' ? 100 : (QZ.i / QZ.n) * 100) + '%';
   $('qzFeed').hidden = true;
-  $('qzTag').hidden = !(q.redo || q.weak); $('qzTag').textContent = q.redo === 'old' ? '🔁 지난번에 틀린 문제' : q.redo ? '🔁 다시 도전' : '🎯 조금 더 연습할 유형';
+  $('qzTag').hidden = !(q.redo || q.weak || q.again); $('qzTag').textContent = q.redo === 'old' ? '🔁 지난번에 틀린 문제' : q.redo ? '🔁 다시 도전' : q.weak ? '🎯 조금 더 연습할 유형' : `👀 전에 본 문제 (별사탕은 ${RULES.AGAIN_EVERY}개마다)`;
   const shown = renderQuestion(q, { big: 'qzBig', text: 'qzText', sub: 'qzSub', vis: 'qzVis', choices: 'qzChoices', say: 'qzSay', onAnswer: quizAnswer });
   $('qzHint').hidden = !q.visual || shown;
   $('qzHint').onclick = () => { sfx('tap'); $('qzVis').innerHTML = renderVisual(q.visual); $('qzHint').hidden = true; QZ.hinted = true; };
@@ -570,6 +570,7 @@ function quizAnswer(i, btn, typed) {
       if (room()) {
         gain = RULES.CANDY_PER_RIGHT;
         if (QZ.slow && ++QZ.slowTick % 2) { gain = 0; note = ' (🐢 천천히 모드: 2개마다 🍬)'; }   // 찍기가 이어진 판은 보상 절반
+        else if (q.again && ++QZ.againTick % RULES.AGAIN_EVERY) { gain = 0; note = ` (👀 전에 본 문제: ${RULES.AGAIN_EVERY}개마다 🍬)`; }   // 외운 답으로 모으기 막기
         else if (QZ.streak % RULES.STREAK_N === 0) gain += RULES.STREAK_BONUS;
       }
     } else { QZ.fixed++; s.daily.fix = (s.daily.fix || 0) + 1; if (room()) gain = RULES.REDO_BONUS; }   // 다시 맞힘 보너스
@@ -1511,7 +1512,7 @@ $('setLvBtn').onclick = () => {
 $('setLogout').onclick = async () => {
   await save(true);
   closeSheet('settings');
-  S.stu = null; S.no = null;
+  S.stu = null; S.no = null; setQuizUser(null);
   S.hubOff?.(); S.hubOff = null;
   await store.unbind(S.code);
   if (S.hub) { await S.hub.logout(); S.sid = null; } // 학급 로그인도 풀기 (다음엔 비밀번호 필요)

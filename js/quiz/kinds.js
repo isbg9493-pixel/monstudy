@@ -1,5 +1,5 @@
 // 문제 유형 이름표 — 교사 현황판 '유형별 정답률'과 학생 결과 화면에서 씀
-// 열쇠 = 생성기 함수 이름(math.js·korean.js·english.js), 문제은행 과목은 구간(b0~b3)
+// 열쇠 = 생성기 함수 이름(math.js·korean.js·english.js), 문제은행 과목은 과목+단원(sciLife — knowledge.js 의 '#life' 태그). b0~b3 은 2026-12-17 전 기록(구간)
 export const KIND = {
   math: {
     countSmall: '수 세기', moreGroup: '많은 쪽', nextNum: '다음 수', biggerNum: '크기 비교', split10: '가르기', join10: '모으기', make10: '10 만들기',
@@ -19,6 +19,10 @@ export const KIND = {
     listenPick: '듣고 그림 고르기', colorNum: '색·숫자 듣기', firstLetter: '첫 글자', picToWord: '그림 → 낱말', koToEn: '우리말 → 영어', enToKo: '영어 → 우리말', spellMiss: '빠진 글자(철자)',
     sentence: '문장 빈칸(문법)', dialog: '대화 응답', opposite: '반대말', pastForm: '과거형', wordOrder: '낱말 순서', readEn: '짧은 글 읽기',
   },
-  _bank: { b0: '유아 구간', b1: '1~2학년 구간', b2: '3~4학년 구간', b3: '5~6학년 구간' },
+  sci: { sciLife: '생명', sciMatter: '물질', sciEnergy: '운동과 에너지', sciEarth: '지구와 우주' },
+  hist: { histOld: '선사~남북국', histGoryeo: '고려', histJoseon: '조선', histModern: '근현대', histCulture: '문화와 풍속' },
+  soc: { socGeo: '지리와 환경', socPol: '정치·법·인권', socEco: '경제', socWorld: '세계와 통일', socLife: '생활과 안전' },
+  gen: { genUnit: '수·단위·시간', genNature: '자연과 세계', genCulture: '문화와 인물', genDigital: '디지털', genLife: '생활과 안전', genSport: '체육과 놀이' },
+  _bank: { b0: '유아 구간(예전 기록)', b1: '1~2학년 구간(예전 기록)', b2: '3~4학년 구간(예전 기록)', b3: '5~6학년 구간(예전 기록)' },
 };
-export const kindName = (subj, k) => (KIND[subj] || KIND._bank)[k] || k;
+export const kindName = (subj, k) => (KIND[subj] || {})[k] || KIND._bank[k] || k;
