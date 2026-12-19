@@ -8,7 +8,7 @@
 // 단계: 2단계 = 속성색 빛 + 반짝이, 3단계 = 더 큰 빛 + 왕관, 레전드 = 금빛 후광 + 반짝이 + 왕관
 // part()·toon() 은 섬·마을·꾸미기가 함께 쓰는 공용 도구라 그대로 둔다.
 import * as THREE from 'three';
-import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js?v=20261217b';
+import { puffShape, puppetMaterial, GAIT_NO } from './puppet.js?v=20261220a';
 
 const OUT = 0x1b1f3b;
 let gradTex = null;
@@ -148,6 +148,8 @@ export function buildMonster(m) {
   puffShape(m.img || 'assets/mons/star4.webp').then(({ geo, tex: t2, aspect }) => {
     if (u.dead) return;
     const pm = puppetMaterial(t2); pm.userData.u.uGait.value = GAIT_NO[u.gait] ?? 0; pm.userData.u.uAspect.value = aspect;
+    // 테두리 빛: 1단계는 따뜻한 흰빛, 진화(2·3단계)는 속성색으로 더 진하게, 레전드는 금빛
+    pm.userData.u.uRim.value.set(gold ? '#ffe27a' : st === 1 ? '#fff1d6' : color); pm.userData.u.uRimK.value = gold ? 0.7 : st === 1 ? 0.2 : st === 2 ? 0.5 : 0.65;
     const mesh = new THREE.Mesh(geo, pm); mesh.renderOrder = 2;
     const sw = H * Math.min(1.25, aspect), shh = sw / aspect;   // 판과 같은 크기 (세로 1 → shh)
     mesh.scale.setScalar(shh);

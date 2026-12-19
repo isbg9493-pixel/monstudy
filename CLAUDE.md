@@ -272,3 +272,11 @@ home → 📋 오늘의 할 일(왼쪽 위 단추: 문제 10개 · 두 과목 ·
 - **📦 바깥 도구는 `vendor/` 에**(학교망이 외부 주소를 막아도 열리게, 같은 버전 파일 그대로): three.js 0.170 `vendor/three/`(build + RoomEnvironment·RoundedBoxGeometry 와 딸린 파일 — index.html importmap 이 가리킴, **새 애드온을 쓰면 vendor 에도**) · GSAP 3.12.5 `gsap.min.js` · Rapier3D compat 0.14 `rapier.es.js`(scene.js 가 vendor 를 먼저, 못 읽으면 CDN). 글꼴(Jua·Pretendard)과 Firebase SDK 는 그대로 CDN — 글꼴은 못 받아도 기기 글꼴로 보이고, Firebase 는 서버가 막히면 어차피 못 쓴다. 버전을 올릴 때는 파일을 바꿔 넣는다.
 - **♿** 밝은 화면 고정(`color-scheme:light`) · 기기의 '움직임 줄이기'를 따른다(css 끝).
 - 연결 끊김 띠는 appkit 기본(인터넷이 끊기면) — 이 앱은 로컬에 먼저 쓰고 나중에 보내므로 "다시 이어지면 저절로 보내요"가 맞다. `tools/bump.mjs` 가 appkit.js 태그의 ?v 도 함께 올린다(vendor/ 는 버전을 안 붙임).
+
+## 11. 3D 성능·캐릭터 (2026-12-20, three.js 성능 스킬로 잰 값)
+- **재는 법**: 저장소 밖 임시 페이지에서 `three` 를 감싼 모듈(WebGLRenderer 를 이어받아 render 뒤 `info.render.calls`·`triangles`·`memory.geometries` 를 적음)로 importmap 을 바꿔 home·village·battle 을 크롬 헤드리스(swiftshader)로 연다. 물건을 가득 채운 마을(집 8채·물건 112개)이 기준.
+- **마을 칸 굽기**(village.js `bakePlot`): 칸·바깥 풍경의 움직이지 않는 조각을 재료마다 한 덩어리로 합친다. 만화 재료(toon, 색마다 따로였음)는 색을 꼭짓점에 담아 재료 하나(`toonVC`)로, 같은 그림의 바닥 그림자 판(`mergeOk`)·같은 색 등불도 하나로. 움직이는 것(깃발 wave·별 spin·불 flicker·연기 puff)은 그대로 두고 `g.userData.anim` 목록만 update 가 돈다(예전엔 매 프레임 칸 전체를 훑음). 바깥 숲은 네 덩어리(왼앞·오른앞·왼뒤·오른뒤) — 하나로 합치면 화면 밖에 있어도 다 그린다. 칸을 다시 지을 때 합친 모양은 지운다.
+  잰 값: 그리기 1,975 → 182번 · 모양 1,927 → 190개 · 한 번 그리는 CPU 21.9 → 2.8ms(헤드리스). 삼각형은 덩어리째 그려서 34만 → 41만으로 조금 늘었다.
+  **새 물건·집을 만들 때**: 움직이는 조각은 `userData.flicker/wave/spin/puff` 로 표시해야 굽기에서 빠진다(표시 안 하면 합쳐져서 안 움직임). 반투명 재료는 합치지 않는다(`mergeOk` 만 예외).
+- 섬(home)에서 쓰지 않는 나무·꽃·돌·구름을 시작할 때마다 만들던 코드는 지웠다(그림 배경에 있음).
+- **캐릭터**(puppet.js `puppetMaterial`): 스스로 빛 0.42 → 0.36, 왼쪽 위 빛으로 볼록한 명암(0.8~1.08배) + 가장자리 테두리 빛 `uRim`·`uRimK` — 1단계 따뜻한 흰빛 0.2 · 2단계 속성색 0.5 · 3단계 0.65 · 레전드 금빛 0.7(monster.js 가 정함). 마을 몽몽이 크기 0.55 → 0.95(위에서 내려다보면 거의 안 보였음).

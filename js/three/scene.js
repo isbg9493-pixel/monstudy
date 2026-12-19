@@ -1,11 +1,11 @@
 // 3D 세계 — 섬(홈), 물리 뽑기 기계, 대결 무대를 한 렌더러로 다룬다
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261217b';
-import { RARITY } from '../levels.js?v=20261217b';
-import { decorate, machineBulbs, isNight } from './decor.js?v=20261217b';
-import { createVillage } from './village.js?v=20261217b';
-import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261217b';
+import { buildMonster, animateMonster, stepWalker, setFace, idleAct, part, toon, disposeGroup } from './monster.js?v=20261220a';
+import { RARITY } from '../levels.js?v=20261220a';
+import { decorate, machineBulbs, isNight } from './decor.js?v=20261220a';
+import { createVillage } from './village.js?v=20261220a';
+import { makeEnv, lightScene, blobShadow, sparkles, sparkTex, raysTex, ringTex, heartTex, pillarTex, gold, wood, porcelain, pearl, gem as gemPhys, glassBody, glassEdge } from './look.js?v=20261220a';
 
 const gsap = window.gsap;
 const SKY = 0x8fd3f5;
@@ -43,29 +43,7 @@ export async function initScene(canvas) {
   ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; home.add(ground);
 
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const decor = new THREE.Group();   // (예전 섬 나무·꽃·돌 — 그림 배경에 있어서 장면에 넣지 않음)
-  const tree = (x, z, s = 1) => {
-    const t = new THREE.Group();
-    t.add(part(new THREE.CylinderGeometry(0.18, 0.25, 1.2, 10), '#9b6a3c', { pos: [0, 0.6, 0] }));
-    t.add(part(new THREE.SphereGeometry(0.9, 16, 12), pickColor(['#4fbf5a', '#5fd06a', '#45a850']), { pos: [0, 1.7, 0], scale: [1, 0.9, 1] }));
-    t.add(part(new THREE.SphereGeometry(0.6, 16, 12), '#6fdb77', { pos: [0.4, 2.2, 0.2] }));
-    t.position.set(x, 0, z); t.scale.setScalar(s); decor.add(t);
-  };
-  const pickColor = arr => arr[Math.floor(Math.random() * arr.length)];
-  [[-7, -3], [-6, 3.5], [6.8, -2.5], [6, 4], [-3.5, -6.5], [3.8, -6.8], [-8, 0.5], [8, 1]].forEach(([x, z]) => tree(x, z, rnd(0.8, 1.15)));
-  for (let i = 0; i < 26; i++) {
-    const a = rnd(0, Math.PI * 2), r = rnd(3, 8.3), x = Math.cos(a) * r, z = Math.sin(a) * r;
-    if (Math.abs(x) < 2.5 && z < 2) continue;
-    decor.add(part(new THREE.SphereGeometry(0.14, 10, 8), pickColor(['#ff8aa8', '#ffd451', '#ffffff', '#b48cff']), { pos: [x, 0.12, z], outline: false }));
-  }
-  for (const [x, z, s] of [[-4.5, 5.5, 0.6], [5, 6, 0.45], [-7.5, -5, 0.7]]) decor.add(part(new RoundedBoxGeometry(1, 0.7, 0.9, 3, 0.25), '#c9ccd6', { pos: [x, 0.2, z], scale: [s, s, s], rot: [0, rnd(0, 3), 0] }));
-  const clouds = new THREE.Group();   // (구름도 그림에 있음)
-  for (let i = 0; i < 6; i++) {
-    const c = new THREE.Group();
-    for (let k = 0; k < 4; k++) c.add(part(new THREE.SphereGeometry(1, 14, 10), '#ffffff', { pos: [k * 0.9 - 1.3, Math.sin(k) * 0.3, 0], scale: [1, 0.7, 0.8].map(v => v * rnd(0.7, 1.1)), outline: false, shadow: false }));
-    c.position.set(rnd(-30, 30), rnd(9, 15), rnd(-35, -15)); c.userData.v = rnd(0.2, 0.5);
-    clouds.add(c);
-  }
+  // (예전 섬 나무·꽃·돌·구름은 그림 배경에 있어서 만들지 않는다 — 2026-12-20, 장면에 넣지도 않으면서 시작할 때마다 모양 수십 개를 만들고 있었음)
 
   // ---------- 💎 보석 뽑기 기계 (2026-12-10 밤 다시 만듦): 결 있는 나무 단 → 도자기 기둥 → 금 받침·발톱 → 커다란 유리 구슬 ----------
   // 모양은 옆선(lathe)을 돌려 매끈하게, 재질은 look.js (금·나무·도자기·유리·보석이 주변을 비춤)
@@ -584,7 +562,6 @@ export async function initScene(canvas) {
     circle.rotation.z += dt * 0.15;
     inner.material.rotation += dt * 0.3;
     if (gachaState?.cap?.parent && gachaState.halo) { gachaState.cap.rotation.y += dt * gachaState.spin; gachaState.halo.material.opacity = 0.7 + Math.sin(clock.elapsedTime * 5) * 0.25; if (gachaState.rays) gachaState.rays.material.rotation -= dt * 0.5; }
-    for (const c of clouds.children) { c.position.x += c.userData.v * dt; if (c.position.x > 35) c.position.x = -35; }
     updDecor(dt, clock.elapsedTime); updBulbs(dt, clock.elapsedTime);
     if (evoState?.g) animateMonster(evoState.g, dt); if (evoState?.g2) animateMonster(evoState.g2, dt);
     if (evoState?.orbs) { const E = evoState, T = clock.elapsedTime;

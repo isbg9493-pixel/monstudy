@@ -71,8 +71,9 @@ export const GAIT_NO = { walk: 0, waddle: 1, hop: 2, crawl: 3, fly: 4 };
 
 /** 고무판 휘기 재료: uTime(시간)·uMove(0~1 걷는 정도)·uGait */
 export function puppetMaterial(tex) {
-  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.FrontSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.42 });
-  const U = { uTime: { value: 0 }, uMove: { value: 0 }, uGait: { value: 0 }, uAspect: { value: 1 } };
+  // 2026-12-20 인형 느낌: 스스로 빛(emissive)을 조금 줄이고 → 왼쪽 위 빛으로 볼록한 명암 + 가장자리 테두리 빛(속성색)
+  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.45, side: THREE.FrontSide, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.36 });
+  const U = { uTime: { value: 0 }, uMove: { value: 0 }, uGait: { value: 0 }, uAspect: { value: 1 }, uRim: { value: new THREE.Color(0xfff1d6) }, uRimK: { value: 0.2 } };
   mat.userData.u = U;
   mat.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
@@ -110,6 +111,16 @@ export function puppetMaterial(tex) {
         p.y *= 1.0 + sin(t * 3.0) * 0.018 * (1.0 - m);
         return p;
       }`).replace('#include <begin_vertex>', `vec3 transformed = puppet(position, vec2(position.x / max(0.001, uAspect), position.y));`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform vec3 uRim; uniform float uRimK;`).replace('#include <opaque_fragment>', `
+      {
+        vec3 Nv = normalize(normal), Vv = normalize(vViewPosition);
+        float key = clamp(dot(Nv, normalize(vec3(-0.45, 0.65, 0.62))), 0.0, 1.0);   // 배경 그림과 같은 왼쪽 위 빛
+        outgoingLight *= mix(0.8, 1.08, key);                                         // 볼록한 명암(가운데 밝고 가장자리 살짝 어둡게)
+        float fr = pow(1.0 - clamp(abs(dot(Nv, Vv)), 0.0, 1.0), 3.0);
+        outgoingLight += uRim * fr * uRimK;                                            // 테두리 빛
+      }
+      #include <opaque_fragment>`);
   };
   return mat;
 }

@@ -1,10 +1,10 @@
 // 몽몽 마을 3D — 땅 12칸, 집 5종(벽·지붕 색), 꾸미기 물건 20종, 끌어서 둘러보기·핀치 확대
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { part, buildMonster, stepWalker, disposeGroup } from './monster.js?v=20261217b';
-import { VILLAGE, isHouseCell } from '../levels.js?v=20261217b';
-import { lightScene, blobShadow } from './look.js?v=20261217b';
-import { isNight } from './decor.js?v=20261217b';
+import { part, buildMonster, stepWalker, disposeGroup, toonGrad } from './monster.js?v=20261220a';
+import { VILLAGE, isHouseCell } from '../levels.js?v=20261220a';
+import { lightScene, blobShadow } from './look.js?v=20261220a';
+import { isNight } from './decor.js?v=20261220a';
 
 const gsap = window.gsap;
 const CELL = 1.5, PS = VILLAGE.CELLS * CELL, GAP = 2.2;
@@ -105,6 +105,52 @@ function buildHouse(type, wall, roof) {
     door(0, 1.12, 1.3); win(-0.9, 1.7, 1.12); win(0.9, 1.7, 1.12);
   }
   return g;
+}
+
+// ---------------- 칸 굽기 (2026-12-20, 성능) ----------------
+// 칸 하나는 작은 조각(part) 수백 개라, 물건을 다 채운 마을은 그리기 2,000번·모양 2,000개였다(아이패드가 버벅임).
+// 움직이지 않는 조각은 재료(색)마다 한 덩어리로 합쳐 칸마다 그리기 20~30번으로 줄인다. 움직이는 것(깃발·별·불·연기)은 그대로 둔다.
+const _inv = new THREE.Matrix4(), _m = new THREE.Matrix4();
+let _toonVC = null;   // 색을 꼭짓점에 담은 만화 재료 하나 — 색마다 따로 그리던 것을 한 번에
+const toonVC = () => _toonVC || (_toonVC = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap: toonGrad() }));
+function bakePlot(g) {
+  g.updateMatrixWorld(true);
+  _inv.copy(g.matrixWorld).invert();
+  const keep = new Set();   // 움직이는 것과 그 안쪽
+  g.traverse(o => { for (const k of ['flicker', 'wave', 'spin']) if (o.userData[k]) o.userData[k].traverse(x => keep.add(x)); if (o.userData.puff) keep.add(o); });
+  const buckets = new Map(), dead = [];
+  g.traverse(o => {
+    if (!o.isMesh || keep.has(o) || o.userData.flat || Array.isArray(o.material) || (o.material.transparent && !o.userData.mergeOk)) return;
+    const geo = o.geometry, pos = geo.attributes.position, nor = geo.attributes.normal;
+    if (!pos || !nor) return;
+    _m.multiplyMatrices(_inv, o.matrixWorld);
+    const flat = geo.index ? geo.toNonIndexed() : geo.clone();
+    flat.applyMatrix4(_m);
+    const M = o.material, toonish = M.isMeshToonMaterial && !M.map && M.gradientMap === toonGrad();
+    const key = (toonish ? 'TOON'                                    // 만화 재료는 색을 꼭짓점에 담아 하나로
+      : o.userData.mergeOk ? 'T' + M.map?.uuid + M.opacity           // 바닥 그림자 판(물건마다 새 재료)도 같은 그림이면 하나로
+      : M.isMeshBasicMaterial && !M.map ? 'B' + M.color.getHex()     // 물건마다 새로 만든 같은 색 등불 재료도 한 덩어리로
+      : M.uuid) + (o.castShadow ? 's' : '');
+    if (toonish) { const n = flat.attributes.position.count, C = new Float32Array(n * 3); for (let k = 0; k < n; k++) { C[k * 3] = M.color.r; C[k * 3 + 1] = M.color.g; C[k * 3 + 2] = M.color.b; } flat.setAttribute('color', new THREE.BufferAttribute(C, 3)); }
+    if (!buckets.has(key)) buckets.set(key, { mat: toonish ? toonVC() : o.material, cast: o.castShadow, list: [] });
+    buckets.get(key).list.push(flat); dead.push(o);
+  });
+  for (const o of dead) o.parent.remove(o);
+  for (const { mat, cast, list } of buckets.values()) {
+    let n = 0; for (const f of list) n += f.attributes.position.count;
+    const uv = !!mat.map && list.every(f => f.attributes.uv), vc = !!mat.vertexColors;
+    const P = new Float32Array(n * 3), N = new Float32Array(n * 3), T = uv ? new Float32Array(n * 2) : null, C = vc ? new Float32Array(n * 3) : null; let off = 0;
+    for (const f of list) { P.set(f.attributes.position.array, off * 3); N.set(f.attributes.normal.array, off * 3); if (T) T.set(f.attributes.uv.array, off * 2); if (C) C.set(f.attributes.color.array, off * 3); off += f.attributes.position.count; f.dispose(); }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(N, 3)); if (T) geo.setAttribute('uv', new THREE.BufferAttribute(T, 2)); if (C) geo.setAttribute('color', new THREE.BufferAttribute(C, 3));
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, mat); m.castShadow = cast; if (mat.transparent) m.renderOrder = -1; m.userData.baked = true; m.matrixAutoUpdate = false; g.add(m);
+  }
+  // 빈 무리 정리 + 움직이는 것 목록 (update 가 칸 전체를 훑지 않게)
+  const prune = o => { for (const c of [...o.children]) prune(c); if (o !== g && o.isGroup && !o.children.length && !keep.has(o)) o.parent.remove(o); };
+  prune(g);
+  const anim = []; g.traverse(o => { if (o.userData.flicker || o.userData.wave || o.userData.spin || o.userData.puff) anim.push(o); });
+  g.userData.anim = anim;
 }
 
 // ---------------- 나무 ----------------
@@ -259,6 +305,9 @@ export function createVillage({ camera, canvas }) {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(W, D), new THREE.MeshLambertMaterial({ map: groundTex(W, D, R), transparent: true, alphaTest: 0.5 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = 0.012; ground.receiveShadow = true; scene.add(ground);
 
+  // 풍경은 네 덩어리(왼앞·오른앞·왼뒤·오른뒤)에 모았다가 굽는다 — 하나로 합치면 화면 밖에 있어도 늘 다 그려서(가려 내기 단위)
+  const chunks = [0, 1, 2, 3].map(() => { const c = new THREE.Group(); scene.add(c); return c; });
+  const chunk = (x, z) => chunks[(x < 0 ? 0 : 1) + (z < 0 ? 0 : 2)];
   // 가장자리 숲: 둥근 나무·사과나무·전나무를 두 줄로 겹쳐 심고, 사이사이 덤불·바위·꽃
   const border = (t, off) => {   // 둘레를 따라 0~1 → 자리
     const per = 2 * (W + D), s = ((t % 1) + 1) % 1 * per, w = W / 2 - off, d = D / 2 - off;
@@ -267,20 +316,21 @@ export function createVillage({ camera, canvas }) {
   for (let k = 0; k < 64; k++) {
     const [x, z] = border(k / 64 + rnd(-0.004, 0.004), k % 2 ? 1.3 : 2.6);
     if (z > D / 2 - 4 && Math.abs(x) < 4.5) continue; // 입구
-    const tr = k % 5 === 0 ? pineTree() : leafTree(k % 7 === 3); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(0.95, 1.5)); tr.rotation.y = rnd(0, 6); scene.add(tr);
-    const bs = blobShadow(2.6, 2.6, 0.5); bs.position.set(x + 0.3, 0.03, z + 0.2); scene.add(bs);
+    const tr = k % 5 === 0 ? pineTree() : leafTree(k % 7 === 3); tr.position.set(x, 0, z); tr.scale.setScalar(rnd(0.95, 1.5)); tr.rotation.y = rnd(0, 6); chunk(x, z).add(tr);
+    const bs = blobShadow(2.6, 2.6, 0.5); bs.position.set(x + 0.3, 0.03, z + 0.2); bs.userData.mergeOk = true; chunk(x, z).add(bs);
   }
   for (let k = 0; k < 40; k++) {
     const [x, z] = border(k / 40 + 0.012, 3.7 + (k % 3) * 0.35);
     if (z > D / 2 - 5 && Math.abs(x) < 4.5) continue;
     const it = k % 4 === 0 ? part(new THREE.IcosahedronGeometry(0.42, 1), '#c9ccd6', { scale: [1.2, 0.7, 1], rot: [0, rnd(0, 3), 0] }) : buildItem(['bush', 'flower_r', 'flower_y'][k % 3]);
-    it.position.set(x, k % 4 === 0 ? 0.18 : 0, z); it.scale.multiplyScalar(rnd(0.9, 1.3)); scene.add(it);
+    it.position.set(x, k % 4 === 0 ? 0.18 : 0, z); it.scale.multiplyScalar(rnd(0.9, 1.3)); chunk(x, z).add(it);
   }
   // 길 네거리마다 가로등 (밤에는 불빛)
   for (let c = 1; c < VILLAGE.COLS; c++) for (let r = 1; r < VILLAGE.ROWS; r++) {
-    const lp = buildItem('lamp'); lp.position.set((c - VILLAGE.COLS / 2) * (PS + GAP) + GAP * 0.52, 0, (r - VILLAGE.ROWS / 2) * (PS + GAP) + GAP * 0.52); lp.scale.setScalar(1.15); scene.add(lp);
+    const lp = buildItem('lamp'); lp.position.set((c - VILLAGE.COLS / 2) * (PS + GAP) + GAP * 0.52, 0, (r - VILLAGE.ROWS / 2) * (PS + GAP) + GAP * 0.52); lp.scale.setScalar(1.15); chunk(lp.position.x, lp.position.z).add(lp);
     if (NIGHT) { const gl = blobShadow(4.2, 4.2, 0.55); gl.material = gl.material.clone(); gl.material.color.set(0xffe9a0); gl.material.blending = THREE.AdditiveBlending; gl.position.copy(lp.position).setY(0.04); scene.add(gl); }
   }
+  for (const c of chunks) bakePlot(c);
   // 입구 아치
   const arch = new THREE.Group(); arch.position.set(0, 0, D / 2 - 1.6); scene.add(arch);
   for (const x of [-2, 2]) { arch.add(part(new THREE.CylinderGeometry(0.2, 0.24, 3, 12), '#c98a4b', { pos: [x, 1.5, 0] })); arch.add(part(new RoundedBoxGeometry(0.7, 0.3, 0.7, 2, 0.08), '#b9b2a6', { pos: [x, 0.15, 0] })); arch.add(part(new THREE.SphereGeometry(0.26, 12, 10), '#ffd451', { pos: [x, 3.75, 0] })); }
@@ -319,7 +369,7 @@ export function createVillage({ camera, canvas }) {
 
   let data = { plots: {} };
   function buildPlot(i) {
-    if (plots[i]) { scene.remove(plots[i]); disposeGroup(plots[i]); }
+    if (plots[i]) { scene.remove(plots[i]); plots[i].traverse(o => { if (o.userData.baked) o.geometry.dispose(); }); disposeGroup(plots[i]); }
     const P = data.plots[i], g = new THREE.Group(), c = plotCenter(i);
     g.position.copy(c);
     // 땅 칸: 둥근 모서리 그림 한 장 (가꾼 잔디 / 갈아 놓은 흙)
@@ -334,6 +384,7 @@ export function createVillage({ camera, canvas }) {
       }
     }
     g.traverse(o => { if (o.isMesh && !o.userData.flat && !o.userData.puff) o.castShadow = true; });
+    bakePlot(g);
     scene.add(g); plots[i] = g;
   }
   function setData(town) {
@@ -347,7 +398,7 @@ export function createVillage({ camera, canvas }) {
     for (const w of walkers) { scene.remove(w.g); disposeGroup(w.g); }
     walkers.length = 0;
     mons.slice(0, 8).forEach(m => {
-      const g = buildMonster(m); g.scale.setScalar(0.55);
+      const g = buildMonster(m); g.scale.setScalar(0.95);   // 2026-12-20: 0.55 는 위에서 내려다보면 너무 작아 몽몽이가 거의 안 보였다
       g.userData.lean = -0.6;   // 위에서 내려다보는 카메라 쪽으로 몸을 살짝 젖혀 납작해 보이지 않게
       g.position.set(rnd(-W / 3, W / 3), 0.05, rnd(-D / 3, D / 3)); scene.add(g);
       walkers.push({ g, tgt: roadSpot(), wait: rnd(0, 2), hop: 0 });
@@ -429,12 +480,12 @@ export function createVillage({ camera, canvas }) {
     camera.lookAt(cam.x, 0, cam.z);
     for (const w of walkers) stepWalker(w, dt, roadSpot, 0.05, 1.5);   // 걸음새마다 다르게 (monster.js)
     selRing.material.opacity = 0.6 + Math.sin(t * 4) * 0.35;
-    for (const g of plots) g?.traverse(o => {
+    for (const g of plots) for (const o of g?.userData.anim || []) {
       if (o.userData.flicker) o.userData.flicker.scale.y = 1 + Math.sin(t * 12) * 0.12;
       if (o.userData.wave) o.userData.wave.rotation.y = Math.sin(t * 3) * 0.25;
       if (o.userData.spin) o.userData.spin.rotation.y += dt;
       if (o.userData.puff) { const u = o.userData.puff, k = (t * 0.35 + u.ph) % 1; o.position.y = u.y0 + k * 0.9; o.position.x = u.x0 + Math.sin(k * 5 + u.ph) * 0.12; o.scale.setScalar(0.7 + k * 0.9); o.material.opacity = 0.55 * (1 - k); }
-    });
+    }
   }
 
   return {
