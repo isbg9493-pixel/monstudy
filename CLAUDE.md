@@ -18,7 +18,7 @@ index.html            학생용 앱 (모든 화면 sheet)
 learn.html            배움 숲 (빌드 결과물 — 직접 고치지 말고 learn/src 수정 후 tools/build-learn.py)
 learn/theme.css       배움 숲에 몽몽 디자인 입히기 (원본 CSS 뒤에 덮어씀) + 몽몽 짝꿍·별사탕 표시
 learn/src/*.html      배움 숲 원본 (가정용 '배움마을' Apps Script에서 가져온 Core·Literacy·Gym·Think·Life)
-teacher.html          교사 현황판 (반 코드 + 교사 PIN) · 🎯 유형별 정답률(과목 고르기 → 유형마다 반 정답률 막대, 누르면 학생별) · 📊 원정 학습 현황(학년·학기별 학생 × 단원 5칸, 칸 누르면 단원 기록·고난도 한 줄 설명, 한 줄 설명 모아 보기, CSV) · 문제은행 검수
+teacher.html          교사 현황판 (반 코드 + 교사 PIN) · 🎯 유형별 정답률(과목 고르기 → 유형마다 반 정답률 막대, 누르면 학생별) · 📊 원정 학습 현황(학년·학기별 학생 × 단원 5칸, 칸 누르면 단원 기록·고난도 한 줄 설명, 한 줄 설명 모아 보기, CSV) · 🏃 달려라! 원리 원정대 기록(2026-12-20: 같은 단원 칸 아래 🏃★ 배지·자세히·CSV — 체크보드 applog/mathrun 을 엔진 bank-client v1.9 `appLogs` 로 읽음, 체크보드 교사 비밀번호로 이 기기를 한 번 교사로, 허브 연결 반만, teacher.js `loadRun`) · 문제은행 검수
 setup.html            다른 선생님용 Firebase 설정 안내 + 반 만들기
 css/style.css         디자인 시스템 + 화면 스타일
 js/config.js          Firebase 설정값 (비어 있으면 로컬 모드)

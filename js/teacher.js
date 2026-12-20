@@ -1,15 +1,16 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
 // + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
-import * as store from './store.js?v=20261220a';
-import { LEVELS, SUBJECTS, today } from './levels.js?v=20261220a';
-import { MONS } from './mons.js?v=20261220a';
-import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261220a';
-import { loadEngine, loadBankClient } from './engine.js?v=20261220a';
-import { $, esc, toast } from './ui.js?v=20261220a';
-import { watchFrac } from './frac.js?v=20261220a';
-import { kindName } from './quiz/kinds.js?v=20261220a';
+import * as store from './store.js?v=20261220b';
+import { LEVELS, SUBJECTS, today } from './levels.js?v=20261220b';
+import { MONS } from './mons.js?v=20261220b';
+import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261220b';
+import { loadEngine, loadBankClient } from './engine.js?v=20261220b';
+import { $, esc, toast } from './ui.js?v=20261220b';
+import { watchFrac } from './frac.js?v=20261220b';
+import { kindName } from './quiz/kinds.js?v=20261220b';
 
 let CODE = null, DATA = {}, LINK = '';
+const RUN = { logs: null, names: {}, hub: null };   // 🏃 달려라! 원리 원정대 기록(아래 loadRun)
 const st = await store.initStore();
 // 🛡️ 보안 규칙 도우미 (js/rules-card.js): 최신인지 확인 + 규칙 복사 + Firebase 규칙 화면 바로가기.
 // 규칙을 바꾸면 RULES_VER 와 database.rules.json 의 _rv 를 함께 올린다
@@ -51,7 +52,7 @@ async function enter(code) {
   load().finally(async () => { await loadWonri(); await loadProg(); });   // 학생 학년을 알아야 우리 반 학년을 먼저 보여 줌
   loadHub();
 }
-$('tRefresh').onclick = () => load().then(drawProg);
+$('tRefresh').onclick = () => load().then(drawProg).then(() => RUN.logs && loadRun());
 
 async function load() {
   DATA = await store.getAllStudents(CODE);
@@ -152,6 +153,38 @@ $('tCsv').onclick = () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `MKLWORLD_${CODE}_${today()}.csv`; a.click();
 };
 
+// ======================= 🏃 달려라! 원리 원정대 기록 (2026-12-20) =======================
+// 달리기 게임(mathrun)은 체크보드로 로그인하고 단원 기록을 체크보드 applog/mathrun/{sid}/{단원} 에 남긴다(엔진 bank-client v1.9).
+// 선생님만 읽을 수 있어서, 이 기기가 체크보드 선생님으로 한 번 로그인해야 한다(체크보드 교사 비밀번호 — 기기에 기억됨).
+const runOf = (no, uid) => (RUN.logs ? (RUN.logs['s' + String(no).padStart(2, '0')] || {})[uid] : null);
+const runBadge = (r) => (!r ? '' : `<span class="pg-run ${r.p ? 'on' : ''}" title="달리기 원정">🏃${r.p ? '★'.repeat(Math.max(1, r.s || 0)) : '…'}</span>`);
+async function loadRun() {
+  const box = $('runState'); if (!box) return;
+  if (!st.online || !LINK) { box.innerHTML = '<span class="muted">🏃 달려라! 원리 원정대 기록은 체크보드(학급 허브)에 연결된 반에서 보여요.</span>'; return; }
+  box.innerHTML = '🏃 달리기 원정 기록 불러오는 중…';
+  try {
+    const B = await loadBankClient();
+    const hub = RUN.hub || (RUN.hub = await B.connectHub(LINK, { name: 'mkl-hub-teacher' }));
+    if (!hub.appLogs) { box.innerHTML = '⚠️ 엔진(wonri-engine)이 옛것이에요. 잠시 뒤 새로 고침해 주세요.'; return; }
+    if (!(await hub.isTeacher())) {
+      box.innerHTML = `🏃 달리기 원정 기록은 체크보드 <b>선생님 비밀번호</b>로 한 번 열어요(이 기기에 기억). <input id="runPw" type="password" placeholder="체크보드 교사 비밀번호" style="width:180px"> <button class="btn mini" id="runGo">열기</button>`;
+      $('runGo').onclick = async () => {
+        const ok = await hub.teacherLogin($('runPw').value.trim());
+        if (!ok) return toast('비밀번호가 맞지 않아요');
+        loadRun();
+      };
+      return;
+    }
+    const [logs, list] = await Promise.all([hub.appLogs('mathrun'), hub.roster().catch(() => [])]);
+    if (logs == null) { box.innerHTML = '⚠️ 체크보드 보안 규칙이 옛것이에요 — 체크보드 ⚙️ 설정 → 🔐 규칙 복사 → Firebase 에 게시해 주세요.'; return; }
+    RUN.logs = logs; RUN.names = Object.fromEntries((list || []).map(r => [r.sid, r.name]));
+    const n = Object.keys(logs).length;
+    box.innerHTML = `🏃 달려라! 원리 원정대 — ${n}명 기록 · 칸 아래 <span class="pg-run on">🏃★★</span> = 달리기 통과·별, <span class="pg-run">🏃…</span> = 도전 중 <button class="btn mini" id="runRe">새로 고침</button>`;
+    $('runRe').onclick = () => loadRun();
+    drawProg();
+  } catch (e) { console.warn(e); box.innerHTML = '❌ 체크보드에 연결하지 못했어요(인터넷·연결 코드 확인).'; }
+}
+
 // ======================= 💰 MKL 학급 허브 연결 =======================
 async function loadHub() {
   if (!st.online) return;
@@ -160,6 +193,7 @@ async function loadHub() {
   $('hubState').innerHTML = LINK ? '🟢 연결됨 — 확인 중…' : '⚪ 아직 연결 안 됨 (학생은 섬 비밀 숫자로 들어와요)';
   render();
   if (LINK) testHub(LINK).then(msg => ($('hubState').innerHTML = '🟢 연결됨 — ' + msg));
+  loadRun();
 }
 // 연결 코드로 체크보드에 붙어 명단·원정 MKL 상한을 읽어 본다
 async function testHub(code) {
@@ -297,7 +331,12 @@ const unitsOf = () => {
   if (!PG.term || !terms.includes(PG.term)) PG.term = terms[0];
   return L.terms[PG.term] || [];
 };
-const stuRows = () => Object.entries(DATA).map(([no, s]) => [no, store.normalize(s)]).sort((a, b) => a[0] - b[0]);
+const stuRows = () => {
+  const rows = Object.entries(DATA).map(([no, s]) => [no, store.normalize(s)]);
+  // 🏃 달리기 원정만 한 학생(섬 기록이 없음)도 줄에 넣는다 — 이름은 체크보드 명단
+  for (const sid of Object.keys(RUN.logs || {})) { const no = String(+sid.slice(1)); if (!DATA[no]) rows.push([no, store.normalize({ name: RUN.names[sid] || no + '번' })]); }
+  return rows.sort((a, b) => a[0] - b[0]);
+};
 const passN = (u) => WST.filter(([k]) => u?.p?.[k]).length;
 
 function drawProg() {
@@ -311,7 +350,7 @@ function drawProg() {
   const g = PG.grade.split('|')[0];
   rows.sort((a, b) => ((LEVELS[a[1].level]?.g === g ? 0 : 1) - (LEVELS[b[1].level]?.g === g ? 0 : 1)) || a[0] - b[0]);
   let h = `<tr><th>번호</th><th>이름</th>${units.map((u, i) => `<th class="pg-unit" title="${esc(u.title)}">${i + 1}. ${esc(u.title)}</th>`).join('')}<th>완주</th></tr>`;
-  const done = units.map(() => 0), started = units.map(() => 0);
+  const done = units.map(() => 0), started = units.map(() => 0), runPass = units.map(() => 0);
   for (const [no, s] of rows) {
     const mine = LEVELS[s.level]?.g === g;
     let fin = 0;
@@ -320,30 +359,38 @@ function drawProg() {
       if (n) started[i]++; if (n === 5) { done[i]++; fin++; }
       const dots = WST.map(([k]) => `<i class="${x?.p?.[k] ? 'on' : ''} ${k === 'deep' ? 'deep' : ''}"></i>`).join('');
       const sel = PG.sel && PG.sel.no === no && PG.sel.uid === u.id;
-      return `<td class="pg-cell ${n === 5 ? 'pg-done' : ''} ${sel ? 'pg-sel' : ''}" data-no="${no}" data-u="${u.id}" title="${esc(u.title)} · ${n}/5${x?.note ? ' · ✍️' : ''}"><span class="pg-dots">${dots}</span>${x?.note ? ' ✍️' : ''}</td>`;
+      const rr = runOf(no, u.id); if (rr?.p) runPass[i]++;
+      return `<td class="pg-cell ${n === 5 ? 'pg-done' : ''} ${sel ? 'pg-sel' : ''}" data-no="${no}" data-u="${u.id}" title="${esc(u.title)} · ${n}/5${x?.note ? ' · ✍️' : ''}${rr ? ' · 🏃 ' + (rr.p ? '통과' : '도전 중') + ' ★' + (rr.s || 0) : ''}"><span class="pg-dots">${dots}</span>${x?.note ? ' ✍️' : ''}${runBadge(rr)}</td>`;
     }).join('');
     h += `<tr style="${mine ? '' : 'opacity:.55'}"><td>${no}</td><td class="pg-name"><b>${esc(s.name)}</b><br><span class="muted">${LEVELS[s.level]?.name || ''}</span></td>${cells}<td><b>${fin}</b>/${units.length}</td></tr>`;
   }
   if (!rows.length) h += `<tr><td colspan="${units.length + 3}" class="muted">아직 들어온 학생이 없어요</td></tr>`;
-  else h += `<tr class="pg-foot"><td colspan="2">🏁 완주 / 시작</td>${units.map((_, i) => `<td>${done[i]} / ${started[i]}</td>`).join('')}<td></td></tr>`;
+  else {
+    h += `<tr class="pg-foot"><td colspan="2">🏁 완주 / 시작</td>${units.map((_, i) => `<td>${done[i]} / ${started[i]}</td>`).join('')}<td></td></tr>`;
+    if (RUN.logs) h += `<tr class="pg-foot"><td colspan="2">🏃 달리기 통과</td>${units.map((_, i) => `<td>${runPass[i]}명</td>`).join('')}<td></td></tr>`;
+  }
   $('pgTable').innerHTML = h;
   $('pgTable').querySelectorAll('[data-u]').forEach(td => (td.onclick = () => { PG.sel = { no: td.dataset.no, uid: td.dataset.u }; drawProg(); }));
   const inG = rows.filter(([, s]) => LEVELS[s.level]?.g === g);
   const finAll = units.reduce((a, u) => a + inG.filter(([, s]) => passN(s.wonri.u[u.id]) === 5).length, 0);
   const notesN = rows.reduce((a, [, s]) => a + units.filter(u => s.wonri.u[u.id]?.note).length, 0);
-  $('pgSum').innerHTML = `<div>👥 이 학년 ${inG.length}명</div><div>🏁 완주 칸 ${finAll} / ${units.length * inG.length || 0}</div><div>✍️ 한 줄 설명 ${notesN}개</div>`;
+  const runN = RUN.logs ? rows.reduce((a, [no]) => a + units.filter(u => runOf(no, u.id)?.p).length, 0) : null;
+  $('pgSum').innerHTML = `<div>👥 이 학년 ${inG.length}명</div><div>🏁 완주 칸 ${finAll} / ${units.length * inG.length || 0}</div><div>✍️ 한 줄 설명 ${notesN}개</div>${runN != null ? `<div>🏃 달리기 통과 ${runN}칸</div>` : ''}`;
   drawDetail(); drawNotes();
 }
 
 function drawDetail() {
   const box = $('pgDetail');
-  if (!PG.sel || !DATA[PG.sel.no]) { box.innerHTML = ''; return; }
-  const s = store.normalize(DATA[PG.sel.no]), u = unitsOf().find(x => x.id === PG.sel.uid), x = s.wonri.u[PG.sel.uid];
+  const sid0 = PG.sel ? 's' + String(PG.sel.no).padStart(2, '0') : '';
+  if (!PG.sel || (!DATA[PG.sel.no] && !(RUN.logs || {})[sid0])) { box.innerHTML = ''; return; }
+  const s = store.normalize(DATA[PG.sel.no] || { name: RUN.names[sid0] || PG.sel.no + '번' }), u = unitsOf().find(x => x.id === PG.sel.uid), x = s.wonri.u[PG.sel.uid];
   if (!u) { box.innerHTML = ''; return; }
   const steps = WST.map(([k, n]) => `<span class="tag ${x?.p?.[k] ? 'step' : ''}">${n} ${x?.p?.[k] ? '✅ ' + x.p[k].slice(5) : '–'}</span>`).join(' ');
   const best = x?.best ? `드릴 최고 ${x.best.drill ?? '-'}개 맞힘(10문제 중) · 응용 최고 ${x.best.use ?? '-'}개 맞힘(5문제 중)` : '';
   const note = x?.note ? `<div class="pg-note"><div class="q">${esc(x.note.d)} · 문제: ${esc(x.note.q)}</div><div>답: <b>${esc(x.note.a)}</b></div><div>✍️ ${esc(x.note.w)}</div></div>` : '<p class="muted">고난도 한 줄 설명이 아직 없어요.</p>';
-  box.innerHTML = `<div class="pg-detail"><b>${PG.sel.no}번 ${esc(s.name)}</b> · ${esc(u.title)}<div style="margin:6px 0">${steps}</div><div class="muted">${best}${x?.r?.n ? ` · 오늘 다시 하기 ${x.r.n}번` : ''}</div>${note}</div>`;
+  const rr = runOf(PG.sel.no, PG.sel.uid);
+  const run = RUN.logs ? (rr ? `<div class="pg-run-box"><b>🏃 달려라! 원리 원정대</b> ${rr.p ? '✅ 통과' : '도전 중'} · ${'★'.repeat(rr.s || 0)}${'☆'.repeat(3 - (rr.s || 0))} · 최고 ${(rr.b || 0).toLocaleString()}점 · 달린 수 ${rr.n || 0}번 · 최근 판 한 번에 ${rr.ok ?? '-'}/${rr.t ?? 10}${rr.bw ? ` · 🐲 보스 ${rr.bw}번 이김` : ''}${rr.pr ? ' · <span class="tag">연습 모드</span>' : ''} <span class="muted">${esc(rr.d || '')}</span>${rr.w ? `<div class="pg-note"><div class="q">최근 판에서 다시 보면 좋은 문제</div>${rr.w.split(' / ').map(q => `<div>${esc(q)}</div>`).join('')}</div>` : ''}</div>` : '<p class="muted">🏃 달리기 원정 기록이 아직 없어요.</p>') : '';
+  box.innerHTML = `<div class="pg-detail"><b>${PG.sel.no}번 ${esc(s.name)}</b> · ${esc(u.title)}<div style="margin:6px 0">${steps}</div><div class="muted">${best}${x?.r?.n ? ` · 오늘 다시 하기 ${x.r.n}번` : ''}</div>${note}${run}</div>`;
 }
 
 function drawNotes() {
@@ -358,10 +405,11 @@ function drawNotes() {
 $('pgCsv').onclick = () => {
   const units = unitsOf(); if (!units.length) return;
   const L = PG.maps[PG.grade];
-  const lines = [['번호', '이름', '단계', ...units.map(u => `"${u.title}"`), '완주'].join(',')];
+  const lines = [['번호', '이름', '단계', ...units.map(u => `"${u.title}"`), '완주', ...(RUN.logs ? ['🏃 달리기 통과', '🏃 달리기 별'] : [])].join(',')];
   for (const [no, s] of stuRows()) {
-    const ns = units.map(u => passN(s.wonri.u[u.id]));
-    lines.push([no, `"${s.name.replace(/"/g, '""')}"`, LEVELS[s.level]?.name || '', ...ns.map(n => `${n}/5`), ns.filter(n => n === 5).length].join(','));
+    const ns = units.map(u => passN(s.wonri.u[u.id])), rs = units.map(u => runOf(no, u.id));
+    lines.push([no, `"${s.name.replace(/"/g, '""')}"`, LEVELS[s.level]?.name || '', ...ns.map(n => `${n}/5`), ns.filter(n => n === 5).length,
+      ...(RUN.logs ? [rs.filter(r => r?.p).length, rs.reduce((a, r) => a + (r?.s || 0), 0)] : [])].join(','));
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv' }));
