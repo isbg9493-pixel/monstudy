@@ -140,4 +140,61 @@ table.rep th { background: var(--mm-yellow); }
   .doors, .row2, .tracks { grid-template-columns: 1fr; }
   #mmBuddy img { width: 60px; height: 60px; }
   #mmBuddy .bubble { font-size: 15px; }
+}
   
+/* =========================================================
+   2026-12-20 섬과 같은 느낌으로 (선생님: "너무 다른 느낌")
+   섬의 공부 화면처럼 — 나무 교실 그림 배경 + 가운데 크림 판 하나 + 판 안은 흰 칸·과목색 칸
+   ========================================================= */
+html, body {
+  background: linear-gradient(rgba(255, 250, 235, .18), rgba(27, 31, 59, .18)), url(../assets/bg/classroom.webp) center / cover no-repeat fixed;
+  background-color: #8fd3f5;
+}
+@media (max-width: 900px) { html, body { background-image: linear-gradient(rgba(255, 250, 235, .18), rgba(27, 31, 59, .18)), url(../assets/bg/classroom-s.webp); } }
+body::before { display: none; }
+
+/* 가운데 크림 판 (섬 .panel 과 같은 테두리·그림자·모서리) */
+#app:not(.village-mode) {
+  max-width: 1040px; min-height: 0; margin: 18px auto 112px; padding: 18px 26px 28px;
+  background: var(--mm-cream); border: var(--mm-line); border-radius: 30px; box-shadow: 0 8px 0 var(--mm-ink);
+}
+#app:not(.village-mode) .bar { border-bottom: 2px dashed #e2d3ad; padding-bottom: 12px; }
+
+/* 판 안의 칸은 흰색 — 크림 위에 크림이면 칸이 안 보여서 */
+#app .stage, #app .section, #app .track-card, #app .skill, #app .lvl, #app .story-card, #app .err-card, #app .learner { background: #fff !important; box-shadow: var(--mm-sh); }
+#app .skill:not(.locked):hover, #app .lvl:not(.locked):hover { background: #fffbea !important; }
+
+/* 제목: 판 위에서는 섬처럼 남색 글자(흰 글자 + 테두리는 그림 위에서만) */
+#app .hello { color: var(--mm-ink); -webkit-text-stroke: 0; text-shadow: none; font-size: 32px; }
+.bar .title { color: var(--mm-ink); }
+.sign, .vsign { background: var(--acc, var(--mm-yellow)); color: var(--mm-ink); -webkit-text-stroke: 0; font-size: 22px; padding: 6px 16px; border-radius: 16px; }
+
+/* 문 = 섬 과목 칸처럼 꽉 찬 과목색 (섬 SUBJECTS 색과 같음) */
+.door.han { background: #ff8aa8 !important; }
+.door.lit { background: #6fe0b8 !important; }
+.door.num { background: #ffd451 !important; }
+.door.gym { background: #d7b8ff !important; }
+.door.life { background: #ffb877 !important; }
+.door .sub, .door small { color: #2c3050; }
+.door:active { filter: brightness(.97); }
+.door-art { background: #fff !important; }
+
+/* 오늘의 학습 띠 = 섬 '원리 원정' 단추와 같은 노란 띠 */
+.today { background: linear-gradient(120deg, #ffe58a, #fff6d6) !important; box-shadow: var(--mm-sh) !important; }
+
+/* 아이콘 단추·칩 = 섬 닫기(×) 단추처럼 동그랗게 */
+.icon-btn { border-radius: 50% !important; width: 48px; height: 48px; min-width: 48px; box-shadow: var(--mm-sh-s) !important; }
+.chip { border-radius: 14px; }
+
+/* 아래 짝꿍 말풍선·섬으로 단추가 판 아래에 오도록 */
+#mmBuddy .bubble { background: var(--mm-cream); }
+
+/* 판 안쪽이 좁아져도 칸이 판 밖으로 안 나가게 (그리드 칸이 내용 너비를 고집하지 않게) */
+#app .door, #app .skill, #app .lvl, #app .track-card, #app .story-card { min-width: 0; }
+#app .stage { max-width: 100%; overflow-x: auto; }
+@media (max-width: 700px) {
+  #app:not(.village-mode) { margin: 8px 6px 104px; padding: 10px 10px 18px; border-radius: 22px; }
+  #app .doors, #app .row2, #app .tracks { grid-template-columns: minmax(0, 1fr); }
+  #app .tf { zoom: .86; }   /* 10칸 틀이 좁은 판보다 조금 넓었다 */
+  #app .hello { font-size: 26px; }
+}
