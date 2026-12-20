@@ -9,7 +9,7 @@ SRC = ROOT / 'learn' / 'src'
 index = (SRC / 'Index.html').read_text(encoding='utf-8')
 head, body = index.split('<body>', 1)
 head = head.replace('<base target="_top">\n', '').replace('<base target="_top">', '')
-head = head.replace('<head>', '<head>\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">\n<title>배움 숲</title>', 1)
+head = head.replace('<head>', '<head>\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>배움 숲</title>', 1)
 
 SHIM = r'''<script>
 /* Apps Script 대신: google.script.run 호출을 learn-bridge.js 로 넘긴다 */

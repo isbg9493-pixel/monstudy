@@ -1,13 +1,13 @@
 // 교사 현황판 — 반 학생 기록 보기, 단계 바꾸기, 비밀 숫자 초기화
 // + 📊 원정 학습 현황(학생 × 단원 5칸, 고난도 한 줄 설명) · MKL 학급 허브(체크보드) 연결 · 🧭 원리 원정 문제은행 검수
-import * as store from './store.js?v=20261220b';
-import { LEVELS, SUBJECTS, today } from './levels.js?v=20261220b';
-import { MONS } from './mons.js?v=20261220b';
-import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261220b';
-import { loadEngine, loadBankClient } from './engine.js?v=20261220b';
-import { $, esc, toast } from './ui.js?v=20261220b';
-import { watchFrac } from './frac.js?v=20261220b';
-import { kindName } from './quiz/kinds.js?v=20261220b';
+import * as store from './store.js?v=20261220c';
+import { LEVELS, SUBJECTS, today } from './levels.js?v=20261220c';
+import { MONS } from './mons.js?v=20261220c';
+import { HUB_DEFAULT, FIREBASE_CONFIG } from './config.js?v=20261220c';
+import { loadEngine, loadBankClient } from './engine.js?v=20261220c';
+import { $, esc, toast } from './ui.js?v=20261220c';
+import { watchFrac } from './frac.js?v=20261220c';
+import { kindName } from './quiz/kinds.js?v=20261220c';
 
 let CODE = null, DATA = {}, LINK = '';
 const RUN = { logs: null, names: {}, hub: null };   // 🏃 달려라! 원리 원정대 기록(아래 loadRun)

@@ -417,7 +417,7 @@ body[data-theme="young"] .qz-passage { font-size: 22px; }
 .voice-sel { font-family: 'Jua'; font-size: 18px; padding: 6px 10px; border: var(--line); border-radius: 12px; background: #fff; color: var(--ink); flex: 1; max-width: 200px; }
 
 /* ===== 4차: MKL WORLD — 학급 허브 · 🧭 원리 원정 ===== */
-.boot-logo small, .logo .logo-sub { display: block; font-size: .36em; letter-spacing: 3px; color: var(--yellow); -webkit-text-stroke: 0; }
+.boot-logo small, .logo .logo-sub { display: block; font-size: .36em; letter-spacing: 3px; color: var(--ink); -webkit-text-stroke: 0; }
 .pill.mkl { cursor: pointer; } .pill.mkl b { color: #0f8a5f; }
 .wonri-btn { background: linear-gradient(120deg, #ffe58a, #fff6d6); }
 .wonri-btn small { color: #6b5512; }

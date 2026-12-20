@@ -5,9 +5,9 @@
 //   → 유형(q.kind) = 과목 + 단원('sciLife'): 약한 유형 더 만나기·교사 현황판 유형별 정답률이 단원별로 나온다. 이름표는 kinds.js
 // 오답은 정답과 길이·말투가 비슷하게 쓴다 — 정답만 길면 '긴 것 찍기'가 통한다(check-quiz 가 비율을 잰다)
 // 보기가 모두 그림 이모지면 그림 보기로 크게 보여 준다
-import { pick, choices } from './util.js?v=20261220b';
-import { MORE } from './knowledge-more.js?v=20261220b';
-import { EXTRA } from './knowledge-extra.js?v=20261220b';
+import { pick, choices } from './util.js?v=20261220c';
+import { MORE } from './knowledge-more.js?v=20261220c';
+import { EXTRA } from './knowledge-extra.js?v=20261220c';
 
 const BANK = {
   sci: [
